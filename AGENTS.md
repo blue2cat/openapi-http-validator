@@ -1,0 +1,124 @@
+# Agent instructions
+
+Spec-first OpenAPI request and response validation for Node.js, Bun, Deno and
+Cloudflare Workers: a framework-agnostic core plus adapters for Express and
+for Fetch (with a Hono wrapper). It is meant to replace
+[express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
+(EOV). `oapi-validator` is a working name.
+
+Status: early. `src/core/errors.ts` is the only real code. `src/express.ts`,
+`src/fetch.ts` and `src/hono.ts` are empty placeholders.
+
+## Commands
+
+The dev tools need Node 22.18+ and pnpm.
+
+| Command          | Use                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm verify`    | Run before every commit: format check, lint, typecheck, tests, build, package checks, TS 5.0 check, smoke tests |
+| `pnpm test`      | vitest                                                                                                          |
+| `pnpm lint`      | oxlint with type information                                                                                    |
+| `pnpm format`    | oxfmt; rewrites files                                                                                           |
+| `pnpm typecheck` | TypeScript 7 against both tsconfigs                                                                             |
+| `pnpm build`     | tsdown: ESM, CJS and `.d.ts` into `dist/`                                                                       |
+
+`pnpm ci` is pnpm's own clean-install command, not a project script. Don't run
+it to check the code.
+
+## Commits
+
+- Write one line that states the change concisely: imperative mood,
+  capitalized, no trailing period. Aim for 50 characters; 72 is the limit.
+- Put code in backticks: identifiers, file names, commands.
+- Optionally add a blank line and at most 5 bullet lines on what changed and
+  why.
+- No AI trailers: no `Co-Authored-By` line for an agent, no "Generated with"
+  line. The human author answers for their agent's work.
+
+Example:
+
+```
+Add `ValidationError` with cross-copy `instanceof`
+
+- Brand instances with `Symbol.for` so ESM and CJS copies agree
+- Export `isValidationError` as a type guard
+```
+
+## Code rules
+
+Most of these come from problems found in EOV. Ask before breaking one.
+
+- `src/core/` imports no framework and no `node:*` module. It has to run on
+  Bun, Deno and Workers.
+- Never modify inputs. The core returns a validated copy of the request.
+- No module-level mutable state. Treat options as read-only and never write
+  defaults into the caller's object.
+- Compile every validator at startup. Nothing compiles while handling a
+  request.
+- Key caches on what the spec declares, such as the operation and its declared
+  media types. Never key on request data: EOV builds its keys from the
+  request's `Content-Type` header, which probably lets a client grow the cache
+  without limit.
+- The public API uses this project's option names and error shape. Don't
+  expose Ajv options, types or error messages.
+- EOV compatibility lives in `src/express.ts` only: EOV option names, writing
+  validated values back to `req`, and the synchronous `middleware()`.
+- Errors are `ValidationError` with `issues: { in, path, code, message }[]`.
+  `path` is a JSON Pointer. The `message` wording can change in any release, so
+  code and tests match on `code`.
+- Exported functions need explicit types, because `src/` builds with
+  `isolatedDeclarations`.
+- Relative imports end in `.ts`.
+- Ask before adding a runtime dependency.
+
+## Compatibility rules
+
+Backwards compatibility is a priority.
+
+- The minimum runtime is Node 22.12 (`engines`). `@types/node` stays on `^22`
+  and `lib` on `es2024`, so newer APIs fail the typecheck. Don't raise either
+  without asking.
+- Ship both ESM and CJS. CI runs the tests and smoke tests on Node 22.12.0, 22,
+  24 and 26.
+- Consumers on TypeScript 5.0+ must keep working: `pnpm check:old-ts` compiles
+  a consumer against the built `.d.ts` files with TS 5.0.
+- In the `exports` map in `package.json`, `types` comes first in every
+  condition.
+- A new entry point needs all of these updated: the `entry` map in
+  `tsdown.config.ts`, `exports` and `typesVersions` in `package.json`,
+  `test/smoke/require.cjs`, `test/smoke/import.mjs` and
+  `test/smoke/ts/consumer.ts`. attw must pass in every column of
+  `pnpm check:package`.
+- The Express adapter supports Express 4 and 5.
+
+## Tooling rules
+
+- Tool configs are `<tool>.config.ts` files that use the tool's
+  `defineConfig`. Don't add JSON rc files.
+- `tsconfig.json` checks everything. `tsconfig.lib.json` adds
+  `isolatedDeclarations` for `src/`, and tsdown reads it.
+- Keep `--noEmit` on the `tsc` commands in `package.json`. When tsc can't parse
+  a config it never sees `noEmit` and writes `.js` files next to the sources.
+- `test/smoke/ts/` is compiled by TypeScript 5.0 and uses
+  `moduleResolution: "node"`, which TS 7 removed. oxlint excludes it; keep it
+  excluded.
+- oxfmt is beta and pinned to an exact version. An upgrade can reformat files.
+- Disable a lint rule only inline, with a reason:
+  `/* oxlint-disable rule-name -- reason */`.
+
+## Tests
+
+- vitest runs `test/**/*.test.ts`.
+- Don't use fixed ports. Use supertest on an ephemeral port, or Hono's
+  `app.request()`.
+- Assert on an error's `code`, `in` and `path`, never on its message.
+- Porting EOV's tests (planned): fixtures go in `test/fixtures/eov/` with EOV's
+  MIT notice. Each test becomes a data case that runs against the core and
+  every adapter. When we differ from EOV on purpose, record the reason on the
+  case.
+
+## Local notes
+
+`docs/` is gitignored and holds the maintainer's planning notes. Read
+`docs/README.md` if it exists. Don't commit anything there or link to it from
+tracked files.
