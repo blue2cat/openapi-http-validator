@@ -1,5 +1,4 @@
-// Loads the built ES modules by package name, through package.json
-// "exports", the way an ESM consumer would.
+// Loads the built package through its "exports" map, as an ESM consumer would.
 import assert from 'node:assert/strict';
 import { ValidationError, createValidator, isValidationError } from 'oapi-validator';
 import * as express from 'oapi-validator/express';

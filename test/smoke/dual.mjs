@@ -1,6 +1,5 @@
-// An app can end up loading both the ESM and the CJS copy of this package
-// (the "dual package hazard"). Errors from one copy must still be
-// recognized by the other.
+// An app can load both the ESM and the CJS copy (the "dual package hazard").
+// Each must recognize the other's errors.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import * as esm from 'oapi-validator';

@@ -5,8 +5,7 @@ import type { OpenApiDocument, Validator, ValidatorOptions } from './types.ts';
  * validator before resolving. A broken document rejects here, not on the
  * first request. Neither `spec` nor `options` is modified.
  *
- * Not implemented yet: it always rejects. The parity plan builds it in
- * phases 2 and 3.
+ * Not implemented yet: it always rejects.
  */
 export function createValidator(
   _spec: OpenApiDocument,

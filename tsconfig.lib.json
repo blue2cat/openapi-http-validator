@@ -1,5 +1,4 @@
 {
-  // Library source tsconfig
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "declaration": true,

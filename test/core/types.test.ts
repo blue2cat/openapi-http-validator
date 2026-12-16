@@ -1,5 +1,4 @@
-// Checks on the public types. Most of the work happens at compile time:
-// `pnpm typecheck` fails if an @ts-expect-error line stops being an error.
+// `pnpm typecheck` enforces these checks, not the test run.
 import { describe, expectTypeOf, it } from 'vitest';
 import type {
   OpenApiDocument,

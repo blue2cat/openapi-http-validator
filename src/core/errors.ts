@@ -40,11 +40,9 @@ export interface ValidationErrorOptions {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
-// Symbol.for returns the same symbol in every copy of this package, so an
-// error created by the CJS build is recognized by the ESM build and vice
-// versa. Plain `instanceof` can't do that when an app loads both copies.
-// The key includes the exact version: copies from different releases must
-// not narrow each other's errors to their own, possibly different, class.
+// Symbol.for is shared by the ESM and CJS copies of this package, so each
+// recognizes the other's errors where plain `instanceof` can't. The version
+// is in the key because another release's class may differ.
 const BRAND = Symbol.for(`${name}@${version}.ValidationError`);
 
 /** Thrown, or returned, when a request or response does not match the OpenAPI document. */
