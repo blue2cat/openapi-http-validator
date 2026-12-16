@@ -44,9 +44,8 @@ export function eovRunner(express: typeof express5): Runner {
     app.use(cookieParser());
     app.use(middleware({ apiSpec: fileURLToPath(fixtureUrl(c.spec)), ...toEovOptions(c.options) }));
 
-    // One handler for every path, so no Express route syntax gets involved.
-    // EOV converts the path parameters in `req.openapi`, and copies them into
-    // `req.params` only for routes that declare them.
+    // One handler for every path, so no Express route syntax is involved. EOV
+    // fills `req.params` only on routes that declare them, so read `req.openapi`.
     const handler: RequestHandler = (req, res) => {
       const cookies: unknown = req.cookies;
       const body: unknown = req.body;
@@ -92,10 +91,8 @@ export function eovRunner(express: typeof express5): Runner {
   };
 }
 
-// Maps this project's option names to EOV's. Each port adds the options its
-// cases use; anything not mapped yet fails loudly instead of being dropped.
-// Build fresh objects: EOV writes defaults into the options it gets, and the
-// core runner has deep-frozen the case's.
+// Unmapped options throw rather than being dropped. Build fresh objects: EOV
+// writes defaults into its options, and the core runner deep-froze the case's.
 function toEovOptions(options: ValidatorOptions = {}): Omit<EovOptions, 'apiSpec'> {
   const { validateSpec, requests, responses, security, ignorePaths, ignoreUndocumented, ...rest } =
     options;

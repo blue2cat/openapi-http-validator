@@ -1,4 +1,3 @@
-// Loads the built package through its "exports" map, as an ESM consumer would.
 import assert from 'node:assert/strict';
 
 import { ValidationError, createValidator, isValidationError } from 'oapi-validator';
@@ -10,7 +9,6 @@ assert.equal(typeof ValidationError, 'function');
 assert.ok(isValidationError(new ValidationError(400, [])));
 for (const mod of [express, fetchAdapter, hono]) assert.equal(typeof mod, 'object');
 
-// createValidator is still a stub: it must exist and reject, not throw.
 await assert.rejects(createValidator({ openapi: '3.1.0' }), /not implemented/);
 
 console.log(`import: ok (Node ${process.version})`);

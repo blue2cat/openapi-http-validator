@@ -1,38 +1,24 @@
 import { name, version } from '../../package.json' with { type: 'json' };
 
-/**
- * The part of the HTTP message where a validation issue was found. `method`
- * is for a method the path doesn't document (405); `response` is for the
- * response body.
- */
+/** `method` is for an undocumented method (405); `response` is for the response body. */
 export type IssueLocation = 'method' | 'path' | 'query' | 'header' | 'cookie' | 'body' | 'response';
 
-/** One reason a request or response failed validation. */
 export interface ValidationIssue {
-  /** The part of the message that failed. */
   readonly in: IssueLocation;
-  /**
-   * JSON Pointer to the failing value within that part, e.g. `/items/0/name`
-   * in a body, or `/limit` in the query. Empty for the whole part.
-   */
+  /** JSON Pointer within that part, e.g. `/items/0/name` or `/limit`. Empty for the whole part. */
   readonly path: string;
   /**
-   * Stable, machine-readable reason. Match on this, not on `message`.
-   *
-   * When a schema rejects a value, it's the JSON Schema keyword that failed,
-   * e.g. `type`, `required` or `format`. Other codes so far:
-   * - `not_found` (404) and `method_not_allowed` (405)
-   * - `unsupported_media_type` (415)
-   * - `unknown_parameter`, `empty_value` and `reserved_characters` (400)
-   * - `unauthorized` (401) and `forbidden` (403)
-   * - `no_response_schema` (500)
+   * Stable reason to match on, unlike `message`. For a schema failure, the
+   * JSON Schema keyword, e.g. `type` or `required`. Otherwise `not_found`,
+   * `method_not_allowed`, `unsupported_media_type`, `unknown_parameter`,
+   * `empty_value`, `reserved_characters`, `unauthorized`, `forbidden` or
+   * `no_response_schema`.
    */
   readonly code: string;
   /** Human-readable explanation. The wording may change in any release. */
   readonly message: string;
 }
 
-/** Optional details for a {@link ValidationError}. */
 export interface ValidationErrorOptions {
   /** Replaces the message summarized from the first issue. */
   readonly message?: string;
@@ -40,30 +26,23 @@ export interface ValidationErrorOptions {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
-// Symbol.for is shared by the ESM and CJS copies of this package, so each
-// recognizes the other's errors where plain `instanceof` can't. The version
-// is in the key because another release's class may differ.
+// Symbol.for is shared by the ESM and CJS copies, so each recognizes the
+// other's errors. The version is in the key because another release may differ.
 const BRAND = Symbol.for(`${name}@${version}.ValidationError`);
 
 /** Thrown, or returned, when a request or response does not match the OpenAPI document. */
 export class ValidationError extends Error {
   static override [Symbol.hasInstance](value: unknown): boolean {
-    // Keep normal instanceof semantics for subclasses.
+    // Subclasses keep normal instanceof.
     if (this !== ValidationError) return Function.prototype[Symbol.hasInstance].call(this, value);
     return isValidationError(value);
   }
 
   override readonly name: string = 'ValidationError';
-  /**
-   * HTTP status to respond with. For a request: 400, 401, 403, 404, 405, 413
-   * or 415. For a response: 500.
-   */
+  /** HTTP status to respond with: 4xx for a request, 500 for a response. */
   readonly status: number;
   readonly issues: readonly ValidationIssue[];
-  /**
-   * Headers the response should carry, e.g. `Allow` on a 405. Express's
-   * default error handler sends `err.headers` as-is.
-   */
+  /** Response headers, e.g. `Allow` on a 405. Express's default error handler sends them. */
   readonly headers: Readonly<Record<string, string>> | undefined;
 
   constructor(
