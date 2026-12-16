@@ -1,0 +1,27 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+        # oxfmt is beta and pinned: an upgrade can reformat files and fail
+        # `format:check`, so it gets its own PR instead of blocking the group.
+        exclude-patterns: ['oxfmt']
+    ignore:
+      # Stays on ^22 so APIs newer than the minimum runtime fail the typecheck.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # Exists to compile a consumer with TypeScript 5.0 (`check:old-ts`).
+      - dependency-name: 'typescript-5.0'
