@@ -51,7 +51,8 @@ Add `ValidationError` with cross-copy `instanceof`
 Most of these come from problems found in EOV. Ask before breaking one.
 
 - `src/core/` imports no framework and no `node:*` module. It has to run on
-  Bun, Deno and Workers.
+  Bun, Deno and Workers. oxlint enforces this: add any new framework to the
+  `src/core/**` override in `oxlint.config.ts`.
 - Never modify inputs. The core returns a validated copy of the request.
 - No module-level mutable state. Treat options as read-only and never write
   defaults into the caller's object.
