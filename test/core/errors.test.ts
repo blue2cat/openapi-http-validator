@@ -42,7 +42,6 @@ describe('ValidationError', () => {
   });
 
   it('recognizes errors branded by another copy of the same release', () => {
-    // Simulates an error created by the other (ESM or CJS) build.
     const foreign = new Error('from the other build');
     Object.defineProperty(foreign, Symbol.for(`${name}@${version}.ValidationError`), {
       value: true,

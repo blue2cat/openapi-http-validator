@@ -48,12 +48,10 @@ export function fixtureUrl(name: string): URL {
   return new URL(`../fixtures/${name}`, import.meta.url);
 }
 
-/** Reads a JSON or YAML document. */
 export async function loadDocument(url: string | URL): Promise<unknown> {
   return parse(await readFile(new URL(url), 'utf8')) as unknown;
 }
 
-/** Reads a property of a value of unknown shape. */
 export function prop(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
@@ -62,7 +60,6 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Freezes a value and every object it reaches, so any write to it throws. */
 export function deepFreeze<T>(value: T, seen = new WeakSet<object>()): T {
   if (typeof value !== 'object' || value === null || seen.has(value)) return value;
   seen.add(value);

@@ -16,8 +16,7 @@ updates:
     groups:
       npm:
         patterns: ['*']
-        # oxfmt is beta and pinned: an upgrade can reformat files and fail
-        # `format:check`, so it gets its own PR instead of blocking the group.
+        # oxfmt is beta and pinned: an upgrade can reformat files, so it gets its own PR.
         exclude-patterns: ['oxfmt']
     ignore:
       # Stays on ^22 so APIs newer than the minimum runtime fail the typecheck.
