@@ -1,5 +1,6 @@
 // `pnpm typecheck` enforces these checks, not the test run.
 import { describe, expectTypeOf, it } from 'vitest';
+
 import type {
   OpenApiDocument,
   RequestOptions,

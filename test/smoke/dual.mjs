@@ -2,6 +2,7 @@
 // Each must recognize the other's errors.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+
 import * as esm from 'oapi-validator';
 
 const cjs = createRequire(import.meta.url)('oapi-validator');
