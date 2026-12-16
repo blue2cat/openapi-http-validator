@@ -10,4 +10,12 @@ assert.equal(typeof pkg.isValidationError, 'function');
 assert.ok(pkg.isValidationError(new pkg.ValidationError(400, [])));
 for (const subpath of ['express', 'fetch', 'hono']) require(`oapi-validator/${subpath}`);
 
-console.log(`require: ok (Node ${process.version})`);
+// createValidator is still a stub: it must exist and reject, not throw.
+assert.equal(typeof pkg.createValidator, 'function');
+pkg.createValidator({ openapi: '3.1.0' }).then(
+  () => assert.fail('the stub should reject'),
+  (err) => {
+    assert.match(err.message, /not implemented/);
+    console.log(`require: ok (Node ${process.version})`);
+  },
+);

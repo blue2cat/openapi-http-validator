@@ -1,4 +1,17 @@
-import { ValidationError, isValidationError, type ValidationIssue } from 'oapi-validator';
+import {
+  ValidationError,
+  createValidator,
+  isValidationError,
+  type HttpRequest,
+  type OpenApiDocument,
+  type RequestResult,
+  type ResponseResult,
+  type RouteMatch,
+  type SecurityHandler,
+  type ValidationIssue,
+  type Validator,
+  type ValidatorOptions,
+} from 'oapi-validator';
 import * as express from 'oapi-validator/express';
 import * as fetchAdapter from 'oapi-validator/fetch';
 import * as hono from 'oapi-validator/hono';
@@ -9,13 +22,56 @@ const issue: ValidationIssue = {
   code: 'type',
   message: 'must be integer',
 };
-const err: unknown = new ValidationError(400, [issue]);
+const err: unknown = new ValidationError(405, [issue], { headers: { Allow: 'GET' } });
 if (isValidationError(err)) {
   const status: number = err.status;
   const first: ValidationIssue | undefined = err.issues[0];
+  const allow: string | undefined = err.headers?.['Allow'];
   void status;
   void first;
+  void allow;
 }
+
+const spec: OpenApiDocument = {
+  openapi: '3.1.0',
+  info: { title: 'Pets', version: '1' },
+  paths: {},
+  'x-owner': 'team',
+};
+const apiKey: SecurityHandler = ({ request, scopes }) =>
+  request.headers?.['x-api-key'] === 'secret' && scopes.length === 0;
+const options: ValidatorOptions = {
+  requests: { coerceBody: 'array', removeAdditional: 'failing', allErrors: false },
+  responses: true,
+  security: { handlers: { apiKey } },
+  ignorePaths: /^\/health$/,
+  formats: { even: { type: 'number', validate: (n) => n % 2 === 0 } },
+  validateFormats: 'full',
+  serDes: [{ format: 'date-time', deserialize: (s) => new Date(s) }],
+};
+
+async function handle(request: HttpRequest): Promise<number> {
+  const validator: Validator = await createValidator(spec, options);
+  const route: RouteMatch = validator.match(request.method, request.path);
+  if (route.kind === 'method_not_allowed') return route.allow.length;
+
+  const result: RequestResult = await validator.validateRequest(request, { context: {} });
+  switch (result.kind) {
+    case 'valid': {
+      const checked: ResponseResult = validator.validateResponse(result.operation, {
+        status: 200,
+        body: result.values.body,
+      });
+      return checked.kind === 'valid' ? 200 : checked.error.status;
+    }
+    case 'invalid':
+      return result.error.status;
+    case 'skipped':
+      return result.reason === 'ignored' ? 204 : 200;
+  }
+}
+
+void handle;
 void express;
 void fetchAdapter;
 void hono;

@@ -6,8 +6,10 @@ for Fetch (with a Hono wrapper). It is meant to replace
 [express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
 (EOV). `oapi-validator` is a working name.
 
-Status: early. `src/core/errors.ts` is the only real code. `src/express.ts`,
-`src/fetch.ts` and `src/hono.ts` are empty placeholders.
+Status: early. The public types are in `src/core/types.ts` and
+`src/core/errors.ts`; `createValidator` in `src/core/validator.ts` is a stub
+that always rejects. `src/express.ts`, `src/fetch.ts` and `src/hono.ts` are
+empty placeholders.
 
 ## Commands
 
