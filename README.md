@@ -44,3 +44,7 @@ src/*.ts      entry points: index, express, fetch, hono
 test/         unit tests (vitest)
 test/smoke/   checks against the built package
 ```
+
+## License
+
+[MIT](LICENSE)

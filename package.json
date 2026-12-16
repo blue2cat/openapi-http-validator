@@ -12,6 +12,7 @@
     "validation",
     "validator"
   ],
+  "license": "MIT",
   "files": [
     "dist"
   ],
