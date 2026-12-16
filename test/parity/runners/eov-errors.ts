@@ -1,0 +1,51 @@
+import type { IssueLocation } from '../../../src/index.ts';
+import type { ExpectedIssue } from '../../cases/types.ts';
+import { prop } from '../helpers.ts';
+
+// EOV's error paths point into the object it validates.
+const locations = new Map<string, IssueLocation>([
+  ['params', 'path'],
+  ['query', 'query'],
+  ['headers', 'header'],
+  ['cookies', 'cookie'],
+  ['body', 'body'],
+  ['response', 'response'],
+]);
+
+/**
+ * Turns an error from EOV's middleware into this project's issues. Throws on
+ * anything it can't classify, so a port can't silently lose an error. If a
+ * later port has to classify by message text, do it here and nowhere else:
+ * EOV is pinned, so its wording can't change under us.
+ */
+export function translateEovError(error: unknown): ExpectedIssue[] {
+  const status = prop(error, 'status');
+  const errors = prop(error, 'errors');
+  if (!Array.isArray(errors)) throw untranslatable(status, error);
+  return errors.map((item: unknown) => translateItem(status, item));
+}
+
+function translateItem(status: unknown, item: unknown): ExpectedIssue {
+  const path = prop(item, 'path');
+  const errorCode = prop(item, 'errorCode');
+  if (typeof errorCode === 'string' && typeof path === 'string') {
+    const [, first = '', ...rest] = path.split('/');
+    const location = locations.get(first);
+    if (location) {
+      return {
+        in: location,
+        path: rest.length > 0 ? `/${rest.join('/')}` : '',
+        code: errorCode.replace(/\.openapi\.validation$/, ''),
+      };
+    }
+  }
+  if (status === 404) return { in: 'path', path: '', code: 'not_found' };
+  if (status === 405) return { in: 'method', path: '', code: 'method_not_allowed' };
+  throw untranslatable(status, item);
+}
+
+function untranslatable(status: unknown, value: unknown): Error {
+  return new Error(
+    `No translation for this EOV error (${String(status)}): ${JSON.stringify(value)}`,
+  );
+}

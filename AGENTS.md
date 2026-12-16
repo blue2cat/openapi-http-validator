@@ -15,14 +15,16 @@ empty placeholders.
 
 The dev tools need Node 22.18+ and pnpm.
 
-| Command          | Use                                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify`    | Run before every commit: format check, lint, typecheck, tests, build, package checks, TS 5.0 check, smoke tests |
-| `pnpm test`      | vitest                                                                                                          |
-| `pnpm lint`      | oxlint with type information                                                                                    |
-| `pnpm format`    | oxfmt; rewrites files                                                                                           |
-| `pnpm typecheck` | TypeScript 7 against both tsconfigs                                                                             |
-| `pnpm build`     | tsdown: ESM, CJS and `.d.ts` into `dist/`                                                                       |
+| Command                | Use                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm verify`          | Run before every commit: format check, lint, typecheck, tests, build, package checks, TS 5.0 check, smoke tests |
+| `pnpm test`            | vitest                                                                                                          |
+| `pnpm lint`            | oxlint with type information                                                                                    |
+| `pnpm format`          | oxfmt; rewrites files                                                                                           |
+| `pnpm typecheck`       | TypeScript 7 against both tsconfigs                                                                             |
+| `pnpm build`           | tsdown: ESM, CJS and `.d.ts` into `dist/`                                                                       |
+| `pnpm parity:update`   | Rerun the parity cases and rewrite `test/parity/ledger.json` from the results                                   |
+| `pnpm parity:coverage` | List the EOV tests that no case ports yet. Fails until porting is done                                          |
 
 `pnpm ci` is pnpm's own clean-install command, not a project script. Don't run
 it to check the code.
@@ -125,10 +127,18 @@ Backwards compatibility is a priority.
 - Don't use fixed ports. Use supertest on an ephemeral port, or Hono's
   `app.request()`.
 - Assert on an error's `code`, `in` and `path`, never on its message.
-- Porting EOV's tests (planned): fixtures go in `test/fixtures/eov/` with EOV's
-  MIT notice. Each test becomes a data case that runs against the core and
-  every adapter. When we differ from EOV on purpose, record the reason on the
-  case.
+- EOV's tests are being ported as data cases in `test/cases/`, typed in
+  `test/cases/types.ts`. `test/parity/parity.test.ts` runs every case on every
+  runner: EOV 5.7.1 on Express 4 and 5, which is the oracle, and the core.
+- A case's `from` names its EOV test exactly as `test/parity/eov-tests.json`
+  lists it. Every case must pass on EOV. When we differ on purpose, set
+  `differs` with the reason and what EOV does instead.
+- `test/parity/ledger.json` records each case's result on each runner. Cases
+  recorded as `fail` run as expected failures. After adding cases, or when
+  core code makes some pass, run `pnpm parity:update` and commit the ledger.
+- Fixtures copied from EOV go in `test/fixtures/eov/`, unchanged and at the
+  same path they have under EOV's `test/`, so relative `$ref`s resolve. Specs
+  that EOV's tests build in code go in `test/fixtures/eov/inline/` as YAML.
 
 ## Local notes
 
