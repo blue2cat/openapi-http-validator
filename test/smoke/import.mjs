@@ -1,5 +1,6 @@
 // Loads the built package through its "exports" map, as an ESM consumer would.
 import assert from 'node:assert/strict';
+
 import { ValidationError, createValidator, isValidationError } from 'oapi-validator';
 import * as express from 'oapi-validator/express';
 import * as fetchAdapter from 'oapi-validator/fetch';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ValidationError, isValidationError, type ValidationIssue } from '../../src/index.ts';
+
 import { name, version } from '../../package.json' with { type: 'json' };
+import { ValidationError, isValidationError, type ValidationIssue } from '../../src/index.ts';
 
 const issue: ValidationIssue = {
   in: 'body',
