@@ -1,6 +1,5 @@
-// Loads the built CommonJS files by package name, through package.json
-// "exports", the way a CommonJS consumer would. CI runs this on every
-// supported Node version, including ones the dev tools can't run on.
+// Loads the built package through its "exports" map, as a CommonJS consumer
+// would. Plain Node only: CI runs it on versions the dev tools don't support.
 'use strict';
 const assert = require('node:assert/strict');
 const pkg = require('oapi-validator');

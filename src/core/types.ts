@@ -1,9 +1,5 @@
-// The public types of the core. Adapters build on these; nothing here may
-// mention a framework, a Node API or the JSON Schema engine.
+// Nothing here may mention a framework, a Node API or the JSON Schema engine.
 import type { ValidationError } from './errors.ts';
-
-// ---------------------------------------------------------------------------
-// The OpenAPI document
 
 /**
  * Top-level fields of an OpenAPI 3.0 or 3.1 document. Their contents are
@@ -24,17 +20,12 @@ export interface OpenApiDocumentFields {
 }
 
 /**
- * An OpenAPI 3.0 or 3.1 document, as a plain object.
- *
- * Object literals are checked against {@link OpenApiDocumentFields}, so a
- * misspelled top-level key is a type error. Documents typed by other
- * libraries, such as `openapi-types`, are accepted as long as they have an
- * `openapi` string.
+ * An OpenAPI 3.0 or 3.1 document. Object literals are checked against
+ * {@link OpenApiDocumentFields}, so a misspelled top-level key is a type
+ * error. Documents typed by other libraries, such as `openapi-types`, only
+ * need an `openapi` string.
  */
 export type OpenApiDocument = OpenApiDocumentFields | { readonly openapi: string };
-
-// ---------------------------------------------------------------------------
-// Options
 
 /** Options for `createValidator`. The validator never modifies them. */
 export interface ValidatorOptions {
@@ -45,8 +36,7 @@ export interface ValidatorOptions {
    * `./schemas/pet.yaml`, and returns it parsed. Called at most once per URL,
    * while the validator is created.
    *
-   * Without it, an external `$ref` is an error. The core never reads files or
-   * makes network requests itself.
+   * Without it, an external `$ref` is an error.
    */
   readonly readDocument?: (url: string) => Promise<unknown>;
   /** Check the document against the official OpenAPI schema. Default `true`. */
@@ -107,8 +97,7 @@ export interface RequestOptions {
   readonly removeAdditional?: RemoveAdditional;
   /**
    * Report every issue instead of stopping at the first. Default `false`.
-   * Collecting every error costs more on large invalid inputs, so think
-   * twice before turning it on for untrusted traffic.
+   * Costly on large invalid inputs, so avoid it for untrusted traffic.
    */
   readonly allErrors?: boolean;
 }
@@ -188,9 +177,6 @@ export interface SerDes {
   /** Turns a request string into a richer value, e.g. a `Date`. Runs after validation. */
   readonly deserialize?: (value: string) => unknown;
 }
-
-// ---------------------------------------------------------------------------
-// Requests and responses
 
 /** Header values keyed by name, in any case. The shape Node's `req.headers` has. */
 export type HeaderValues = Readonly<Record<string, string | readonly string[] | undefined>>;

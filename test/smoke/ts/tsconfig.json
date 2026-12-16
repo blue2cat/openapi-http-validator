@@ -1,8 +1,7 @@
 {
-  // Compiled with TypeScript 5.0 (pnpm check:old-ts) to make sure the
-  // generated .d.ts files don't use syntax newer TypeScript versions added.
-  // Module resolution is covered separately by attw (pnpm check:package),
-  // so the package is mapped straight to its built declarations here.
+  // Compiled by TypeScript 5.0 (`pnpm check:old-ts`) to catch newer syntax in
+  // the built .d.ts files. attw covers module resolution, so `paths` maps the
+  // package straight to its declarations.
   "compilerOptions": {
     "target": "es2020",
     "module": "commonjs",

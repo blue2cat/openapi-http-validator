@@ -51,7 +51,8 @@ Add `ValidationError` with cross-copy `instanceof`
 Most of these come from problems found in EOV. Ask before breaking one.
 
 - `src/core/` imports no framework and no `node:*` module. It has to run on
-  Bun, Deno and Workers.
+  Bun, Deno and Workers. oxlint enforces this: add any new framework to the
+  `src/core/**` override in `oxlint.config.ts`.
 - Never modify inputs. The core returns a validated copy of the request.
 - No module-level mutable state. Treat options as read-only and never write
   defaults into the caller's object.
@@ -72,6 +73,14 @@ Most of these come from problems found in EOV. Ask before breaking one.
   `isolatedDeclarations`.
 - Relative imports end in `.ts`.
 - Ask before adding a runtime dependency.
+
+## Comments
+
+- Keep comments minimal. Add one only where a future reader would otherwise
+  miss a non-obvious reason, constraint or detail. Don't restate the code.
+- Use JSDoc (`/** ... */`) when the comment should appear in IntelliSense
+  where the item is used, such as on exported functions, types and their
+  members. Use `//` for everything else.
 
 ## Compatibility rules
 
@@ -97,6 +106,8 @@ Backwards compatibility is a priority.
 
 - Tool configs are `<tool>.config.ts` files that use the tool's
   `defineConfig`. Don't add JSON rc files.
+- oxlint flags go in `options` in `oxlint.config.ts`, not in the `lint`
+  script, so editors lint the same way.
 - `tsconfig.json` checks everything. `tsconfig.lib.json` adds
   `isolatedDeclarations` for `src/`, and tsdown reads it.
 - Keep `--noEmit` on the `tsc` commands in `package.json`. When tsc can't parse
