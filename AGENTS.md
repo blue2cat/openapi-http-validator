@@ -105,6 +105,8 @@ Backwards compatibility is a priority.
 
 - Tool configs are `<tool>.config.ts` files that use the tool's
   `defineConfig`. Don't add JSON rc files.
+- oxlint flags go in `options` in `oxlint.config.ts`, not in the `lint`
+  script, so editors lint the same way.
 - `tsconfig.json` checks everything. `tsconfig.lib.json` adds
   `isolatedDeclarations` for `src/`, and tsdown reads it.
 - Keep `--noEmit` on the `tsc` commands in `package.json`. When tsc can't parse

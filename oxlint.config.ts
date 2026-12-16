@@ -6,6 +6,11 @@ export default defineConfig({
     correctness: 'error',
     suspicious: 'error',
   },
+  options: {
+    typeAware: true,
+    typeCheck: true,
+    denyWarnings: true,
+  },
   rules: {
     'typescript/await-thenable': 'error',
     'typescript/no-floating-promises': 'error',
