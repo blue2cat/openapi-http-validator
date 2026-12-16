@@ -34,6 +34,11 @@ describe('cases', () => {
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 
+  it('run only on Express runners when they set `express`', () => {
+    const misplaced = cases.filter((c) => c.express && appliesTo(c, 'core')).map((c) => c.id);
+    expect(misplaced).toEqual([]);
+  });
+
   it('come from tests in the EOV inventory', () => {
     const known = new Set([...inventory.tests, ...inventory.skipped]);
     const unknown = [...cases, ...dropped].map((c) => c.from).filter((from) => !known.has(from));
@@ -69,6 +74,7 @@ function observed(outcome: Outcome, want: Expectation): object {
     status: outcome.status,
     issues: sortIssues(outcome.issues),
     ...(want.validated && { validated: pickValidated(outcome.validated, want.validated) }),
+    ...(want.route !== undefined && { route: outcome.route }),
     ...(want.headers && { headers: pick(outcome.headers, Object.keys(want.headers)) }),
     ...('body' in want && { body: outcome.body }),
   };
@@ -79,6 +85,7 @@ function expected(want: Expectation): object {
     status: want.status,
     issues: sortIssues(want.issues ?? []),
     ...(want.validated && { validated: want.validated }),
+    ...(want.route !== undefined && { route: want.route }),
     ...(want.headers && { headers: want.headers }),
     ...('body' in want && { body: want.body }),
   };

@@ -21,6 +21,27 @@ export interface Case {
   readonly runners?: readonly RunnerName[];
   /** Set when we differ from EOV on purpose. The EOV runners check `eov` instead of `expect`. */
   readonly differs?: { readonly reason: string; readonly eov: Expectation };
+  /** Where the validator and handler sit in an Express app. Needs `runners` set to Express only. */
+  readonly express?: ExpressSetup;
+}
+
+/** Without it, the validator is on the app and one handler answers every request. */
+export interface ExpressSetup {
+  /** Puts the validator and the handler in a `Router` mounted at this path. */
+  readonly mount?: string;
+  /** Nests the handler in `Router`s: mount paths, outermost first, then its route path. */
+  readonly handlerAt?: readonly string[];
+  /**
+   * Runs a validator for another spec first, then prefixes `req.url` with
+   * `urlPrefix`, as a gateway in front of an internal service would.
+   */
+  readonly gateway?: {
+    readonly spec: string;
+    readonly options?: ValidatorOptions;
+    readonly urlPrefix: string;
+  };
+  /** EOV's option to match on `req.url` instead of `req.originalUrl`. */
+  readonly useRequestUrl?: boolean;
 }
 
 export interface CaseRequest {
@@ -52,6 +73,8 @@ export interface Expectation {
    * `headers`, where only the headers named are checked.
    */
   readonly validated?: Partial<RequestValues>;
+  /** The base path and path template the handler's request matched, e.g. `/v1/pets/{id}`. */
+  readonly route?: string;
   /** Response headers that must be present, with lower-case names, e.g. `allow`. */
   readonly headers?: Readonly<Record<string, string>>;
   /** The response body the client receives. Checked only when given. */

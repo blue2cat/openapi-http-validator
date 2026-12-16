@@ -14,7 +14,7 @@ import { translateEovError } from './eov-errors.ts';
 type EovOptions = Parameters<typeof middleware>[0];
 
 interface EovRequest extends Request {
-  openapi?: { pathParams: Record<string, unknown> };
+  openapi?: { openApiRoute: string; pathParams: Record<string, unknown> };
 }
 
 const methods = {
@@ -31,7 +31,9 @@ const methods = {
 export function eovRunner(express: typeof express5): Runner {
   return async (c: Case): Promise<Outcome> => {
     let validated: Outcome['validated'];
+    let route: Outcome['route'];
     let error: unknown;
+    const setup = c.express ?? {};
 
     const app = express();
     // The body parsers from EOV's test/common/app.ts.
@@ -42,16 +44,26 @@ export function eovRunner(express: typeof express5): Runner {
     app.use(express.text({ type: 'text/html' }));
     app.use(express.urlencoded({ extended: false }));
     app.use(cookieParser());
-    app.use(middleware({ apiSpec: fileURLToPath(fixtureUrl(c.spec)), ...toEovOptions(c.options) }));
+    if (setup.gateway) {
+      const { spec, options, urlPrefix } = setup.gateway;
+      const rewrite: RequestHandler = (req, _res, next) => {
+        // oxlint-disable-next-line no-param-reassign -- rewriting the URL is what a gateway does
+        req.url = `${urlPrefix}${req.originalUrl}`;
+        next();
+      };
+      app.use(validator(spec, options), rewrite);
+    }
 
     // One handler for every path, so no Express route syntax gets involved.
     // EOV converts the path parameters in `req.openapi`, and copies them into
     // `req.params` only for routes that declare them.
     const handler: RequestHandler = (req, res) => {
+      const { openapi } = req as EovRequest;
       const cookies: unknown = req.cookies;
       const body: unknown = req.body;
+      route = openapi?.openApiRoute;
       validated = structuredClone({
-        path: (req as EovRequest).openapi?.pathParams ?? {},
+        path: openapi?.pathParams ?? {},
         query: req.query,
         headers: req.headers,
         cookies: isRecord(cookies) ? cookies : {},
@@ -71,7 +83,13 @@ export function eovRunner(express: typeof express5): Runner {
       if (isRecord(headers)) res.set(headers);
       res.end();
     };
-    app.use(handler, errorHandler);
+    const layers = [
+      ...validator(c.spec, c.options, setup.useRequestUrl),
+      nest(express, setup.handlerAt ?? [], handler),
+    ];
+    if (setup.mount === undefined) app.use(layers);
+    else app.use(setup.mount, express.Router().use(layers));
+    app.use(errorHandler);
 
     const wire = toWire(c.request);
     let test = request(app)[methods[wire.method]](wire.url).set(wire.headers);
@@ -84,6 +102,7 @@ export function eovRunner(express: typeof express5): Runner {
       status: res.status,
       issues: error === undefined ? [] : translateEovError(error),
       validated,
+      route,
       headers: isRecord(headers)
         ? Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, String(v)]))
         : {},
@@ -92,15 +111,47 @@ export function eovRunner(express: typeof express5): Runner {
   };
 }
 
+function validator(
+  spec: string,
+  options: ValidatorOptions | undefined,
+  useRequestUrl?: boolean,
+): RequestHandler[] {
+  return middleware({
+    apiSpec: fileURLToPath(fixtureUrl(spec)),
+    ...toEovOptions(options),
+    ...(useRequestUrl !== undefined && { useRequestUrl }),
+  });
+}
+
+function nest(
+  express: typeof express5,
+  at: readonly string[],
+  handler: RequestHandler,
+): RequestHandler {
+  const [first, ...rest] = at;
+  if (first === undefined) return handler;
+  if (rest.length === 0) return express.Router().all(first, handler);
+  return express.Router().use(first, nest(express, rest, handler));
+}
+
 // Maps this project's option names to EOV's. Each port adds the options its
 // cases use; anything not mapped yet fails loudly instead of being dropped.
 // Build fresh objects: EOV writes defaults into the options it gets, and the
 // core runner has deep-frozen the case's.
 function toEovOptions(options: ValidatorOptions = {}): Omit<EovOptions, 'apiSpec'> {
-  const { validateSpec, requests, responses, security, ignorePaths, ignoreUndocumented, ...rest } =
-    options;
+  const {
+    validateSpec,
+    requests,
+    responses,
+    security,
+    ignorePaths,
+    ignoreUndocumented,
+    wildcardPaths,
+    ...rest
+  } = options;
   const unmapped = Object.keys(rest);
   if (unmapped.length > 0) notMapped(unmapped.join(', '));
+  if (wildcardPaths === false) throw new Error('EOV always matches wildcard paths');
   return {
     validateApiSpec: validateSpec,
     validateRequests: typeof requests === 'object' ? toEovRequestOptions(requests) : requests,

@@ -44,6 +44,7 @@ export async function runCore(c: Case): Promise<Outcome> {
       status: result.error.status,
       issues: result.error.issues.map(toExpected),
       validated: undefined,
+      route: undefined,
       headers: lowerCaseKeys(result.error.headers ?? {}),
       body: undefined,
     };
@@ -52,6 +53,7 @@ export async function runCore(c: Case): Promise<Outcome> {
   const { status = 200, headers = {}, body } = c.respond ?? {};
   const response = { status, headers: lowerCaseKeys(headers), body };
   const validated = result.kind === 'valid' ? result.values : undefined;
+  const route = result.kind === 'valid' ? result.basePath + result.operation.path : undefined;
   // EOV checks only bodies sent with `res.json()`.
   if (result.kind === 'valid' && body !== undefined && c.options?.responses) {
     const checked = validator.validateResponse(result.operation, deepFreeze(response), request);
@@ -60,13 +62,14 @@ export async function runCore(c: Case): Promise<Outcome> {
         status: checked.error.status,
         issues: checked.error.issues.map(toExpected),
         validated,
+        route,
         headers: lowerCaseKeys(checked.error.headers ?? {}),
         body: undefined,
       };
     }
-    return { ...response, issues: [], validated, body: checked.body };
+    return { ...response, issues: [], validated, route, body: checked.body };
   }
-  return { ...response, issues: [], validated };
+  return { ...response, issues: [], validated, route };
 }
 
 function isDocument(value: unknown): value is OpenApiDocument {

@@ -21,6 +21,8 @@ const locations = new Map<string, IssueLocation>([
 export function translateEovError(error: unknown): ExpectedIssue[] {
   const status = prop(error, 'status');
   const errors = prop(error, 'errors');
+  // A spec that fails to load fails every request, with no issues.
+  if (matches(error, /^openapi\.validator: args\.apiDoc was invalid/)) return [];
   if (!Array.isArray(errors)) throw untranslatable(status, error);
   return errors.map((item: unknown) => translateItem(status, item));
 }
@@ -39,9 +41,17 @@ function translateItem(status: unknown, item: unknown): ExpectedIssue {
       };
     }
   }
+  if (status === 400 && matches(item, /^malformed uri/)) {
+    return { in: 'path', path: '', code: 'malformed_uri' };
+  }
   if (status === 404) return { in: 'path', path: '', code: 'not_found' };
   if (status === 405) return { in: 'method', path: '', code: 'method_not_allowed' };
   throw untranslatable(status, item);
+}
+
+function matches(value: unknown, pattern: RegExp): boolean {
+  const message = prop(value, 'message');
+  return typeof message === 'string' && pattern.test(message);
 }
 
 function untranslatable(status: unknown, value: unknown): Error {
