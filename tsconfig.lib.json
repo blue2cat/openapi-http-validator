@@ -1,0 +1,10 @@
+{
+  // Library source tsconfig
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "isolatedDeclarations": true
+  },
+  "include": ["src"],
+  "exclude": []
+}
