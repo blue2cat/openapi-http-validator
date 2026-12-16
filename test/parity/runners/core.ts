@@ -1,0 +1,89 @@
+import {
+  createValidator,
+  type HttpRequest,
+  type OpenApiDocument,
+  type ValidationIssue,
+} from '../../../src/index.ts';
+import type { Case, ExpectedIssue } from '../../cases/types.ts';
+import {
+  deepFreeze,
+  fixtureUrl,
+  loadDocument,
+  lowerCaseKeys,
+  type Outcome,
+  prop,
+  toWire,
+  type WireRequest,
+} from '../helpers.ts';
+
+/** Runs a case on the core directly, with no HTTP. Specs, options and requests are deep-frozen. */
+export async function runCore(c: Case): Promise<Outcome> {
+  const url = fixtureUrl(c.spec);
+  const spec = deepFreeze(await loadDocument(url));
+  if (!isDocument(spec)) throw new Error(`${c.spec} is not an OpenAPI document`);
+  const options = deepFreeze({
+    ...c.options,
+    baseUrl: url.href,
+    readDocument: async (u: string) => deepFreeze(await loadDocument(u)),
+  });
+  const validator = await createValidator(spec, options);
+
+  const wire = toWire(c.request);
+  const queryStart = wire.url.indexOf('?');
+  const request: HttpRequest = deepFreeze({
+    method: wire.method,
+    path: queryStart === -1 ? wire.url : wire.url.slice(0, queryStart),
+    query: queryStart === -1 ? undefined : wire.url.slice(queryStart + 1),
+    headers: wire.headers,
+    body: parseBody(wire),
+  });
+  const result = await validator.validateRequest(request);
+
+  if (result.kind === 'invalid') {
+    return {
+      status: result.error.status,
+      issues: result.error.issues.map(toExpected),
+      validated: undefined,
+      headers: lowerCaseKeys(result.error.headers ?? {}),
+      body: undefined,
+    };
+  }
+
+  const { status = 200, headers = {}, body } = c.respond ?? {};
+  const response = { status, headers: lowerCaseKeys(headers), body };
+  const validated = result.kind === 'valid' ? result.values : undefined;
+  // EOV checks only bodies sent with `res.json()`.
+  if (result.kind === 'valid' && body !== undefined && c.options?.responses) {
+    const checked = validator.validateResponse(result.operation, deepFreeze(response), request);
+    if (checked.kind === 'invalid') {
+      return {
+        status: checked.error.status,
+        issues: checked.error.issues.map(toExpected),
+        validated,
+        headers: lowerCaseKeys(checked.error.headers ?? {}),
+        body: undefined,
+      };
+    }
+    return { ...response, issues: [], validated, body: checked.body };
+  }
+  return { ...response, issues: [], validated };
+}
+
+function isDocument(value: unknown): value is OpenApiDocument {
+  return typeof prop(value, 'openapi') === 'string';
+}
+
+function toExpected({ in: location, path, code }: ValidationIssue): ExpectedIssue {
+  return { in: location, path, code };
+}
+
+// Parses the body as the body parsers in the EOV runner's app would.
+function parseBody({ headers, body }: WireRequest): unknown {
+  if (body === undefined) return undefined;
+  const type = headers['content-type']?.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (type === 'application/json' || type.endsWith('+json')) return JSON.parse(body) as unknown;
+  if (type === 'application/x-www-form-urlencoded') {
+    return Object.fromEntries(new URLSearchParams(body));
+  }
+  return body;
+}
