@@ -85,7 +85,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:package": "publint --strict && attw --pack .",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:package"
+    "check:old-ts": "node node_modules/typescript-5.0/bin/tsc -p test/smoke/ts",
+    "smoke": "node test/smoke/require.cjs && node test/smoke/import.mjs && node test/smoke/dual.mjs",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:package && pnpm check:old-ts && pnpm smoke"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
@@ -96,6 +98,7 @@
     "publint": "^0.3.25",
     "tsdown": "^0.23.10",
     "typescript": "^7.0.2",
+    "typescript-5.0": "npm:typescript@~5.0.4",
     "vitest": "^5.1.2"
   },
   "engines": {

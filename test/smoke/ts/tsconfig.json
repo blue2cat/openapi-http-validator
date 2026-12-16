@@ -1,0 +1,21 @@
+{
+  // Compiled with TypeScript 5.0 (pnpm check:old-ts) to make sure the
+  // generated .d.ts files don't use syntax newer TypeScript versions added.
+  // Module resolution is covered separately by attw (pnpm check:package),
+  // so the package is mapped straight to its built declarations here.
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["es2020"],
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "paths": {
+      "oapi-validator": ["../../../dist/index.d.cts"],
+      "oapi-validator/*": ["../../../dist/*.d.cts"]
+    }
+  },
+  "files": ["consumer.ts", "../../../dist/index.d.mts"]
+}

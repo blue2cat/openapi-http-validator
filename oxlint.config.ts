@@ -19,5 +19,6 @@ export default defineConfig({
   env: {
     builtin: true,
   },
-  ignorePatterns: ['dist', 'coverage'],
+  // test/smoke/ts is compiled by TypeScript 5.0 and uses options TS 7 removed.
+  ignorePatterns: ['dist', 'coverage', 'test/smoke/ts'],
 });
