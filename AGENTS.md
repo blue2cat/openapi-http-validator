@@ -73,6 +73,14 @@ Most of these come from problems found in EOV. Ask before breaking one.
 - Relative imports end in `.ts`.
 - Ask before adding a runtime dependency.
 
+## Comments
+
+- Keep comments minimal. Add one only where a future reader would otherwise
+  miss a non-obvious reason, constraint or detail. Don't restate the code.
+- Use JSDoc (`/** ... */`) when the comment should appear in IntelliSense
+  where the item is used, such as on exported functions, types and their
+  members. Use `//` for everything else.
+
 ## Compatibility rules
 
 Backwards compatibility is a priority.
