@@ -24,7 +24,20 @@ describe('ValidationError', () => {
       'body/name: must be string (and 1 more)',
     );
     expect(new ValidationError(400, []).message).toBe('Validation failed');
-    expect(new ValidationError(400, [issue], 'custom').message).toBe('custom');
+    expect(new ValidationError(400, [issue], { message: 'custom' }).message).toBe('custom');
+  });
+
+  it('carries response headers when given, such as Allow on a 405', () => {
+    const notAllowed: ValidationIssue = {
+      in: 'method',
+      path: '',
+      code: 'method_not_allowed',
+      message: 'DELETE is not documented for this path',
+    };
+    const err = new ValidationError(405, [notAllowed], { headers: { Allow: 'GET, POST' } });
+    expect(err.status).toBe(405);
+    expect(err.headers).toEqual({ Allow: 'GET, POST' });
+    expect(new ValidationError(400, [issue]).headers).toBeUndefined();
   });
 
   it('recognizes errors branded by another copy of the same release', () => {
