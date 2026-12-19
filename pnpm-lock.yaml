@@ -203,6 +203,9 @@ importers:
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -215,6 +218,9 @@ importers:
       express4:
         specifier: npm:express@^4.22.3
         version: express@4.22.3(supports-color@7.2.0)
+      fast-uri:
+        specifier: ^3.1.9
+        version: 3.1.9
       oxfmt:
         specifier: 0.83.0
         version: 0.83.0
@@ -3277,8 +3283,8 @@ snapshots:
     optionalDependencies:
       ajv: 8.20.0
 
-  ajv-formats@3.0.1:
-    dependencies:
+  ajv-formats@3.0.1(ajv@8.20.0):
+    optionalDependencies:
       ajv: 8.20.0
 
   ajv@8.20.0:
@@ -3538,7 +3544,7 @@ snapshots:
       '@types/multer': 2.3.0
       ajv: 8.20.0
       ajv-draft-04: 1.0.0(ajv@8.20.0)
-      ajv-formats: 3.0.1
+      ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
       express: 5.3.0(supports-color@7.2.0)
       json-schema-traverse: 1.0.0
