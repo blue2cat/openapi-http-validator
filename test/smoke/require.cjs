@@ -7,7 +7,12 @@ assert.equal(typeof pkg.DocumentError, 'function');
 assert.equal(typeof pkg.ValidationError, 'function');
 assert.equal(typeof pkg.isValidationError, 'function');
 assert.ok(pkg.isValidationError(new pkg.ValidationError(400, [])));
-for (const subpath of ['express', 'fetch', 'hono']) require(`openapi-http-validator/${subpath}`);
+const express = require('openapi-http-validator/express');
+const fetchAdapter = require('openapi-http-validator/fetch');
+const hono = require('openapi-http-validator/hono');
+assert.equal(typeof express.middleware, 'function');
+assert.equal(typeof fetchAdapter.createMiddleware, 'function');
+assert.equal(typeof hono.createMiddleware, 'function');
 
 assert.equal(typeof pkg.createValidator, 'function');
 void pkg

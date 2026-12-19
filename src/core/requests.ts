@@ -1,35 +1,29 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
-import {
-  childSchemas,
-  DocumentError,
-  type Documents,
-  formatLocation,
-  isRecord,
-  type Located,
-  type SchemaEntry,
-} from './documents.ts';
+import type { Documents } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
-import { compileContext, compileValue } from './schema-context.ts';
 import type { HttpRequest, Operation, RequestResult, ValidatorOptions } from './types.ts';
-
-const jsonSuffix = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*\+json$/;
+import {
+  createCompiler,
+  collectSchemaIssues,
+  normalizeHeaders,
+  parseContentType,
+  isJson,
+} from './validation.ts';
 
 type ValidateRequest = (
   request: HttpRequest,
   path: Readonly<Record<string, string>>,
   basePath: string,
-) => RequestResult;
+  readBody: (() => Promise<unknown>) | undefined,
+) => Promise<RequestResult>;
 
 export function compileRequests(
   documents: Documents,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
-  for (const entry of documents.schemaEntries) {
-    checkSchema(entry);
-  }
   const settings = typeof options.requests === 'object' ? options.requests : {};
   const policy = {
     useDefaults: true,
@@ -45,10 +39,23 @@ export function compileRequests(
   });
 
   return function prepare({ operation, parameters: declarations, requestBody }) {
+    const queryChecks = new Map<string, QueryCheck>();
     const pathChecks = new Map<string, ValidateFunction>();
     for (const { definition, schema } of declarations) {
+      if (
+        definition.in === 'query' &&
+        typeof definition.name === 'string' &&
+        schema &&
+        (definition.style === undefined || definition.style === 'form')
+      ) {
+        const validate = compileParameter(schema);
+        queryChecks.set(definition.name, { validate, required: definition.required === true });
+        continue;
+      }
       if (definition.in !== 'path' || typeof definition.name !== 'string' || !schema) {
-        throw new TypeError('Only schema-based path parameters are supported');
+        throw new TypeError(
+          'Only schema-based simple path and form query parameters are supported',
+        );
       }
       if (definition.style !== undefined && definition.style !== 'simple') {
         throw new TypeError('Only simple path parameters are supported');
@@ -60,7 +67,7 @@ export function compileRequests(
     const media = new Map<string, ValidateFunction | undefined>();
     for (const [name, declaration] of requestBody?.content ?? []) {
       const type = name.toLowerCase();
-      if (type !== 'application/json' && !jsonSuffix.test(type)) {
+      if (!isJson(type)) {
         throw new TypeError('Only JSON request media types are supported');
       }
       if (media.has(type)) {
@@ -76,6 +83,7 @@ export function compileRequests(
     return compileRequest({
       operation,
       pathChecks,
+      queryChecks,
       media,
       required: requestBody?.required === true,
       allowUnknown: allowUnknown === true,
@@ -84,50 +92,13 @@ export function compileRequests(
   };
 }
 
-// Unsupported dynamic references can fall back to the wrapper validator.
-function checkSchema(at: Located): void {
-  if (!isRecord(at.value)) {
-    return;
-  }
-  if (Object.hasOwn(at.value, '$dynamicRef') || Object.hasOwn(at.value, '$async')) {
-    throw new DocumentError(
-      'schema_compilation_failed',
-      formatLocation(at),
-      'Dynamic references and asynchronous schemas are unsupported',
-    );
-  }
-  for (const child of childSchemas(at)) {
-    checkSchema(child);
-  }
-}
-
-function createCompiler(documents: Documents, policy: Parameters<typeof compileContext>[1]) {
-  let context: ReturnType<typeof compileContext> | undefined;
-  const validators = new Map<string, ValidateFunction>();
-
-  return function compileSchema(schema: SchemaEntry): ValidateFunction {
-    const reference = formatLocation(schema);
-    const existing = validators.get(reference);
-    if (existing) {
-      return existing;
-    }
-    try {
-      context ??= compileContext(documents, policy);
-      const validate = compileValue(context, reference);
-      validators.set(reference, validate);
-      return validate;
-    } catch (cause) {
-      throw new DocumentError(
-        'schema_compilation_failed',
-        reference,
-        'Cannot compile request schema',
-        { cause },
-      );
-    }
-  };
+interface QueryCheck {
+  validate: ValidateFunction;
+  required: boolean;
 }
 
 interface RequestChecks {
+  queryChecks: ReadonlyMap<string, QueryCheck>;
   operation: Operation;
   pathChecks: ReadonlyMap<string, ValidateFunction>;
   media: ReadonlyMap<string, ValidateFunction | undefined>;
@@ -139,6 +110,7 @@ interface RequestChecks {
 function compileRequest({
   operation,
   pathChecks,
+  queryChecks,
   media,
   required,
   allowUnknown,
@@ -171,6 +143,9 @@ function compileRequest({
     const keys = query.keys();
     const names = allErrors ? new Set(keys) : keys;
     for (const name of names) {
+      if (queryChecks.has(name)) {
+        continue;
+      }
       issues.push({
         in: 'query',
         path: appendPointer('', name),
@@ -183,10 +158,43 @@ function compileRequest({
     }
   }
 
-  return function validateRequest(request, decoded, basePath) {
+  function validateQuery(
+    raw: string | undefined,
+    issues: ValidationIssue[],
+  ): Record<string, unknown> {
+    const query = new URLSearchParams(raw);
+    if (!allowUnknown) {
+      collectUnknownParameters(query, issues);
+      if (issues.length && !allErrors) {
+        return {};
+      }
+    }
+
+    const parameters = Object.fromEntries<unknown>(query);
+    for (const [name, check] of queryChecks) {
+      const pointer = appendPointer('', name);
+      const values = query.getAll(name);
+      if (values.length === 0 && !check.required) {
+        continue;
+      }
+      const parameter = { value: values.length > 1 ? values : values[0] };
+      if (check.validate(parameter)) {
+        parameters[name] = parameter.value;
+        continue;
+      }
+      collectSchemaIssues(issues, check.validate, 'query', pointer);
+      if (!allErrors) {
+        return {};
+      }
+    }
+
+    return parameters;
+  }
+
+  return async function validateRequest(request, decoded, basePath, readBody) {
     const headers = normalizeHeaders(request);
     const type = parseContentType(headers['content-type']);
-    if (request.body !== undefined && !media.has(type)) {
+    if ((readBody || request.body !== undefined) && !media.has(type)) {
       return invalid(415, [
         {
           in: 'header',
@@ -197,21 +205,34 @@ function compileRequest({
       ]);
     }
 
+    let input = request.body;
+    if (readBody) {
+      try {
+        input = await readBody();
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          return { kind: 'invalid', operation, error };
+        }
+        if (error instanceof SyntaxError) {
+          return invalid(400, [
+            { in: 'body', path: '', code: 'malformed_json', message: 'Invalid JSON' },
+          ]);
+        }
+        throw error;
+      }
+    }
     const issues: ValidationIssue[] = [];
     const path = validatePath(decoded, issues);
     if (issues.length && !allErrors) {
       return invalid(400, issues);
     }
 
-    const query = new URLSearchParams(request.query);
-    if (!allowUnknown) {
-      collectUnknownParameters(query, issues);
-      if (issues.length && !allErrors) {
-        return invalid(400, issues);
-      }
+    const query = validateQuery(request.query, issues);
+    if (issues.length && !allErrors) {
+      return invalid(400, issues);
     }
 
-    const body = { value: structuredClone(request.body) };
+    const body = { value: structuredClone(input) };
     const validate = media.get(type);
     if (body.value === undefined && required) {
       issues.push({ in: 'body', path: '', code: 'required', message: 'Missing request body' });
@@ -225,49 +246,11 @@ function compileRequest({
 
     const values = {
       path,
-      query: Object.fromEntries(query),
+      query,
       headers,
       cookies: { ...request.cookies },
       body: body.value,
     };
     return { kind: 'valid', operation, basePath, values };
   };
-}
-
-function normalizeHeaders(request: HttpRequest): Record<string, unknown> {
-  const headers = new Map<string, unknown>();
-  for (const [name, value] of Object.entries(request.headers ?? {})) {
-    headers.set(name.toLowerCase(), structuredClone(value));
-  }
-  return Object.fromEntries(headers);
-}
-
-function parseContentType(value: unknown): string {
-  if (typeof value !== 'string') {
-    return '';
-  }
-  const [type = ''] = value.split(';', 1);
-  const trimmed = type.trim();
-  return trimmed.toLowerCase();
-}
-
-function collectSchemaIssues(
-  issues: ValidationIssue[],
-  validate: ValidateFunction,
-  location: 'body' | 'path',
-  prefix: string,
-): void {
-  for (const error of validate.errors ?? []) {
-    let path = prefix + error.instancePath.slice('/value'.length);
-    const property: unknown = error.params.missingProperty ?? error.params.additionalProperty;
-    if (typeof property === 'string' && error.instancePath !== '') {
-      path = appendPointer(path, property);
-    }
-    issues.push({
-      in: location,
-      path,
-      code: error.keyword,
-      message: 'Value failed schema validation',
-    });
-  }
 }

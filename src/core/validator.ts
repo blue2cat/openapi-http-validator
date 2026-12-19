@@ -3,9 +3,12 @@ import { ValidationError } from './errors.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
+import { compileResponses } from './responses.ts';
 import { compileRouter } from './router.ts';
+import { compileSecurity } from './security.ts';
 import { loadSource } from './source.ts';
 import type { OpenApiDocument, Validator, ValidatorOptions } from './types.ts';
+import { checkSchema } from './validation.ts';
 
 /** Checks an OpenAPI document and compiles its routes and request validators at startup. */
 export async function createValidator(
@@ -59,7 +62,7 @@ export async function createValidator(
       };
     },
 
-    async validateRequest(request) {
+    async validateRequest(request, call) {
       const result = matchOperation(request.method, request.path);
       if (result.kind === 'skipped') {
         return result;
@@ -70,30 +73,40 @@ export async function createValidator(
 
       const { compiled, basePath, pathParams } = result;
       const { operation, prepared } = compiled;
-      if (!prepared) {
+      const error = await prepared.authenticate?.(request, call?.context);
+      if (error) {
+        return { kind: 'invalid', operation, error };
+      }
+      if (!prepared.request) {
         return { kind: 'unchecked', operation, basePath };
       }
 
-      return prepared(request, pathParams, basePath);
+      return prepared.request(request, pathParams, basePath, call?.readBody);
     },
 
-    validateResponse() {
+    validateResponse(operation, response) {
+      const { prepared } = operations.resolveOperation(operation);
+      if (prepared.response) {
+        return prepared.response(response);
+      }
       throw new TypeError('Response validation is disabled');
     },
   };
 }
 
 function prepareOperations(documents: Documents, options: ValidatorOptions) {
-  const prepare = options.requests === false ? undefined : compileRequests(documents, options);
-  return compileOperations(documents, (declarations) => {
-    if (
-      options.security !== false &&
-      declarations.security.some((alternative) => alternative.length)
-    ) {
-      throw new TypeError('Security requirements are unsupported');
+  if (options.requests !== false || options.responses) {
+    for (const entry of documents.schemaEntries) {
+      checkSchema(entry);
     }
-    return prepare?.(declarations);
-  });
+  }
+  const request = options.requests === false ? undefined : compileRequests(documents, options);
+  const response = options.responses ? compileResponses(documents, options) : undefined;
+  return compileOperations(documents, (declarations) => ({
+    authenticate: compileSecurity(declarations, options),
+    request: request?.(declarations),
+    response: response?.(declarations),
+  }));
 }
 
 function decodePath(raw: Readonly<Record<string, string>>): Record<string, string> {

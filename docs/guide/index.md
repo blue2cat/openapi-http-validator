@@ -10,18 +10,18 @@ It's meant to replace
 and to accept its main options.
 
 ::: warning Status
-The core supports routing, simple path parameters and parsed JSON bodies.
+The core and adapters support a subset of JSON APIs.
 Read the [current limits](#current-limits) before using it.
 :::
 
 ## Entry points
 
-| Import                           | Contents                                                         |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types        |
-| `openapi-http-validator/express` | Express adapter <Badge type="info" text="Not implemented yet" /> |
-| `openapi-http-validator/fetch`   | Fetch adapter <Badge type="info" text="Not implemented yet" />   |
-| `openapi-http-validator/hono`    | Hono adapter <Badge type="info" text="Not implemented yet" />    |
+| Import                           | Contents                                                  |
+| -------------------------------- | --------------------------------------------------------- |
+| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types |
+| `openapi-http-validator/express` | Express adapter                                           |
+| `openapi-http-validator/fetch`   | Fetch adapter                                             |
+| `openapi-http-validator/hono`    | Hono adapter                                              |
 
 ## Compatibility
 
@@ -80,7 +80,7 @@ if (result.kind === 'valid') {
 }
 ```
 
-Pass the percent-encoded path separately from the query string. The body
+Pass the percent-encoded path separately from the query string. By default the body
 must already be parsed. Omission or `undefined` means absent, while `null`
 is a JSON value. A present body needs a declared JSON media type in
 `Content-Type`. Validated values are a fresh copy with lower-case header
@@ -105,7 +105,7 @@ Unknown options, including EOV's `serDes`, and invalid values reject with
 a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
-- Request validation supports simple scalar path parameters and JSON media
+- Request validation supports simple scalar path parameters, form query parameters and JSON media
   types including concrete `+json` types. Other parameter locations, parameter
   content, other path styles, wildcard media types and non-JSON media types reject
   at startup. Media type names must be unique regardless of case.
@@ -114,8 +114,102 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   `x-eov-allow-unknown-query-parameters`.
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
-- The factory rejects security requirements unless you explicitly disable
-  security with `security: false`. That setting bypasses all credential checks.
-- Security handlers, custom formats, dynamic references in request validation
-  and response validation are unsupported. Enabling them rejects at startup.
-  Calling `validateResponse` throws.
+- Only HTTP bearer tokens and header API keys are supported. Custom formats,
+  dynamic references in validation and response header schemas are unsupported.
+- Response validation supports at most one concrete JSON media type per status.
+  Use it for buffered JSON responses. Streaming and compressed bodies are unsupported.
+
+## Security and body reading
+
+By default, security checks only that credentials are present in the expected
+form. **Supply handlers to authenticate credentials.** With handlers enabled,
+every scheme used by an operation needs a handler at startup.
+
+```ts
+const options = {
+  security: {
+    handlers: {
+      token: async ({ request }) => verifyToken(request.headers?.authorization),
+    },
+  },
+  responses: { removeAdditional: true },
+};
+```
+
+Here `token` is a scheme name and `verifyToken` is your authentication function.
+Return `true` to accept, `false` for 401, or throw an error with a numeric
+`status` such as 403. An empty security alternative allows missing credentials.
+Supplied credentials still have to pass. Setting `security: false` bypasses all
+checks. Security runs even with `requests: false`.
+
+To defer parsing a present body, omit `body` and pass a second argument to
+`validateRequest` with an async `readBody` function. It returns the parsed
+value. Routing, security and media checks run before the function is called.
+A JSON syntax error produces `malformed_json`. Omit the reader for absent bodies.
+
+## JSON responses
+
+Enable `responses: true` or pass an object with `coerceBody`, `removeAdditional`
+and/or `allErrors`. All three default to false. Call
+`validator.validateResponse(result.operation, { status: 201, body })` after a
+valid request. Send the returned `body` on success. Status selection tries
+the exact status, its range and then `default`. Without a content type the
+core uses the single declared type. Invalid responses produce a 500 error.
+Calling the method when disabled or with a foreign operation throws.
+
+## Adapters
+
+Adapters accept core options and `maxBodyBytes` (default 1 MiB). This limits
+request bytes read by the adapter. Configure limits separately on any upstream
+parser. Install validation first to reject credentials before reading the body.
+
+### Express 4 and 5
+
+```ts
+import { middleware } from 'openapi-http-validator/express';
+
+const validate = middleware({ apiSpec: spec, ...options });
+app.use(validate);
+await validate.ready;
+```
+
+`apiSpec` accepts a document or a local JSON or YAML file path. Compilation
+starts immediately. Requests wait for readiness and failures go to
+`next(error)`. Routes use the original URL including any mount prefix.
+Read validated values from `res.locals.openapi`. The adapter reuses parsed
+input or reads raw JSON. Set `writeBack: true` to replace `req.body`,
+`req.query` and current path parameters. Express can replace `req.params`
+again when entering another router. Response checking covers `res.json()`.
+
+### Fetch
+
+```ts
+import { createMiddleware } from 'openapi-http-validator/fetch';
+
+const validate = await createMiddleware(spec, options);
+const handle = (request: Request) =>
+  validate(request, (values) => Response.json(values?.body, { status: 201 }));
+```
+
+The handler receives validated values or `undefined` for skipped or unchecked
+requests. Use `values.body` because the request stream is consumed once.
+An already consumed or locked body yields 400 with `body_consumed`.
+Oversized bodies yield 413. Fetch and Hono return JSON validation errors
+with an `issues` array containing `in`, `path` and `code`. They preserve
+error headers such as `Allow`. Response validation buffers the response and
+sends the transformed JSON to the client.
+
+### Hono
+
+```ts
+import { Hono } from 'hono';
+import { createMiddleware, type Variables } from 'openapi-http-validator/hono';
+
+const app = new Hono<{ Variables: Variables }>();
+app.use(await createMiddleware(spec, options));
+app.post('/pets/:id', (c) => c.json(c.get('openapi')?.body, 201));
+```
+
+Hono shares the Fetch behavior and reuses cached request data. Read the
+validated copy from `c.get('openapi')`. Hono's `c.req.json()` still reads the
+original JSON from cache.
