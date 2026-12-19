@@ -22,6 +22,9 @@ export default defineConfig({
       },
     ],
     search: { provider: 'local' },
-    socialLinks: [{ icon: 'github', link: 'https://github.com/blue2cat/openapi-http-validator' }],
+    socialLinks: [
+      { icon: 'github', link: 'https://github.com/blue2cat/openapi-http-validator' },
+      { icon: 'npm', link: 'https://www.npmjs.com/package/openapi-http-validator' },
+    ],
   },
 });
