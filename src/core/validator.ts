@@ -1,13 +1,103 @@
+import type { Documents } from './documents.ts';
+import { ValidationError } from './errors.ts';
+import { compileOperations } from './operations.ts';
+import { validateOptions } from './options.ts';
+import { compileRequests } from './requests.ts';
+import { compileRouter } from './router.ts';
+import { loadSource } from './source.ts';
 import type { OpenApiDocument, Validator, ValidatorOptions } from './types.ts';
 
-/**
- * Checks an OpenAPI 3.0 or 3.1 document and compiles every validator, so a
- * broken document rejects here rather than on the first request. Doesn't
- * modify `spec` or `options`. Not implemented yet: always rejects.
- */
-export function createValidator(
-  _spec: OpenApiDocument,
-  _options: ValidatorOptions = {},
+/** Checks an OpenAPI document and compiles its routes and request validators at startup. */
+export async function createValidator(
+  spec: OpenApiDocument,
+  options: ValidatorOptions = {},
 ): Promise<Validator> {
-  return Promise.reject(new Error('createValidator is not implemented yet'));
+  const settings = validateOptions(options);
+  const documents = await loadSource(spec, settings);
+  const operations = prepareOperations(documents, settings);
+  const route = compileRouter(operations, settings);
+
+  function matchOperation(method: string, path: string) {
+    const result = route(method, path);
+    if (result.kind !== 'matched') {
+      return result;
+    }
+    // A template delimiter can split an otherwise valid percent escape.
+    try {
+      const pathParams = decodePath(result.rawParams);
+      return { ...result, pathParams };
+    } catch {
+      const error = new ValidationError(400, [
+        { in: 'path', path: '', code: 'malformed_uri', message: 'Malformed path parameter' },
+      ]);
+      return { kind: 'invalid', error } as const;
+    }
+  }
+
+  return {
+    match(method, path) {
+      const result = matchOperation(method, path);
+      if (result.kind === 'skipped') {
+        return result;
+      }
+      if (result.kind === 'invalid') {
+        const { error } = result;
+        if ('allow' in result && result.allow) {
+          return { kind: 'method_not_allowed', allow: result.allow };
+        }
+        if (error.status === 404) {
+          return { kind: 'not_found' };
+        }
+        return { kind: 'malformed_path', error };
+      }
+
+      return {
+        kind: 'matched',
+        operation: result.compiled.operation,
+        basePath: result.basePath,
+        pathParams: result.pathParams,
+      };
+    },
+
+    async validateRequest(request) {
+      const result = matchOperation(request.method, request.path);
+      if (result.kind === 'skipped') {
+        return result;
+      }
+      if (result.kind === 'invalid') {
+        return { kind: 'invalid', operation: undefined, error: result.error };
+      }
+
+      const { compiled, basePath, pathParams } = result;
+      const { operation, prepared } = compiled;
+      if (!prepared) {
+        return { kind: 'unchecked', operation, basePath };
+      }
+
+      return prepared(request, pathParams, basePath);
+    },
+
+    validateResponse() {
+      throw new TypeError('Response validation is disabled');
+    },
+  };
+}
+
+function prepareOperations(documents: Documents, options: ValidatorOptions) {
+  const prepare = options.requests === false ? undefined : compileRequests(documents, options);
+  return compileOperations(documents, (declarations) => {
+    if (
+      options.security !== false &&
+      declarations.security.some((alternative) => alternative.length)
+    ) {
+      throw new TypeError('Security requirements are unsupported');
+    }
+    return prepare?.(declarations);
+  });
+}
+
+function decodePath(raw: Readonly<Record<string, string>>): Record<string, string> {
+  const entries = Object.entries(raw);
+  const decoded = entries.map(([name, value]) => [name, decodeURIComponent(value)] as const);
+  return Object.fromEntries(decoded);
 }

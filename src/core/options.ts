@@ -1,0 +1,67 @@
+import type { RequestOptions, ValidatorOptions } from './types.ts';
+
+type OptionCheck = (value: unknown) => boolean;
+
+function isBoolean(value: unknown): boolean {
+  return typeof value === 'boolean';
+}
+
+const requestChecks = {
+  allowUnknownQueryParameters: isBoolean,
+  allErrors: isBoolean,
+  coerceBody: (value) => isBoolean(value) || value === 'array',
+  removeAdditional: (value) => isBoolean(value) || value === 'all' || value === 'failing',
+} satisfies Record<keyof RequestOptions, OptionCheck>;
+
+const validatorChecks = {
+  baseUrl: (value) => typeof value === 'string',
+  readDocument: (value) => typeof value === 'function',
+  validateSpec: isBoolean,
+  ignorePaths: (value) => value instanceof RegExp || typeof value === 'function',
+  ignoreUndocumented: isBoolean,
+  caseSensitivePaths: isBoolean,
+  strictTrailingSlash: isBoolean,
+  wildcardPaths: isBoolean,
+  requests: (value) => isBoolean(value) || isOptionsObject(value),
+  responses: (value) => value === false,
+  security: isBoolean,
+  formats: () => false,
+  validateFormats: (value) => isBoolean(value) || value === 'fast' || value === 'full',
+} satisfies Record<keyof ValidatorOptions, OptionCheck>;
+
+function isOptionsObject(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+export function validateOptions(options: ValidatorOptions): ValidatorOptions {
+  if (!isOptionsObject(options)) {
+    throw new TypeError('Expected an options object');
+  }
+
+  const settings = { ...options };
+  validateFields(settings, validatorChecks, '');
+  if (typeof settings.requests === 'object') {
+    const requests = { ...settings.requests };
+    validateFields(requests, requestChecks, 'requests.');
+    return { ...settings, requests };
+  }
+  return settings;
+}
+
+function validateFields(
+  options: object,
+  checks: Readonly<Record<string, OptionCheck>>,
+  prefix: string,
+): void {
+  for (const [name, value] of Object.entries(options)) {
+    const check = Object.hasOwn(checks, name) ? checks[name] : undefined;
+    if (!check || (value !== undefined && !check(value))) {
+      throw new TypeError(`Invalid or unsupported option ${prefix}${name}`);
+    }
+  }
+}

@@ -15,6 +15,11 @@ assert.equal(typeof DocumentError, 'function');
 assert.ok(isValidationError(new ValidationError(400, [])));
 for (const mod of [express, fetchAdapter, hono]) assert.equal(typeof mod, 'object');
 
-await assert.rejects(createValidator({ openapi: '3.1.0' }), /not implemented/);
+const validator = await createValidator({
+  openapi: '3.1.0',
+  info: { title: 'Smoke', version: '1' },
+  paths: { '/ping': { get: { responses: { 200: { description: 'OK' } } } } },
+});
+assert.equal(validator.match('GET', '/ping').kind, 'matched');
 
 console.log(`import: ok (Node ${process.version})`);
