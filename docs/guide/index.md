@@ -117,15 +117,32 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   `x-eov-allow-unknown-query-parameters`.
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
-- The factory rejects security requirements unless you explicitly disable
-  security with `security: false`. That setting bypasses all credential checks.
-- Security handlers, custom formats, dynamic references in request validation
-  and response validation are unsupported. Enabling them rejects at startup.
-  Calling `validateResponse` throws.
+- Only HTTP bearer tokens and header API keys are supported. Custom formats,
+  dynamic references in validation and response validation are unsupported.
 
-## Deferred body reading
+## Security and body reading
+
+By default, security checks only that credentials are present in the expected
+form. **Supply handlers to authenticate credentials.** With handlers enabled,
+every scheme used by an operation needs a handler at startup.
+
+```ts
+const options = {
+  security: {
+    handlers: {
+      token: async ({ request }) => verifyToken(request.headers?.authorization),
+    },
+  },
+};
+```
+
+Here `token` is a scheme name and `verifyToken` is your authentication function.
+Return `true` to accept, `false` for 401, or throw an error with a numeric
+`status` such as 403. An empty security alternative allows missing credentials.
+Supplied credentials still have to pass. Setting `security: false` bypasses all
+checks. Security runs even with `requests: false`.
 
 To defer parsing a present body, omit `body` and pass a second argument to
 `validateRequest` with an async `readBody` function. It returns the parsed
-value. Routing and media checks run before the function is called.
+value. Routing, security and media checks run before the function is called.
 A JSON syntax error produces `malformed_json`. Omit the reader for absent bodies.
