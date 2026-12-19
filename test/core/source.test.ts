@@ -30,7 +30,12 @@ describe('source validation', () => {
       url: baseUrl,
       pointer: '/components/schemas/Unused/exclusiveMinimum',
     });
-    await expect(loadSource(withSchema(schema))).resolves.toBeDefined();
+  });
+
+  it('accepts a numeric exclusiveMinimum in 3.1', async () => {
+    const spec = withSchema({ type: 'integer', exclusiveMinimum: 3 });
+
+    await expect(loadSource(spec)).resolves.toBeDefined();
   });
 
   it('checks unused 3.1 Schema Objects beyond the document schema', async () => {
@@ -49,10 +54,18 @@ describe('source validation', () => {
       code: 'invalid_schema',
       pointer: '/components/schemas/Unused/discriminator/propertyName',
     });
+  });
+
+  it('allows a document to select plain draft 2020-12', async () => {
+    const spec = withSchema({ discriminator: {} });
+
     await expect(loadSource({ ...spec, jsonSchemaDialect: draft })).resolves.toBeDefined();
-    await expect(
-      loadSource(withSchema({ $schema: draft, items: { discriminator: {} } })),
-    ).resolves.toBeDefined();
+  });
+
+  it('inherits the schema dialect in nested schemas', async () => {
+    const spec = withSchema({ $schema: draft, items: { discriminator: {} } });
+
+    await expect(loadSource(spec)).resolves.toBeDefined();
   });
 
   it.each([
@@ -76,10 +89,15 @@ describe('source validation', () => {
     });
   });
 
-  it('skips document checks but still reports pattern compilation errors', async () => {
+  it('skips document checks when validateSpec is false', async () => {
     await expect(loadSource({ openapi: '3.1.0' }, { validateSpec: false })).resolves.toBeDefined();
+  });
+
+  it('reports pattern compilation errors even when validateSpec is false', async () => {
     const spec = withSchema({ pattern: '[' });
+
     const result = loadSource(spec, { validateSpec: false });
+
     await expect(result).rejects.toMatchObject({
       code: 'schema_compilation_failed',
       pointer: '/components/schemas/Unused/pattern',
@@ -107,6 +125,7 @@ describe('source validation', () => {
       await expect(loadSource(spec, { baseUrl, readDocument })).resolves.toBeDefined();
 
       const invalid = async () => ({ Id: { ...parameter, name: 42 } });
+
       await expect(loadSource(spec, { baseUrl, readDocument: invalid })).rejects.toMatchObject({
         code: 'invalid_document',
         url: 'https://example.org/params.yaml',

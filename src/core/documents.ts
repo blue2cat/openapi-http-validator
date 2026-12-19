@@ -39,7 +39,7 @@ export interface DocumentOptions extends Pick<ValidatorOptions, 'baseUrl' | 'rea
   readonly slashlessPointers?: boolean;
 }
 
-interface ReferenceContext {
+export interface ReferenceContext {
   readonly version: Version;
   readonly kind: ObjectKind | 'callback';
 }
@@ -102,6 +102,7 @@ export class DocumentError extends Error {
     }
     this.code = code;
     this.location = location;
+
     const fragment = code === 'invalid_base_url' ? -1 : location.indexOf('#');
     this.url = fragment < 0 ? location : location.slice(0, fragment);
     this.pointer = fragment < 0 ? '' : decodeURIComponent(location.slice(fragment + 1));
@@ -109,7 +110,7 @@ export class DocumentError extends Error {
 }
 
 export interface SourceChecks {
-  document(at: Located, root: boolean): void;
+  document(at: Located, isRoot: boolean): void;
   target(at: Located, context: ReferenceContext): void;
   schema(at: Located, version: Version): void;
 }
@@ -122,6 +123,7 @@ export async function loadDocuments(
 ): Promise<Documents> {
   const rootUrl = options.baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(options.baseUrl);
   checks?.document({ url: rootUrl, pointer: '', value: spec }, true);
+
   const sources = new Map<string, unknown>([[rootUrl, spec]]);
   const documents = new Map(sources);
 
@@ -134,8 +136,12 @@ export async function loadDocuments(
       options,
       checks,
     );
+
     if (expansions.size === 0 && pending.missing.size === 0) {
-      if (pending.error !== undefined) throw pending.error;
+      if (pending.error !== undefined) {
+        throw pending.error;
+      }
+
       return {
         rootUrl,
         sources,
@@ -153,6 +159,7 @@ export async function loadDocuments(
       [...pending.missing].map(async ([url, from]) => {
         const value = await readDocument(options, url, from);
         checks?.document({ url, pointer: '', value }, false);
+
         sources.set(url, value);
         documents.set(url, value);
       }),
@@ -165,10 +172,12 @@ export function resolveReference(documents: Documents, at: Located): Located {
   // Without a loading pass, missing targets throw immediately.
   const context = documents.referenceContexts.get(formatLocation(at));
   const version = context?.version ?? sourceVersion(documents.byUrl.get(documents.rootUrl));
+
   const references = { documents: documents.byUrl, slashlessPointers: documents.slashlessPointers };
   const overrides: ReferenceOverrides = {};
   const resolved = resolveReferenceChain(references, at, { version, overrides });
   const target = resolved?.target ?? at;
+
   if (!isRecord(target.value)) {
     return target;
   }
@@ -445,6 +454,7 @@ function walkSchemaEntry(
   if (!markVisited(walk, 'entry', at, context.version)) {
     return;
   }
+
   walk.checks?.schema(at, context.version);
   walk.schemaEntries.push(at);
   walkSchema(walk, at, context);
@@ -667,9 +677,11 @@ function resolveReferenceChain(
 
   while (current !== undefined) {
     version = sourceVersion(references.documents.get(current.url), version);
+
     if (current !== at && options.kind !== undefined) {
       references.checks?.target(current, { version, kind: options.kind });
     }
+
     const ref = readReference(current);
     if (ref === undefined) {
       return { target: current, version };
