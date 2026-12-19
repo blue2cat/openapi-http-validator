@@ -1,5 +1,4 @@
-import type { SerDes } from '../../src/index.ts';
-import type { Case } from './types.ts';
+import type { Case, SerDes } from './types.ts';
 
 const codecs: readonly SerDes[] = [
   ...['date', 'date-time'].map((format) => ({

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const pkg = require('openapi-http-validator');
 
+assert.equal(typeof pkg.DocumentError, 'function');
 assert.equal(typeof pkg.ValidationError, 'function');
 assert.equal(typeof pkg.isValidationError, 'function');
 assert.ok(pkg.isValidationError(new pkg.ValidationError(400, [])));

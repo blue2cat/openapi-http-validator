@@ -71,3 +71,12 @@ such as `type` or `required`. Other failures use these codes:
 | `unauthorized`           | Credentials the operation requires are missing or were rejected                    |
 | `forbidden`              | A security handler refused the request with 403                                    |
 | `no_response_schema`     | The document declares no response for the status and media type                    |
+
+## `DocumentError`
+
+The package exports `DocumentError` and its `DocumentErrorCode` type for
+startup diagnostics. A document error identifies the source with `url` and
+`pointer`. The combined `location` includes the pointer as a URL fragment.
+For conflicts, `previousLocation` can identify a second declaration.
+Use `code` to distinguish failures such as `invalid_document` and
+`unresolved_reference`.
