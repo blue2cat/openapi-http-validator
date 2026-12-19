@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import type express5 from 'express';
-import { middleware } from 'express-openapi-validator';
+import { middleware, resolvers } from 'express-openapi-validator';
 import request from 'supertest';
 
 import type { RequestOptions, ResponseOptions, ValidatorOptions } from '../../../src/index.ts';
@@ -130,6 +130,15 @@ export function eovRunner(express: typeof express5): Runner {
         }),
         ...(setup.useRequestUrl !== undefined && { useRequestUrl: setup.useRequestUrl }),
         ...(setup.fileUploader === false && { fileUploader: false }),
+        ...(setup.operationHandlers && {
+          operationHandlers:
+            setup.operationHandlers === 'module'
+              ? {
+                  basePath: fileURLToPath(fixtureUrl('operations/routes')),
+                  resolver: resolvers.modulePathResolver,
+                }
+              : fileURLToPath(fixtureUrl('operations')),
+        }),
         ...(setup.onResponseError && {
           validateResponses: {
             onError(err, body, req) {

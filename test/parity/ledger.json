@@ -904,6 +904,41 @@
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
+  "operations.coerce-id": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "operations.default-function": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "operations.default-object": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "operations.default-resolver": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "operations.disabled": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "operations.mapped-ping": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "operations.module-resolver": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
   "path.component-ref": {
     "core": "fail",
     "eov-express4": "pass",

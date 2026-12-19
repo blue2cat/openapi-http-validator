@@ -1,0 +1,21 @@
+# default.export.fn.spec.ts
+{
+  "openapi": "3.0.0",
+  "info": {
+    "version": "1.0.0",
+    "title": "test bug OpenApiValidator"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "test#get",
+        "x-eov-operation-handler": "routes/default-export-fn",
+        "responses": {
+          "200": {
+            "description": "homepage"
+          }
+        }
+      }
+    }
+  }
+}

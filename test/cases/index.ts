@@ -2,6 +2,7 @@ import { accessCases } from './access-cases.ts';
 import { bodyCases } from './bodies.ts';
 import { documentsCases } from './documents-cases.ts';
 import { petstoreCases } from './documents/petstore.ts';
+import { operationsCases } from './operations-cases.ts';
 import { parameterCases } from './parameters.ts';
 import { queryCases } from './query.ts';
 import { responsesCases } from './responses-cases.ts';
@@ -23,6 +24,7 @@ export const cases: readonly Case[] = [
   ...documentsCases,
   ...responsesCases,
   ...serializationCases,
+  ...operationsCases,
   ...uploadsCases,
   ...accessCases,
   ...securityCases,
