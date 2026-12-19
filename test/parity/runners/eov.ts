@@ -42,6 +42,7 @@ export function eovRunner(express: typeof express5): Runner {
     let validated: Outcome['validated'];
     let route: Outcome['route'];
     let error: unknown;
+    let schemeUsed: object | undefined;
     let callbackError: unknown;
     let callbackBody: unknown;
     let callbackQuery: unknown;
@@ -113,7 +114,9 @@ export function eovRunner(express: typeof express5): Runner {
       ...middleware({
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fixture is checked by EOV at startup
         apiSpec: (document ?? fileURLToPath(fixtureUrl(c.spec))) as EovOptions['apiSpec'],
-        ...toEovOptions(c.options, c.eovDiscriminator),
+        ...toEovOptions(c.options, c.eovDiscriminator, (scheme) => {
+          schemeUsed = scheme;
+        }),
         ...(setup.useRequestUrl !== undefined && { useRequestUrl: setup.useRequestUrl }),
         ...(setup.onResponseError && {
           validateResponses: {
@@ -169,7 +172,7 @@ export function eovRunner(express: typeof express5): Runner {
 
     return {
       status: res.status,
-      issues: error === undefined || setup.loadFailure ? [] : translateEovError(error),
+      issues: error === undefined || setup.loadFailure ? [] : translateEovError(error, schemeUsed),
       validated,
       route,
       headers: isRecord(headers)
@@ -196,6 +199,7 @@ function nest(
 function toEovOptions(
   options: ValidatorOptions = {},
   discriminator?: boolean,
+  onScheme?: (scheme: object) => void,
 ): Omit<EovOptions, 'apiSpec'> {
   const {
     validateSpec,
@@ -229,8 +233,31 @@ function toEovOptions(
     result.validateResponses =
       typeof responses === 'object' ? toEovResponseOptions(responses) : responses;
   }
-  if (typeof security === 'object') notMapped('security.handlers');
-  if (security !== undefined) result.validateSecurity = security;
+  if (typeof security === 'object') {
+    const handlers: Record<
+      string,
+      (req: Request, scopes: string[], scheme: object) => boolean | Promise<boolean>
+    > = {};
+    for (const [name, handler] of Object.entries(security.handlers ?? {})) {
+      handlers[name] = (req, scopes, scheme) => {
+        onScheme?.(scheme);
+        const query = new URL(req.originalUrl, 'http://localhost').search.slice(1);
+        return handler({
+          name,
+          scopes,
+          scheme: { ...scheme },
+          context: req,
+          request: {
+            method: req.method,
+            path: req.path,
+            ...(query && { query }),
+            headers: req.headers,
+          },
+        });
+      };
+    }
+    result.validateSecurity = { handlers };
+  } else if (security !== undefined) result.validateSecurity = security;
   if (ignorePaths !== undefined) result.ignorePaths = ignorePaths;
   if (ignoreUndocumented !== undefined) result.ignoreUndocumented = ignoreUndocumented;
   return result;
