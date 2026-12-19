@@ -1,7 +1,8 @@
+import { internalCases } from '../cases/eov-internals.ts';
 import { cases, dropped } from '../cases/index.ts';
 import inventory from './eov-tests.json' with { type: 'json' };
 
-const covered = new Set([...cases, ...dropped].map((c) => c.from));
+const covered = new Set([...cases, ...internalCases, ...dropped].map((c) => c.from));
 const all = [...inventory.tests, ...inventory.skipped];
 const missingByFile = new Map<string, number>();
 for (const test of all) {

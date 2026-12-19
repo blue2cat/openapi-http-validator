@@ -1,14 +1,23 @@
+import { deepStrictEqual } from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 import cookieParser from 'cookie-parser';
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import type express5 from 'express';
-import { middleware } from 'express-openapi-validator';
+import { middleware, resolvers } from 'express-openapi-validator';
 import request from 'supertest';
 
 import type { RequestOptions, ResponseOptions, ValidatorOptions } from '../../../src/index.ts';
 import type { Case, CaseRequest } from '../../cases/types.ts';
-import { fixtureUrl, isRecord, type Outcome, prop, type Runner, toWire } from '../helpers.ts';
+import {
+  loadDocument,
+  fixtureUrl,
+  isRecord,
+  type Outcome,
+  prop,
+  type Runner,
+  toWire,
+} from '../helpers.ts';
 import { translateEovError } from './eov-errors.ts';
 
 type EovOptions = Parameters<typeof middleware>[0];
@@ -33,17 +42,23 @@ export function eovRunner(express: typeof express5): Runner {
     let validated: Outcome['validated'];
     let route: Outcome['route'];
     let error: unknown;
+    let schemeUsed: object | undefined;
+    let callbackError: unknown;
+    let callbackBody: unknown;
+    let callbackQuery: unknown;
     const setup = c.express ?? {};
 
     const app = express();
     // The body parsers from EOV's test/common/app.ts.
-    app.use(express.json());
-    app.use(express.json({ type: 'application/*+json' }));
-    app.use(express.json({ type: 'application/*+json*' }));
-    app.use(express.text());
-    app.use(express.text({ type: 'text/html' }));
-    app.use(express.urlencoded({ extended: false }));
-    app.use(cookieParser());
+    if (!setup.noParsers) {
+      app.use(express.json());
+      app.use(express.json({ type: 'application/*+json' }));
+      app.use(express.json({ type: 'application/*+json*' }));
+      app.use(express.text());
+      app.use(express.text({ type: 'text/html' }));
+      app.use(express.urlencoded({ extended: false }));
+      app.use(cookieParser());
+    }
     if (setup.gateway) {
       const { spec, options, urlPrefix } = setup.gateway;
       const rewrite: RequestHandler = (req, _res, next) => {
@@ -51,12 +66,15 @@ export function eovRunner(express: typeof express5): Runner {
         req.url = `${urlPrefix}${req.originalUrl}`;
         next();
       };
-      app.use(validator(spec, options), rewrite);
+      app.use(
+        middleware({ apiSpec: fileURLToPath(fixtureUrl(spec)), ...toEovOptions(options) }),
+        rewrite,
+      );
     }
 
     // One handler for every path, so no Express route syntax is involved. EOV
     // fills `req.params` only on routes that declare them, so read `req.openapi`.
-    const handler: RequestHandler = (req, res) => {
+    const handler: RequestHandler = (req, res, next) => {
       const { openapi } = req as EovRequest;
       const cookies: unknown = req.cookies;
       const body: unknown = req.body;
@@ -68,15 +86,20 @@ export function eovRunner(express: typeof express5): Runner {
         cookies: isRecord(cookies) ? cookies : {},
         body,
       });
+      if (setup.fallThrough) {
+        next();
+        return;
+      }
       const respond = c.respond ?? {};
       res.status(respond.status ?? 200).set(respond.headers ?? {});
-      if (respond.body === undefined) res.end();
+      if (respond.jsonEmpty) res.json();
+      else if (respond.body === undefined) res.end();
       else if (
         typeof respond.body === 'string' &&
         respond.headers?.['content-type']?.startsWith('text/')
       )
         res.send(respond.body);
-      else res.json(respond.body);
+      else res.json(structuredClone(respond.body));
     };
     // Like Express's default error handler, which sends `err.headers`.
     const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {
@@ -87,8 +110,46 @@ export function eovRunner(express: typeof express5): Runner {
       if (isRecord(headers)) res.set(headers);
       res.end();
     };
+    const document = setup.objectSpec ? await loadDocument(fixtureUrl(c.spec)) : undefined;
+    const before = structuredClone(document);
+    const uploads: { fieldname: string; originalname: string }[] = [];
     const layers = [
-      ...validator(c.spec, c.options, setup.useRequestUrl, c.eovDiscriminator),
+      ...middleware({
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fixture is checked by EOV at startup
+        apiSpec: (document ?? fileURLToPath(fixtureUrl(c.spec))) as EovOptions['apiSpec'],
+        ...(setup.uploadedFile && {
+          fileUploader: {
+            fileFilter(_req, { fieldname, originalname }, done) {
+              uploads.push({ fieldname, originalname });
+              done(null, true);
+            },
+          },
+        }),
+        ...toEovOptions(c.options, c.eovDiscriminator, (scheme) => {
+          schemeUsed = scheme;
+        }),
+        useRequestUrl: setup.useRequestUrl,
+        ...(setup.fileUploader === false && { fileUploader: false }),
+        ...(setup.operationHandlers && {
+          operationHandlers:
+            setup.operationHandlers === 'module'
+              ? {
+                  basePath: fileURLToPath(fixtureUrl('operations/routes')),
+                  resolver: resolvers.modulePathResolver,
+                }
+              : fileURLToPath(fixtureUrl('operations')),
+        }),
+        ...(setup.onResponseError && {
+          validateResponses: {
+            onError(err, body, req) {
+              callbackBody = body;
+              callbackQuery = req.query;
+              callbackError = err;
+              if (setup.onResponseError === 'throw') throw err;
+            },
+          },
+        }),
+      }),
       nest(express, setup.handlerAt ?? [], handler),
     ];
     if (setup.mount === undefined) app.use(layers);
@@ -98,6 +159,8 @@ export function eovRunner(express: typeof express5): Runner {
     const wire = toWire(c.request);
     const send = () => {
       const test = request(app)[methods[wire.method]](wire.url).set(wire.headers);
+      for (const [key, value] of c.request.fields ?? []) test.field(key, value);
+      for (const [key, name] of c.request.files ?? []) test.attach(key, Buffer.from('{}'), name);
       return wire.body === undefined ? test : test.send(wire.body);
     };
     if (c.priorContentType) {
@@ -105,13 +168,35 @@ export function eovRunner(express: typeof express5): Runner {
       validated = undefined;
       route = undefined;
     }
+    if (setup.loadFailure) {
+      await send().expect(500);
+      if (!(error instanceof Error) || validated) throw new Error('Expected a spec load error');
+      error = undefined;
+    }
     const res = await send();
+    if (
+      setup.onResponseError &&
+      Boolean(callbackError) !== (setup.onResponseError !== 'unexpected')
+    )
+      throw new Error('Expected response error callback');
+    if (setup.objectSpec) deepStrictEqual(document, before);
+    if (setup.uploadedFile) deepStrictEqual(uploads, [setup.uploadedFile]);
+    if (setup.callbackIssue) {
+      deepStrictEqual(translateEovError(callbackError), [setup.callbackIssue]);
+      deepStrictEqual(callbackBody, c.respond?.body);
+      deepStrictEqual(
+        { ...(isRecord(callbackQuery) ? callbackQuery : {}) },
+        c.expect.validated?.query,
+      );
+    }
+    if (setup.loadFailure && (!(error instanceof Error) || validated))
+      throw new Error('Expected a spec load error');
     const headers: unknown = res.headers;
     const body: unknown = res.type?.startsWith('text/') ? res.text : res.body;
 
     return {
       status: res.status,
-      issues: error === undefined ? [] : translateEovError(error),
+      issues: error === undefined || setup.loadFailure ? [] : translateEovError(error, schemeUsed),
       validated,
       route,
       headers: isRecord(headers)
@@ -120,19 +205,6 @@ export function eovRunner(express: typeof express5): Runner {
       body,
     };
   };
-}
-
-function validator(
-  spec: string,
-  options: ValidatorOptions | undefined,
-  useRequestUrl?: boolean,
-  discriminator?: boolean,
-): RequestHandler[] {
-  return middleware({
-    apiSpec: fileURLToPath(fixtureUrl(spec)),
-    ...toEovOptions(options, discriminator),
-    ...(useRequestUrl !== undefined && { useRequestUrl }),
-  });
 }
 
 function nest(
@@ -151,6 +223,7 @@ function nest(
 function toEovOptions(
   options: ValidatorOptions = {},
   discriminator?: boolean,
+  onScheme?: (scheme: object) => void,
 ): Omit<EovOptions, 'apiSpec'> {
   const {
     validateSpec,
@@ -159,6 +232,7 @@ function toEovOptions(
     requests,
     responses,
     security,
+    serDes,
     ignorePaths,
     ignoreUndocumented,
     wildcardPaths,
@@ -175,7 +249,37 @@ function toEovOptions(
     validateRequests:
       typeof requests === 'object' ? toEovRequestOptions(requests, discriminator) : requests,
     validateResponses: typeof responses === 'object' ? toEovResponseOptions(responses) : responses,
-    validateSecurity: typeof security === 'object' ? notMapped('security.handlers') : security,
+    serDes: serDes?.map(({ format, serialize, deserialize }) => ({
+      format,
+      serialize,
+      deserialize,
+    })),
+    validateSecurity:
+      typeof security === 'object'
+        ? {
+            handlers: Object.fromEntries(
+              Object.entries(security.handlers ?? {}).map(([name, fn]) => [
+                name,
+                (req: Request, scopes: string[], scheme: object) => {
+                  onScheme?.(scheme);
+                  return fn({
+                    name,
+                    scopes,
+                    scheme: { ...scheme },
+                    context: req,
+                    request: {
+                      method: req.method,
+                      path: req.path,
+                      query:
+                        new URL(req.originalUrl, 'http://localhost').search.slice(1) || undefined,
+                      headers: req.headers,
+                    },
+                  });
+                },
+              ]),
+            ),
+          }
+        : security,
     ignorePaths,
     ignoreUndocumented,
   };

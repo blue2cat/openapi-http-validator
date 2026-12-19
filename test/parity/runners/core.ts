@@ -61,7 +61,11 @@ export async function runCore(c: Case): Promise<Outcome> {
   const validated = result.kind === 'valid' ? result.values : undefined;
   const route = result.kind === 'valid' ? result.basePath + result.operation.path : undefined;
   // EOV checks only bodies sent with `res.json()`.
-  if (result.kind === 'valid' && body !== undefined && c.options?.responses) {
+  if (
+    result.kind === 'valid' &&
+    (body !== undefined || c.respond?.jsonEmpty) &&
+    c.options?.responses
+  ) {
     const checked = validator.validateResponse(result.operation, deepFreeze(response), request);
     if (checked.kind === 'invalid') {
       return {

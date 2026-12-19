@@ -3,6 +3,7 @@ import { MIMEType } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 import type { RequestValues } from '../../src/index.ts';
+import { internalCases } from '../cases/eov-internals.ts';
 import { cases, dropped } from '../cases/index.ts';
 import { type Expectation, type ExpectedIssue, runnerNames } from '../cases/types.ts';
 import inventory from './eov-tests.json' with { type: 'json' };
@@ -42,7 +43,9 @@ describe('cases', () => {
 
   it('come from tests in the EOV inventory', () => {
     const known = new Set([...inventory.tests, ...inventory.skipped]);
-    const unknown = [...cases, ...dropped].map((c) => c.from).filter((from) => !known.has(from));
+    const unknown = [...cases, ...internalCases, ...dropped]
+      .map((c) => c.from)
+      .filter((from) => !known.has(from));
     expect(unknown).toEqual([]);
   });
 

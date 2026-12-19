@@ -16,16 +16,16 @@ const locations = new Map<string, IssueLocation>([
  * Throws on anything it can't classify, so a port can't silently lose an
  * error. Any matching on message text belongs here: EOV is pinned.
  */
-export function translateEovError(error: unknown): ExpectedIssue[] {
+export function translateEovError(error: unknown, scheme?: object): ExpectedIssue[] {
   const status = prop(error, 'status');
   const errors = prop(error, 'errors');
   // A spec that fails to load fails every request, with no issues.
   if (matches(error, /^openapi\.validator: args\.apiDoc was invalid/)) return [];
   if (!Array.isArray(errors)) throw untranslatable(status, error);
-  return errors.map((item: unknown) => translateItem(status, item));
+  return errors.map((item: unknown) => translateItem(status, item, scheme));
 }
 
-function translateItem(status: unknown, item: unknown): ExpectedIssue {
+function translateItem(status: unknown, item: unknown, scheme?: object): ExpectedIssue {
   const path = prop(item, 'path');
   const errorCode = prop(item, 'errorCode');
   if (typeof errorCode === 'string' && typeof path === 'string') {
@@ -42,6 +42,32 @@ function translateItem(status: unknown, item: unknown): ExpectedIssue {
     if (status === 400 && errorCode === 'required.openapi.validation' && path.startsWith('/'))
       return { in: 'body', path, code: 'required' };
   }
+  if (status === 400 && matches(item, /^multipart file/))
+    return { in: 'body', path: '', code: 'required' };
+  if (status === 401 || status === 403) {
+    const code = status === 401 ? 'unauthorized' : 'forbidden';
+    const location = prop(scheme, 'in');
+    const name = prop(scheme, 'name');
+    if (
+      (location === 'query' || location === 'cookie' || location === 'header') &&
+      typeof name === 'string' &&
+      !matches(item, /^Authorization header/)
+    ) {
+      const key = location === 'header' ? name.toLowerCase() : name;
+      return { in: location, path: '/' + key.replaceAll('~', '~0').replaceAll('/', '~1'), code };
+    }
+    if (matches(item, /^cookie 'JSESSIONID' required/))
+      return { in: 'cookie', path: '/JSESSIONID', code };
+    if (matches(item, /^('X-API-Key' header required|invalid credentials)/))
+      return { in: 'header', path: '/x-api-key', code };
+    return { in: 'header', path: '', code };
+  }
+  if (status === 500 && matches(item, /^a security handler for/))
+    return { in: 'header', path: '', code: 'missing_security_handler' };
+  if (status === 500 && path === '/response' && matches(item, /^response body required/))
+    return { in: 'response', path: '', code: 'required' };
+  if (status === 500 && path === '/response' && matches(item, /^response should NOT/))
+    return { in: 'response', path: '', code: 'unexpected_body' };
   const message = prop(item, 'message');
   if (status === 400 && typeof message === 'string') {
     const tag = /^'([^']+)' must be equal to one of the allowed values: /.exec(message)?.[1];

@@ -1,7 +1,11 @@
+import { accessCases } from './access-cases.ts';
 import { bodyCases } from './bodies.ts';
+import { documentsCases } from './documents-cases.ts';
 import { petstoreCases } from './documents/petstore.ts';
+import { operationsCases } from './operations-cases.ts';
 import { parameterCases } from './parameters.ts';
 import { queryCases } from './query.ts';
+import { responsesCases } from './responses-cases.ts';
 import { expressRoutingCases } from './routing/express.ts';
 import { ignorePathCases } from './routing/ignore-paths.ts';
 import { methodCases } from './routing/methods.ts';
@@ -11,9 +15,19 @@ import { serverCases } from './routing/servers.ts';
 import { specialCharacterCases } from './routing/special-characters.ts';
 import { wildcardCases } from './routing/wildcards.ts';
 import { schemaCases } from './schemas.ts';
+import { securityCases } from './security-cases.ts';
+import { serializationCases } from './serialization-cases.ts';
 import type { Case } from './types.ts';
+import { uploadsCases } from './uploads-cases.ts';
 
 export const cases: readonly Case[] = [
+  ...documentsCases,
+  ...responsesCases,
+  ...serializationCases,
+  ...operationsCases,
+  ...uploadsCases,
+  ...accessCases,
+  ...securityCases,
   ...bodyCases,
   ...schemaCases,
   ...petstoreCases,

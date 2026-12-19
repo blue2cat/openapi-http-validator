@@ -1,0 +1,22 @@
+# default-export.spec.ts
+{
+  "openapi": "3.0.0",
+  "info": {
+    "version": "1.0.0",
+    "title": "test bug OpenApiValidator"
+  },
+  "servers": [],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "anything",
+        "x-eov-operation-handler": "controller-with-default",
+        "responses": {
+          "200": {
+            "description": "home api"
+          }
+        }
+      }
+    }
+  }
+}
