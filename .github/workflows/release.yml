@@ -7,34 +7,49 @@ on:
 permissions:
   contents: read
 
-jobs:
-  ci:
-    if: ${{ !github.event.release.prerelease }}
-    uses: ./.github/workflows/ci.yml
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
 
-  publish:
-    needs: ci
+jobs:
+  validate:
+    if: github.repository == 'blue2cat/openapi-http-validator' && github.event.release.prerelease == false
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Check release tag
+          fetch-depth: 0
+      - name: Check release commit and tag
         run: |
-          version=$(node -p "require('./package.json').version")
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main || {
+            echo "::error::Release commit must be on main"
+            exit 1
+          }
+          version=$(jq -er 'select(.name == "openapi-http-validator") | .version' package.json)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF" != "refs/tags/v$version" ]]; then
             echo "::error::Expected a stable release tag matching package.json (v$version)"
             exit 1
           fi
+
+  ci:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  stage:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
-          path: dist
-      - run: npm publish --access public --ignore-scripts
+          name: npm-package
+      - name: Stage for maintainer approval
+        run: npm stage publish ./package.tgz --access public --ignore-scripts
