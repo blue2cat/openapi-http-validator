@@ -28,6 +28,7 @@ export interface Documents {
   readonly rootUrl: string;
   /** Schema entry points reached through OpenAPI fields or references. */
   readonly schemaEntries: readonly SchemaEntry[];
+  readonly pathItems: ReadonlyMap<string, ReadonlyMap<string, Located>>;
   readonly referenceContexts: ReadonlyMap<string, ReferenceContext>;
   /** Original inputs before any compatibility rewrites, keyed by document URL. */
   readonly sources: ReadonlyMap<string, unknown>;
@@ -98,7 +99,7 @@ export class DocumentError extends Error {
     code: DocumentErrorCode,
     location: string,
     message: string,
-    options?: ErrorOptions & { previousLocation?: string },
+    options?: { cause?: unknown; previousLocation?: string },
   ) {
     super(message, options);
     if (options?.previousLocation !== undefined) {
@@ -134,7 +135,7 @@ export async function loadDocuments(
   // Expanding a map can create a missing target. Wait until the documents
   // stop changing before reporting unresolved references.
   while (true) {
-    const { expansions, pending, referenceContexts, schemaEntries } = walkDocuments(
+    const { expansions, pending, referenceContexts, schemaEntries, pathItems } = walkDocuments(
       documents,
       rootUrl,
       options,
@@ -148,6 +149,7 @@ export async function loadDocuments(
 
       return {
         rootUrl,
+        pathItems,
         sources,
         byUrl: documents,
         schemaEntries,
@@ -247,6 +249,7 @@ interface Expansion extends Located {
 
 interface Walk extends References {
   readonly inheritMaps: boolean;
+  readonly pathItems: Map<string, ReadonlyMap<string, Located>>;
   readonly referenceContexts: Map<string, ReferenceContext>;
   readonly pending: PendingReferences;
   readonly schemaEntries: SchemaEntry[];
@@ -268,6 +271,7 @@ function walkDocuments(
   const walk: Walk = {
     checks,
     documents,
+    pathItems: new Map(),
     referenceContexts: new Map(),
     inheritMaps: options.inheritMaps ?? false,
     slashlessPointers: options.slashlessPointers ?? false,
@@ -302,6 +306,11 @@ function walkShape(walk: Walk, at: Located, shape: Shape, version: Version): voi
   if (shape === 'schema') {
     const base = version === '3.0' ? at.url : resolveSchemaBase(walk.documents.get(at.url), at);
     walkSchemaEntry(walk, at, { version, base });
+    return;
+  }
+
+  if (shape === 'pathItem') {
+    walkPathItem(walk, at, version);
     return;
   }
 
@@ -672,7 +681,12 @@ interface ReferenceOverrides {
 function resolveReferenceChain(
   references: References,
   at: Located,
-  options: { version: Version; kind?: ObjectKind | 'callback'; overrides?: ReferenceOverrides },
+  options: {
+    version: Version;
+    kind?: ObjectKind | 'callback';
+    overrides?: ReferenceOverrides;
+    parts?: ResolvedShape[];
+  },
 ): ResolvedShape | undefined {
   const seen = new Set<string>();
   let current: Located | undefined = at;
@@ -686,6 +700,7 @@ function resolveReferenceChain(
       references.checks?.target(current, { version, kind: options.kind });
     }
 
+    options.parts?.push({ target: current, version });
     const ref = readReference(current);
     if (ref === undefined) {
       return { target: current, version };
@@ -697,9 +712,6 @@ function resolveReferenceChain(
           overrides[key] ??= value;
         }
       }
-    }
-    if (options.kind === 'pathItem') {
-      checkPathItemSiblings(current);
     }
 
     const here = formatLocation(current);
@@ -751,22 +763,51 @@ function resolveReferenceTarget(
   return undefined;
 }
 
-function checkPathItemSiblings(at: Located): void {
-  if (!isRecord(at.value)) return;
+function walkPathItem(walk: Walk, at: Located, version: Version): void {
+  if (!markVisited(walk, 'pathItem', at, version)) {
+    return;
+  }
+  const location = formatLocation(at);
+  const context = { kind: 'pathItem', version } as const;
+  if (isReference(at.value)) {
+    walk.referenceContexts.set(location, context);
+  }
+  const parts: ResolvedShape[] = [];
+  const resolved = resolveReferenceChain(walk, at, { ...context, parts });
+  if (resolved === undefined) {
+    return;
+  }
 
-  const siblings = Object.keys(at.value).filter(
-    (key) => !['$ref', 'summary', 'description'].includes(key) && !key.startsWith('x-'),
-  );
+  // Each field keeps its own base URL for relative references.
+  const declarations = new Map<string, Located>();
+  for (const part of parts) {
+    for (const [name, shape] of Object.entries(fields.pathItem)) {
+      const field = child(part.target, name);
+      if (field.value === undefined) {
+        continue;
+      }
+      addPathField(declarations, name, field);
+      walkShape(walk, field, shape, part.version);
+    }
+    const servers = child(part.target, 'servers');
+    if (servers.value !== undefined) {
+      addPathField(declarations, 'servers', servers);
+    }
+  }
+  walk.pathItems.set(location, declarations);
+}
 
-  if (siblings.length === 0) return;
-
-  // EOV merges Path Item fields. OpenAPI leaves conflicts undefined, so we
-  // reject these siblings before a merge could discard an operation.
-  throw new DocumentError(
-    'reference_siblings',
-    formatLocation(at),
-    `${formatLocation(at)}: a Path Item with $ref can't also have ${siblings.join(', ')}. Move them into the Path Item it names`,
-  );
+function addPathField(declarations: Map<string, Located>, name: string, field: Located): void {
+  const previous = declarations.get(name);
+  if (previous !== undefined) {
+    throw new DocumentError(
+      'reference_siblings',
+      formatLocation(previous),
+      `Conflicting Path Item field ${name}`,
+      { previousLocation: formatLocation(field) },
+    );
+  }
+  declarations.set(name, field);
 }
 
 function parseReference(
@@ -833,7 +874,7 @@ function markVisited(walk: Walk, kind: string, at: Located, version: Version): b
   return true;
 }
 
-function child(at: Located, key: string | number): Located {
+export function child(at: Located, key: string | number): Located {
   const value = isRecord(at.value) || isList(at.value) ? own(at.value, String(key)) : undefined;
   return { url: at.url, pointer: appendPointer(at.pointer, key), value };
 }
@@ -886,7 +927,7 @@ function isPointer(fragment: string): boolean {
   return fragment === '' || fragment.startsWith('/');
 }
 
-function isList(value: unknown): value is readonly unknown[] {
+export function isList(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
 }
 

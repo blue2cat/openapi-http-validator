@@ -1,5 +1,15 @@
 import type { RequestValues, ValidationIssue, ValidatorOptions } from '../../src/index.ts';
 
+/** Converts values of one `format` between strings and richer types. */
+export interface SerDes {
+  /** E.g. `date-time`. Applies only to `type: string` schemas. */
+  readonly format: string;
+  /** Turns a response value into a string, e.g. a `Date` into ISO 8601. Runs before validation. */
+  readonly serialize?: (value: unknown) => string;
+  /** Turns a request string into a richer value, e.g. a `Date`. Runs after validation. */
+  readonly deserialize?: (value: string) => unknown;
+}
+
 export const runnerNames = ['core', 'eov-express4', 'eov-express5'] as const;
 export type RunnerName = (typeof runnerNames)[number];
 
@@ -12,7 +22,7 @@ export interface Case {
   /** Path under `test/fixtures/`, e.g. `eov/resources/path.params.yaml`. */
   readonly spec: string;
   /** In this project's names; the EOV runners translate them. */
-  readonly options?: ValidatorOptions;
+  readonly options?: ValidatorOptions & { readonly serDes?: readonly SerDes[] };
   /** First validate the same request with this Content-Type on the same validator. */
   readonly priorContentType?: string;
   /** Enable EOV’s opt-in discriminator validation for nested schemas. */

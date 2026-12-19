@@ -1,4 +1,6 @@
 import {
+  DocumentError,
+  type DocumentErrorCode,
   ValidationError,
   createValidator,
   isValidationError,
@@ -15,6 +17,10 @@ import {
 import * as express from 'openapi-http-validator/express';
 import * as fetchAdapter from 'openapi-http-validator/fetch';
 import * as hono from 'openapi-http-validator/hono';
+
+const startupCode: DocumentErrorCode = 'invalid_document';
+const startupError = new DocumentError(startupCode, 'urn:example', 'Invalid document');
+void startupError;
 
 const issue: ValidationIssue = {
   in: 'query',
@@ -47,7 +53,6 @@ const options: ValidatorOptions = {
   ignorePaths: /^\/health$/,
   formats: { even: { type: 'number', validate: (n) => n % 2 === 0 } },
   validateFormats: 'full',
-  serDes: [{ format: 'date-time', deserialize: (s) => new Date(s) }],
 };
 
 async function handle(request: HttpRequest): Promise<number> {
@@ -64,6 +69,8 @@ async function handle(request: HttpRequest): Promise<number> {
       });
       return checked.kind === 'valid' ? 200 : checked.error.status;
     }
+    case 'unchecked':
+      return 200;
     case 'invalid':
       return result.error.status;
     case 'skipped':

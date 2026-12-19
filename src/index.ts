@@ -1,3 +1,4 @@
+export { DocumentError, type DocumentErrorCode } from './core/documents.ts';
 export {
   ValidationError,
   isValidationError,
@@ -23,7 +24,6 @@ export type {
   SecurityHandler,
   SecurityHandlerInput,
   SecurityOptions,
-  SerDes,
   SkipReason,
   ValidateRequestOptions,
   Validator,

@@ -1,0 +1,387 @@
+import {
+  child,
+  DocumentError,
+  type Documents,
+  formatLocation,
+  isList,
+  isRecord,
+  type Located,
+  resolveReference,
+  type SchemaEntry,
+} from './documents.ts';
+import type { Operation } from './types.ts';
+
+type Definition = Readonly<Record<string, unknown>>;
+type Content = ReadonlyMap<string, MediaType>;
+
+interface MediaType {
+  readonly definition: Definition;
+  readonly schema: SchemaEntry | undefined;
+}
+
+interface Parameter extends MediaType {
+  readonly content: Content;
+}
+
+interface ResponseDeclaration {
+  readonly definition: Definition;
+  readonly headers: ReadonlyMap<string, Parameter>;
+  readonly content: Content;
+}
+
+type SecurityAlternatives = readonly (readonly SecurityRequirement[])[];
+
+interface SecurityRequirement {
+  readonly name: string;
+  readonly scheme: Definition;
+  readonly scopes: readonly string[];
+}
+
+export interface OperationDeclarations {
+  readonly operation: Operation;
+  readonly servers: readonly Definition[];
+  readonly security: SecurityAlternatives;
+  readonly parameters: readonly Parameter[];
+  readonly requestBody: { readonly required: boolean; readonly content: Content } | undefined;
+  readonly responses: ReadonlyMap<string, ResponseDeclaration>;
+}
+
+export interface CompiledOperation<T> extends OperationDeclarations {
+  readonly prepared: T;
+}
+
+export interface Operations<T> {
+  readonly entries: readonly CompiledOperation<T>[];
+  resolveOperation(operation: Operation): CompiledOperation<T>;
+}
+
+interface Context {
+  readonly root: Located;
+  readonly documents: Documents;
+  readonly schemas: ReadonlyMap<string, SchemaEntry>;
+  readonly schemes: Located;
+}
+
+export function compileOperations<T>(
+  source: Documents,
+  prepare: (declarations: OperationDeclarations) => T,
+): Operations<T> {
+  const context = createContext(source);
+  const entries: CompiledOperation<T>[] = [];
+  const handles = new Map<Operation, CompiledOperation<T>>();
+
+  for (const declarations of collectOperations(context)) {
+    const prepared = prepare(declarations);
+    const compiled = { ...declarations, prepared };
+    entries.push(compiled);
+    handles.set(compiled.operation, compiled);
+  }
+
+  function resolveOperation(operation: Operation): CompiledOperation<T> {
+    const compiled = handles.get(operation);
+    if (compiled === undefined) {
+      throw new TypeError('Expected an operation from this validator');
+    }
+
+    return compiled;
+  }
+
+  return { entries, resolveOperation };
+}
+
+function createContext(source: Documents): Context {
+  const documents = structuredClone(source);
+  const root = {
+    url: documents.rootUrl,
+    pointer: '',
+    value: documents.byUrl.get(documents.rootUrl),
+  };
+
+  const schemas = new Map<string, SchemaEntry>();
+  for (const schema of documents.schemaEntries) {
+    schemas.set(formatLocation(schema), schema);
+  }
+
+  const components = child(root, 'components');
+  const schemes = child(components, 'securitySchemes');
+  return { documents, root, schemas, schemes };
+}
+
+function* collectOperations(context: Context): Generator<OperationDeclarations> {
+  const { root } = context;
+  const servers = resolveServers(child(root, 'servers')) ?? [{ url: '/' }];
+  const security = resolveSecurity(context, child(root, 'security')) ?? [];
+  const paths = child(root, 'paths');
+
+  for (const path of keys(paths)) {
+    if (!path.startsWith('/')) {
+      continue;
+    }
+
+    const item = child(paths, path);
+    const fields = context.documents.pathItems.get(formatLocation(item));
+
+    if (fields === undefined) {
+      throw invalid(item);
+    }
+
+    const defaults = {
+      path,
+      security,
+      servers: resolveServers(fields.get('servers')) ?? servers,
+      parameters: resolveParameters(context, fields.get('parameters')),
+    };
+
+    for (const [method, at] of fields) {
+      if (method === 'parameters' || method === 'servers') {
+        continue;
+      }
+
+      yield resolveOperationDeclarations(context, { method, at }, defaults);
+    }
+  }
+}
+
+interface PathDefaults {
+  readonly path: string;
+  readonly servers: readonly Definition[];
+  readonly parameters: ReadonlyMap<string, Parameter>;
+  readonly security: SecurityAlternatives;
+}
+
+function resolveOperationDeclarations(
+  context: Context,
+  { method, at }: { method: string; at: Located },
+  defaults: PathDefaults,
+): OperationDeclarations {
+  const definition = object(at);
+  const requestBody = resolveRequestBody(context, child(at, 'requestBody'));
+  const overrides = resolveParameters(context, child(at, 'parameters'));
+  const parameters = mergeParameters(defaults.parameters, overrides);
+
+  const operation: Operation = {
+    path: defaults.path,
+    method: method.toUpperCase(),
+    operationId: typeof definition.operationId === 'string' ? definition.operationId : undefined,
+    requestMediaTypes: requestBody === undefined ? [] : [...requestBody.content.keys()],
+    definition,
+  };
+
+  freezeMetadata(operation);
+
+  const servers = resolveServers(child(at, 'servers')) ?? defaults.servers;
+  const security = resolveSecurity(context, child(at, 'security')) ?? defaults.security;
+  const responses = resolveResponses(context, child(at, 'responses'));
+
+  return {
+    operation,
+    requestBody,
+    parameters,
+    servers,
+    security,
+    responses,
+  };
+}
+
+function freezeMetadata(value: unknown): void {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
+    return;
+  }
+
+  Object.freeze(value);
+  for (const nested of Object.values(value)) {
+    freezeMetadata(nested);
+  }
+}
+
+function resolveServers(at: Located | undefined): readonly Definition[] | undefined {
+  if (at?.value === undefined) {
+    return undefined;
+  }
+  if (!isList(at.value)) {
+    throw invalid(at);
+  }
+  if (at.value.length === 0) {
+    return undefined;
+  }
+
+  return at.value.map((_, index) => object(child(at, index)));
+}
+
+function resolveSecurity(context: Context, at: Located): SecurityAlternatives | undefined {
+  if (at.value === undefined) {
+    return undefined;
+  }
+  if (!isList(at.value)) {
+    throw invalid(at);
+  }
+
+  return at.value.map((_, index) => resolveRequirement(context, child(at, index)));
+}
+
+function resolveRequirement(context: Context, at: Located): SecurityRequirement[] {
+  const requirements: SecurityRequirement[] = [];
+  const definition = object(at);
+
+  for (const [name, scopes] of Object.entries(definition)) {
+    const reference = child(context.schemes, name);
+    const scheme = resolveReference(context.documents, reference);
+
+    if (!isRecord(scheme.value) || !isScopeList(scopes)) {
+      throw invalid(child(at, name));
+    }
+
+    requirements.push({ name, scopes, scheme: scheme.value });
+  }
+
+  return requirements;
+}
+
+function isScopeList(value: unknown): value is readonly string[] {
+  return isList(value) && value.every((scope) => typeof scope === 'string');
+}
+
+function mergeParameters(
+  inherited: ReadonlyMap<string, Parameter>,
+  overrides: ReadonlyMap<string, Parameter>,
+): Parameter[] {
+  const parameters = new Map(inherited);
+  for (const [key, parameter] of overrides) {
+    parameters.set(key, parameter);
+  }
+
+  return [...parameters.values()];
+}
+
+function resolveParameters(context: Context, at: Located | undefined): Map<string, Parameter> {
+  const parameters = new Map<string, Parameter>();
+  if (at?.value === undefined) {
+    return parameters;
+  }
+  if (!isList(at.value)) {
+    throw invalid(at);
+  }
+
+  for (const index of at.value.keys()) {
+    const declaration = child(at, index);
+    const parameter = resolveParameter(context, declaration);
+    const key = parameterKey(declaration, parameter.definition);
+
+    if (parameters.has(key)) {
+      throw invalid(declaration);
+    }
+
+    parameters.set(key, parameter);
+  }
+
+  return parameters;
+}
+
+function parameterKey(at: Located, definition: Definition): string {
+  const { name, in: location } = definition;
+  if (typeof name !== 'string' || typeof location !== 'string') {
+    throw invalid(at);
+  }
+
+  const normalized = location === 'header' ? name.toLowerCase() : name;
+  return JSON.stringify([location, normalized]);
+}
+
+function resolveParameter(context: Context, at: Located): Parameter {
+  const target = resolveReference(context.documents, at);
+  const { definition, schema } = resolveMediaType(context, target);
+  const content = resolveContent(context, target);
+
+  return { definition, schema, content };
+}
+
+function resolveMediaType(context: Context, at: Located): MediaType {
+  const schema = child(at, 'schema');
+  const entry = context.schemas.get(formatLocation(schema));
+  if (schema.value !== undefined && entry === undefined) {
+    throw invalid(schema);
+  }
+
+  return { definition: object(at), schema: entry };
+}
+
+function resolveContent(context: Context, at: Located): Content {
+  const content = child(at, 'content');
+  const mediaTypes = new Map<string, MediaType>();
+
+  for (const name of keys(content)) {
+    const media = resolveMediaType(context, child(content, name));
+    mediaTypes.set(name, media);
+  }
+
+  return mediaTypes;
+}
+
+function resolveRequestBody(context: Context, at: Located): OperationDeclarations['requestBody'] {
+  if (at.value === undefined) {
+    return undefined;
+  }
+
+  const target = resolveReference(context.documents, at);
+  const body = object(target);
+  const content = resolveContent(context, target);
+
+  return { required: body.required === true, content };
+}
+
+function resolveResponses(context: Context, at: Located): OperationDeclarations['responses'] {
+  const responses = new Map<string, ResponseDeclaration>();
+
+  for (const status of keys(at)) {
+    if (status.startsWith('x-')) {
+      continue;
+    }
+
+    const declaration = child(at, status);
+    const target = resolveReference(context.documents, declaration);
+    const headers = resolveHeaders(context, child(target, 'headers'));
+    const definition = object(target);
+    const content = resolveContent(context, target);
+
+    responses.set(status, { definition, headers, content });
+  }
+
+  return responses;
+}
+
+function resolveHeaders(context: Context, at: Located): ReadonlyMap<string, Parameter> {
+  const headers = new Map<string, Parameter>();
+
+  for (const name of keys(at)) {
+    const key = name.toLowerCase();
+    if (key === 'content-type') {
+      continue;
+    }
+
+    const declaration = child(at, name);
+    if (headers.has(key)) {
+      throw invalid(declaration);
+    }
+
+    const header = resolveParameter(context, declaration);
+    headers.set(key, header);
+  }
+
+  return headers;
+}
+
+function keys(at: Located): string[] {
+  return at.value === undefined ? [] : Object.keys(object(at));
+}
+
+function object(at: Located): Definition {
+  if (!isRecord(at.value)) {
+    throw invalid(at);
+  }
+
+  return at.value;
+}
+
+function invalid(at: Located): DocumentError {
+  return new DocumentError('invalid_document', formatLocation(at), 'Invalid operation declaration');
+}

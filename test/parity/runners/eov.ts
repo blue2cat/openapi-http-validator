@@ -7,7 +7,7 @@ import type express5 from 'express';
 import { middleware, resolvers } from 'express-openapi-validator';
 import request from 'supertest';
 
-import type { RequestOptions, ResponseOptions, ValidatorOptions } from '../../../src/index.ts';
+import type { RequestOptions, ResponseOptions } from '../../../src/index.ts';
 import type { Case, CaseRequest } from '../../cases/types.ts';
 import {
   loadDocument,
@@ -221,7 +221,7 @@ function nest(
 // Unmapped options throw rather than being dropped. Build fresh objects: EOV
 // writes defaults into its options, and the core runner deep-froze the case's.
 function toEovOptions(
-  options: ValidatorOptions = {},
+  options: Case['options'] = {},
   discriminator?: boolean,
   onScheme?: (scheme: object) => void,
 ): Omit<EovOptions, 'apiSpec'> {

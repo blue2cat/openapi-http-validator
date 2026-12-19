@@ -29,3 +29,18 @@ points are empty.
 - ESM and CommonJS
 - TypeScript 5.0 and later, including `moduleResolution: "node"`
 - Express 4 and 5
+
+## TypeScript contracts
+
+The exported types describe the validation interface while the factory
+remains a stub. `HttpRequest.body` holds parsed input. An omitted or
+`undefined` body is absent, and `null` is a JSON value. The core options
+exclude EOV's `serDes` conversions.
+
+- `RouteMatch` distinguishes `malformed_path` from `not_found`.
+- `RequestResult` includes `unchecked` for disabled parameter and body
+  checks. It carries an operation without validated values. The security
+  option is independent. Its default covers credential presence only.
+  Authentication requires handlers.
+- A successful `ResponseResult` includes headers with lower-case names
+  alongside the body.

@@ -52,11 +52,11 @@ export interface ValidatorOptions {
    */
   readonly wildcardPaths?: boolean;
 
-  /** Validate requests. Default `true`. */
+  /** Validate parameters and body. Routing and security remain independent. Default `true`. */
   readonly requests?: boolean | RequestOptions;
   /** Prepare response validation. Default `false`. */
   readonly responses?: boolean | ResponseOptions;
-  /** Check that requests carry the credentials the document requires. Default `true`. */
+  /** Default `true` checks credential presence only. Supply handlers to authenticate. */
   readonly security?: boolean | SecurityOptions;
 
   /** Custom formats by name. They can replace built-in ones. */
@@ -67,8 +67,6 @@ export interface ValidatorOptions {
    * Default `'fast'`.
    */
   readonly validateFormats?: boolean | 'fast' | 'full';
-  /** Conversions between strings and richer values, such as `Date`, by format. */
-  readonly serDes?: readonly SerDes[];
 }
 
 export interface RequestOptions {
@@ -145,16 +143,6 @@ export type FormatCheck =
   | { readonly type: 'string'; readonly validate: (value: string) => boolean }
   | { readonly type: 'number'; readonly validate: (value: number) => boolean };
 
-/** Converts values of one `format` between strings and richer types. */
-export interface SerDes {
-  /** E.g. `date-time`. Applies only to `type: string` schemas. */
-  readonly format: string;
-  /** Turns a response value into a string, e.g. a `Date` into ISO 8601. Runs before validation. */
-  readonly serialize?: (value: unknown) => string;
-  /** Turns a request string into a richer value, e.g. a `Date`. Runs after validation. */
-  readonly deserialize?: (value: string) => unknown;
-}
-
 /** Headers keyed by name in any case, as in Node's `req.headers`. */
 export type HeaderValues = Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -169,7 +157,7 @@ export interface HttpRequest {
   readonly headers?: HeaderValues;
   /** Cookies already parsed by the framework. When absent, they're read from the `Cookie` header. */
   readonly cookies?: Readonly<Record<string, string>>;
-  /** The parsed body: a JSON value, a string, or form fields. */
+  /** Parsed input only. Omitted or undefined means absent. JSON null is a present body. */
   readonly body?: unknown;
 }
 
@@ -188,7 +176,7 @@ export interface Operation {
   readonly operationId: string | undefined;
   /** Request body media types in document order; empty when there's no body. */
   readonly requestMediaTypes: readonly string[];
-  /** The Operation Object from the document. Don't modify it. */
+  /** Deeply frozen snapshot of the Operation Object. */
   readonly definition: Readonly<Record<string, unknown>>;
 }
 
@@ -222,6 +210,7 @@ export type RouteMatch =
       /** Percent-decoded but not converted to their declared types. */
       readonly pathParams: Readonly<Record<string, string>>;
     }
+  | { readonly kind: 'malformed_path'; readonly error: ValidationError }
   | { readonly kind: 'not_found' }
   | {
       readonly kind: 'method_not_allowed';
@@ -231,6 +220,8 @@ export type RouteMatch =
   | { readonly kind: 'skipped'; readonly reason: SkipReason };
 
 export type RequestResult =
+  /** Routing and security succeeded with request validation disabled. */
+  | { readonly kind: 'unchecked'; readonly operation: Operation; readonly basePath: string }
   | {
       readonly kind: 'valid';
       readonly operation: Operation;
@@ -240,7 +231,7 @@ export type RequestResult =
     }
   | {
       readonly kind: 'invalid';
-      /** `undefined` on a 404 or 405. */
+      /** `undefined` when routing fails. */
       readonly operation: Operation | undefined;
       readonly error: ValidationError;
     }
@@ -249,10 +240,9 @@ export type RequestResult =
 export type ResponseResult =
   | {
       readonly kind: 'valid';
-      /**
-       * The body to send: a copy with `removeAdditional`, `coerceBody` or
-       * `serDes` applied, or the original if nothing changed.
-       */
+      /** Checked headers with lower-case names. */
+      readonly headers: HeaderValues;
+      /** The body to send after configured transformations. */
       readonly body: unknown;
     }
   | { readonly kind: 'invalid'; readonly error: ValidationError };
@@ -264,7 +254,7 @@ export interface ValidateRequestOptions {
 
 /** Validates requests and responses against one OpenAPI document. */
 export interface Validator {
-  /** Finds the operation for a method and path. Validates nothing. */
+  /** Finds the operation for a method and path. Malformed percent escapes produce a 400 error. */
   match(method: string, path: string): RouteMatch;
   /** Checks the route, then security, then parameters and body. Never modifies `request`. */
   validateRequest(request: HttpRequest, options?: ValidateRequestOptions): Promise<RequestResult>;
@@ -272,7 +262,7 @@ export interface Validator {
    * Checks a response to an operation from `match` or `validateRequest`.
    * `request` supplies the `Accept` header, used to pick a media type when
    * the response has no `Content-Type`. Throws if the validator was created
-   * without `responses`.
+   * without `responses` or the operation belongs to another validator.
    */
   validateResponse(
     operation: Operation,

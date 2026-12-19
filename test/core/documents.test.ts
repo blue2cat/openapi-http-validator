@@ -556,13 +556,14 @@ describe('loadDocuments', () => {
     });
   });
 
-  it('rejects a Path Item that has operations beside its $ref', async () => {
+  it('rejects conflicting operations across a Path Item reference', async () => {
     const root = spec({
       paths: { '/pets': { $ref: '#/components/pathItems/pets', summary: 'ok', get: {} } },
-      components: { pathItems: { pets: { post: {} } } },
+      components: { pathItems: { pets: { get: {} } } },
     });
     await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
       code: 'reference_siblings',
+      pointer: '/paths/~1pets/get',
     });
   });
 });
