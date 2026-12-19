@@ -38,6 +38,13 @@ When adding cases or making previously failing cases pass, run
 `pnpm parity:update`, review the changes and commit `test/parity/ledger.json`.
 Investigate any new failures before submitting.
 
+## Updating the documentation
+
+The documentation site lives in `docs/`. When a change affects users, such
+as a new option, issue code or adapter, update the matching page in the same
+pull request. Preview it with `pnpm docs:dev`. `pnpm docs:build` fails on
+dead links.
+
 ## Opening a pull request
 
 Target `main` and explain the behavior change and how you tested it.

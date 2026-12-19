@@ -170,6 +170,22 @@ Backwards compatibility is a priority.
   same path they have under EOV's `test/`, so relative `$ref`s resolve. Specs
   that EOV's tests build in code go in `test/fixtures/eov/inline/` as YAML.
 
+## Documentation
+
+`docs/` holds the user-facing VitePress site. `docs/guide/` explains how to use
+the package, and `docs/reference/` describes options, errors and adapters. The
+nav and sidebar are in `docs/.vitepress/config.ts`.
+
+- Whenever you add or change a user-facing feature, update `docs/` in the same
+  pull request. User-facing means a new or changed export, option, default,
+  issue code, adapter, supported runtime, or any behavior a user can observe.
+  Add a page or section if none fits, and add new pages to the sidebar.
+- Internal changes, such as refactors, tests and tooling, need no docs change.
+- Document only what works. Don't describe planned behavior, and remove a
+  "not implemented yet" note once the feature lands.
+- When an option replaces an EOV option, name the EOV option.
+- In examples, show issue `code`s, never `message` wording.
+
 ## Local notes
 
 `build_docs/` is gitignored and holds the maintainer's planning notes. Read

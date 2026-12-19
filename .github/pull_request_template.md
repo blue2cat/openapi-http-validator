@@ -8,3 +8,4 @@
 
 - [ ] I ran `pnpm verify`.
 - [ ] I reviewed and included parity ledger changes, if applicable.
+- [ ] I updated `docs/` for user-facing changes, if applicable.
