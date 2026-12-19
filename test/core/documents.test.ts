@@ -140,6 +140,14 @@ describe('loadDocuments', () => {
     );
   });
 
+  it.each(['#/missing', 'unloaded.yaml'])('rejects %s after loading has finished', async (ref) => {
+    const documents = await loadDocuments(spec({}), { baseUrl: base });
+    const at = { url: base, pointer: '/param', value: { $ref: ref } };
+    expect(() => resolveReference(documents, at)).toThrow(
+      expect.objectContaining({ code: 'unresolved_reference', location: `${base}#/param` }),
+    );
+  });
+
   it('accepts recursive schemas, within and across documents', async () => {
     const root = spec({
       components: {
@@ -245,6 +253,16 @@ describe('loadDocuments', () => {
     await expect(
       loadDocuments(spec({ components: { schemas } }), { baseUrl: base }),
     ).resolves.toBeDefined();
+  });
+
+  it('checks locally referenced schemas for embedded IDs before reading externally', async () => {
+    const root = spec({
+      components: { schemas: { A: { $ref: 'pet.json#Name' }, B: { $ref: '#/shared' } } },
+      shared: { $id: 'pet.json', $defs: { Name: { $anchor: 'Name' } } },
+    });
+    const { calls, readDocument } = reader({});
+    await loadDocuments(root, { baseUrl: base, readDocument });
+    expect(calls).toEqual([]);
   });
 
   it('ignores anchors in example data and extensions', async () => {
@@ -503,6 +521,13 @@ describe('a $ref inside a map', () => {
         $ref: `${base}#/components/callbacks/onEvent/%7B%24request.body%23~1url%7D`,
       },
     });
+  });
+
+  it('handles long chains of map references without recursion', async () => {
+    const maps = Array.from({ length: 5000 }, (_, index) => ({ $ref: `#/maps/${index + 1}` }));
+    const root = spec({ components: { schemas: { $ref: '#/maps/0' } }, maps: [...maps, {}] });
+    const documents = await loadDocuments(root);
+    expect(evaluatePointer(documents.byUrl.get(ROOT_URN), '/components/schemas')).toEqual({});
   });
 
   it('rejects a cycle of map $refs', async () => {
