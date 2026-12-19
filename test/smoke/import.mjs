@@ -13,7 +13,9 @@ import * as hono from 'openapi-http-validator/hono';
 assert.equal(typeof ValidationError, 'function');
 assert.equal(typeof DocumentError, 'function');
 assert.ok(isValidationError(new ValidationError(400, [])));
-for (const mod of [express, fetchAdapter, hono]) assert.equal(typeof mod, 'object');
+assert.equal(typeof express.middleware, 'function');
+assert.equal(typeof fetchAdapter, 'object');
+assert.equal(typeof hono, 'object');
 
 const validator = await createValidator({
   openapi: '3.1.0',

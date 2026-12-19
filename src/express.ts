@@ -1,1 +1,159 @@
-/* oxlint-disable unicorn/no-empty-file -- placeholder so the packaging checks cover this subpath */
+/* oxlint-disable no-param-reassign -- Express exposes validated values and response hooks through mutable middleware arguments. */
+import type {
+  HeaderValues,
+  OpenApiDocument,
+  ValidatorOptions,
+  Validator,
+  Operation,
+} from './core/types.ts';
+import { createValidator } from './core/validator.ts';
+import { loadFileSource } from './file-documents.ts';
+import { bodyError, parseJson, readText, resolveLimit, staleBodyHeaders } from './json-body.ts';
+
+export interface ExpressOptions extends ValidatorOptions {
+  readonly apiSpec: OpenApiDocument | string;
+  readonly writeBack?: boolean;
+  readonly maxBodyBytes?: number;
+}
+
+interface Request {
+  originalUrl: string;
+  method: string;
+  headers: HeaderValues;
+  body?: unknown;
+  params: object;
+  readableEnded: boolean;
+  iterator(options: { destroyOnReturn: boolean }): AsyncIterable<Uint8Array>;
+}
+interface Response {
+  locals: Record<string, unknown>;
+  statusCode: number;
+  getHeader(name: string): unknown;
+  setHeader(name: string, value: string): void;
+  removeHeader(name: string): void;
+  json: (body?: unknown) => Response;
+}
+type Next = (error?: unknown) => void;
+export interface Middleware {
+  (request: Request, response: Response, next: Next): void;
+  readonly ready: Promise<Validator>;
+}
+
+/** Starts compilation immediately. Await ready before listening to surface startup errors. */
+export function middleware(options: ExpressOptions): Middleware {
+  const { apiSpec, writeBack = false, maxBodyBytes, ...settings } = options;
+  if (typeof writeBack !== 'boolean') {
+    throw new TypeError('Invalid writeBack');
+  }
+  const limit = resolveLimit(maxBodyBytes);
+  const ready = start(apiSpec, settings);
+  // A request can arrive long after startup rejected.
+  void ready.catch(() => undefined);
+
+  async function handle(request: Request, response: Response, next: Next) {
+    const validator = await ready;
+    const { originalUrl, method, headers } = request;
+    const index = originalUrl.indexOf('?');
+    const path = index < 0 ? originalUrl : originalUrl.slice(0, index);
+    const query = index < 0 ? '' : originalUrl.slice(index + 1);
+    const present =
+      Number(headers['content-length']) > 0 || headers['transfer-encoding'] !== undefined;
+    // Express 4 parsers can leave {} even when they skipped the media type.
+    const body = present && request.readableEnded ? request.body : undefined;
+    const input = { method, path, query, headers, body };
+    const readBody = async () => {
+      if (request.readableEnded) {
+        throw bodyError(400, 'body_consumed');
+      }
+      const stream = request.iterator({ destroyOnReturn: false });
+      const text = await readText(stream, limit);
+      return parseJson(text);
+    };
+    const needsReader = present && body === undefined;
+    const result = await validator.validateRequest(
+      input,
+      needsReader ? { context: request, readBody } : { context: request },
+    );
+    if (result.kind === 'invalid') {
+      next(result.error);
+      return;
+    }
+    if (result.kind === 'skipped') {
+      next();
+      return;
+    }
+    if (result.kind === 'valid') {
+      const { values } = result;
+      response.locals.openapi = values;
+      if (writeBack) {
+        request.body = values.body;
+        request.params = { ...request.params, ...values.path };
+        Object.defineProperty(request, 'query', {
+          value: values.query,
+          configurable: true,
+          writable: true,
+          enumerable: true,
+        });
+      }
+    }
+    if (settings.responses) {
+      checkJson(response, next, validator, result.operation);
+    }
+    next();
+  }
+
+  function validate(request: Request, response: Response, next: Next) {
+    void handle(request, response, next).catch(next);
+  }
+  return Object.assign(validate, { ready });
+}
+
+async function start(
+  apiSpec: OpenApiDocument | string,
+  settings: ValidatorOptions,
+): Promise<Validator> {
+  if (typeof apiSpec !== 'string') {
+    return createValidator(apiSpec, settings);
+  }
+  const { spec, baseUrl, readDocument } = await loadFileSource(apiSpec);
+  if (
+    !spec ||
+    typeof spec !== 'object' ||
+    !('openapi' in spec) ||
+    typeof spec.openapi !== 'string'
+  ) {
+    throw new TypeError('Expected an OpenAPI document');
+  }
+  return createValidator(
+    { ...spec, openapi: spec.openapi },
+    { baseUrl, readDocument, ...settings },
+  );
+}
+
+function checkJson(response: Response, next: Next, validator: Validator, operation: Operation) {
+  const json = response.json;
+  response.json = function send(body) {
+    response.json = json;
+    const type = response.getHeader('content-type');
+    const headers = typeof type === 'string' ? { 'content-type': type } : {};
+    const result = validator.validateResponse(operation, {
+      status: response.statusCode,
+      headers,
+      body,
+    });
+    for (const name of staleBodyHeaders) {
+      response.removeHeader(name);
+    }
+    if (result.kind === 'invalid') {
+      response.removeHeader('content-type');
+      response.removeHeader('set-cookie');
+      next(result.error);
+      return response;
+    }
+    const contentType = result.headers['content-type'];
+    if (typeof contentType === 'string') {
+      response.setHeader('content-type', contentType);
+    }
+    return response.json(result.body);
+  };
+}
