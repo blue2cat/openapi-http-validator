@@ -223,6 +223,25 @@ describe('createValidator', () => {
     expect(readDocument.mock.calls).toEqual([['file:///api/pet.json']]);
   });
 
+  it.each([
+    'https://spec.openapis.org/oas/3.1/dialect/base',
+    'https://json-schema.org/draft/2020-12/schema',
+  ])('compiles an external schema file that declares %s', async (dialect) => {
+    const readDocument = async () => ({ $schema: dialect, type: 'object', required: ['name'] });
+    const source = { ...spec, components: { schemas: { Pet: { $ref: './pet.json' } } } };
+    const validator = await createValidator(source, {
+      baseUrl: 'file:///api/openapi.json',
+      readDocument,
+    });
+
+    const result = await validator.validateRequest({ ...request, body: {} });
+
+    expect(result).toMatchObject({
+      kind: 'invalid',
+      error: { issues: [{ in: 'body', path: '/name', code: 'required' }] },
+    });
+  });
+
   it('rejects protected operations even when parameter and body checks are off', async () => {
     const secured = {
       ...spec,

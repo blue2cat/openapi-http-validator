@@ -41,6 +41,9 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   const { mode = 'fast', ...settings } = policy;
   const context = new Ajv2020({
     strict: false,
+    // loadSource has checked each schema. Ajv's own check would need every
+    // `$schema` URI registered, including the OpenAPI dialect.
+    validateSchema: false,
     validateFormats: false,
     ownProperties: true,
     strictNumbers: true,
