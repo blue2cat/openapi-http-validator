@@ -29,7 +29,8 @@ export interface Documents {
   /** Schema entry points reached through OpenAPI fields or references. */
   readonly schemaEntries: readonly Located[];
   readonly referenceContexts: ReadonlyMap<string, ReferenceContext>;
-  /** Keys are document URLs without fragments. */
+  /** Original inputs before any compatibility rewrites, keyed by document URL. */
+  readonly sources: ReadonlyMap<string, unknown>;
   readonly byUrl: ReadonlyMap<string, unknown>;
 }
 
@@ -43,7 +44,7 @@ interface ReferenceContext {
   readonly kind: ObjectKind | 'callback';
 }
 
-type Version = '3.0' | '3.1';
+export type Version = '3.0' | '3.1';
 
 function sourceVersion(document: unknown, inherited: Version = '3.1'): Version {
   const version = isRecord(document) ? own(document, 'openapi') : undefined;
@@ -63,6 +64,11 @@ function sourceVersion(document: unknown, inherited: Version = '3.1'): Version {
 export const ROOT_URN = 'urn:openapi-http-validator:root';
 
 export type DocumentErrorCode =
+  | 'unsupported_version'
+  | 'unsupported_dialect'
+  | 'invalid_document'
+  | 'invalid_schema'
+  | 'schema_compilation_failed'
   | 'duplicate_schema_id'
   | 'invalid_base_url'
   | 'invalid_reference'
@@ -80,6 +86,8 @@ export class DocumentError extends Error {
   /** The document URL, with a JSON Pointer fragment if the error is inside the document. */
   readonly location: string;
 
+  readonly url: string;
+  readonly pointer: string;
   readonly previousLocation?: string;
 
   constructor(
@@ -94,16 +102,28 @@ export class DocumentError extends Error {
     }
     this.code = code;
     this.location = location;
+    const fragment = code === 'invalid_base_url' ? -1 : location.indexOf('#');
+    this.url = fragment < 0 ? location : location.slice(0, fragment);
+    this.pointer = fragment < 0 ? '' : decodeURIComponent(location.slice(fragment + 1));
   }
+}
+
+export interface SourceChecks {
+  document(at: Located, root: boolean): void;
+  target(at: Located, context: ReferenceContext): void;
+  schema(at: Located, version: Version): void;
 }
 
 /** Checks references at startup and loads each external document once. */
 export async function loadDocuments(
   spec: unknown,
   options: DocumentOptions = {},
+  checks?: SourceChecks,
 ): Promise<Documents> {
   const rootUrl = options.baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(options.baseUrl);
-  const documents = new Map<string, unknown>([[rootUrl, spec]]);
+  checks?.document({ url: rootUrl, pointer: '', value: spec }, true);
+  const sources = new Map<string, unknown>([[rootUrl, spec]]);
+  const documents = new Map(sources);
 
   // Expanding a map can create a missing target. Wait until the documents
   // stop changing before reporting unresolved references.
@@ -112,11 +132,13 @@ export async function loadDocuments(
       documents,
       rootUrl,
       options,
+      checks,
     );
     if (expansions.size === 0 && pending.missing.size === 0) {
       if (pending.error !== undefined) throw pending.error;
       return {
         rootUrl,
+        sources,
         byUrl: documents,
         schemaEntries,
         referenceContexts,
@@ -129,7 +151,10 @@ export async function loadDocuments(
     /* oxlint-disable-next-line no-await-in-loop -- the next pass needs the documents loaded here */
     await Promise.all(
       [...pending.missing].map(async ([url, from]) => {
-        documents.set(url, await readDocument(options, url, from));
+        const value = await readDocument(options, url, from);
+        checks?.document({ url, pointer: '', value }, false);
+        sources.set(url, value);
+        documents.set(url, value);
       }),
     );
   }
@@ -191,6 +216,7 @@ async function readDocument(
 }
 
 interface References {
+  readonly checks?: SourceChecks | undefined;
   readonly slashlessPointers: boolean;
   readonly documents: ReadonlyMap<string, unknown>;
   readonly pending?: PendingReferences;
@@ -224,8 +250,10 @@ function walkDocuments(
   documents: ReadonlyMap<string, unknown>,
   rootUrl: string,
   options: DocumentOptions,
+  checks: SourceChecks | undefined,
 ): Walk {
   const walk: Walk = {
+    checks,
     documents,
     referenceContexts: new Map(),
     inheritMaps: options.inheritMaps ?? false,
@@ -417,6 +445,7 @@ function walkSchemaEntry(
   if (!markVisited(walk, 'entry', at, context.version)) {
     return;
   }
+  walk.checks?.schema(at, context.version);
   walk.schemaEntries.push(at);
   walkSchema(walk, at, context);
 }
@@ -491,7 +520,7 @@ function registerSchema(walk: Walk, url: string, at: Located): void {
   }
 }
 
-function* childSchemas(at: Located): Generator<Located> {
+export function* childSchemas(at: Located): Generator<Located> {
   if (!isRecord(at.value)) return;
 
   for (const keyword of subschemas) {
@@ -591,7 +620,7 @@ function resolveAnchor(resource: Located, name: string): Located | undefined {
   return undefined;
 }
 
-function* documentSchemas(at: Located, shape: Shape): Generator<Located> {
+export function* documentSchemas(at: Located, shape: Shape): Generator<Located> {
   if (shape === 'schema') {
     yield at;
     return;
@@ -638,6 +667,9 @@ function resolveReferenceChain(
 
   while (current !== undefined) {
     version = sourceVersion(references.documents.get(current.url), version);
+    if (current !== at && options.kind !== undefined) {
+      references.checks?.target(current, { version, kind: options.kind });
+    }
     const ref = readReference(current);
     if (ref === undefined) {
       return { target: current, version };
@@ -790,7 +822,7 @@ function child(at: Located, key: string | number): Located {
   return { url: at.url, pointer: appendPointer(at.pointer, key), value };
 }
 
-function formatLocation({ url, pointer }: Pick<Located, 'url' | 'pointer'>): string {
+export function formatLocation({ url, pointer }: Pick<Located, 'url' | 'pointer'>): string {
   return `${url}#${encodePointerFragment(pointer)}`;
 }
 

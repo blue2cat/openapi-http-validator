@@ -184,6 +184,16 @@ settings:
 importers:
 
   .:
+    dependencies:
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-draft-04:
+        specifier: ^1.0.0
+        version: 1.0.0(ajv@8.20.0)
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: ^0.18.6
@@ -203,9 +213,6 @@ importers:
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
-      ajv:
-        specifier: ^8.20.0
-        version: 8.20.0
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
