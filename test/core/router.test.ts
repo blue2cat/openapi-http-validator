@@ -263,6 +263,30 @@ it('treats a leading variable without an origin as part of the path', async () =
   expect(match('GET', '/beta/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/beta/v1' });
 });
 
+it.each([
+  ['/pets/{petId}', { get: { ...get, parameters: [{ name: 'petid', in: 'path' }] } }],
+  ['/pets', { parameters: [{ name: 'id', in: 'path' }], get }],
+])('rejects a path parameter that %s does not contain', async (path, item) => {
+  const pointer = '/paths/' + path.replaceAll('/', '~1');
+
+  await expect(router({ [path]: item })).rejects.toMatchObject({
+    code: 'invalid_document',
+    pointer,
+  });
+});
+
+it('accepts path parameters named by templates and wildcards', async () => {
+  const parameters = [
+    { name: 'id', in: 'path' },
+    { name: 'rest', in: 'path' },
+    { name: 'id', in: 'query' },
+  ];
+  const paths = { '/pets/{id}/*rest': { get: { ...get, parameters } } };
+  const match = await router(paths, { wildcardPaths: true });
+
+  expect(match('GET', '/pets/1/a/b')).toMatchObject({ rawParams: { id: '1', rest: 'a/b' } });
+});
+
 it('rejects adjacent placeholders without a literal delimiter', async () => {
   const paths = { '/{first}{second}': { get } };
 
