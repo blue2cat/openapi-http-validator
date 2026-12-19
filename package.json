@@ -12,6 +12,10 @@
     "validator"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blue2cat/openapi-http-validator.git"
+  },
   "files": [
     "dist"
   ],

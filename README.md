@@ -44,6 +44,18 @@ test/         unit tests (vitest)
 test/smoke/   checks against the built package
 ```
 
+## Releases
+
+Before the first automated release, configure npm to trust `release.yml` in
+`blue2cat/openapi-http-validator` for publishing. This grants repository writers
+the ability to publish by modifying the workflow.
+
+Update the version in `package.json` and merge the change into `main`. Publish a
+stable GitHub Release from that commit with a matching tag such as `v0.1.0`.
+The release workflow runs CI and publishes the tested build to npm under
+`latest` using [trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+Drafts, prereleases and tag pushes alone do not publish to npm.
+
 ## License
 
 [MIT](LICENSE)
