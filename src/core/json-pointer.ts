@@ -1,12 +1,9 @@
-// JSON Pointers (RFC 6901) as plain strings, such as `/paths/~1pets/get`.
-// In a URI fragment they're also percent-encoded.
-
-/** Appends one reference token to a pointer, escaping `~` and `/`. */
+/** Escapes `~` and `/` in the new token before appending it. */
 export function appendPointer(pointer: string, token: string | number): string {
   return `${pointer}/${String(token).replaceAll('~', '~0').replaceAll('/', '~1')}`;
 }
 
-/** Splits a pointer into its unescaped reference tokens. `''` is the whole document. */
+/** Returns unescaped tokens. The empty pointer refers to the whole document. */
 export function parsePointer(pointer: string): string[] {
   if (pointer === '') return [];
   return pointer
@@ -15,10 +12,7 @@ export function parsePointer(pointer: string): string[] {
     .map((token) => token.replaceAll('~1', '/').replaceAll('~0', '~'));
 }
 
-/**
- * Finds the value a pointer names, or `undefined`. Reads only own
- * properties, so `/constructor` doesn't find `Object.prototype.constructor`.
- */
+/** Returns `undefined` for missing values and inherited properties. */
 export function evaluatePointer(document: unknown, pointer: string): unknown {
   let value = document;
   for (const token of parsePointer(pointer)) {
@@ -35,8 +29,7 @@ export function evaluatePointer(document: unknown, pointer: string): unknown {
   return value;
 }
 
-/** Formats a pointer as a URI fragment, without the `#`. */
+/** Encodes a pointer for use in a URL fragment. The caller supplies the `#`. */
 export function encodePointerFragment(pointer: string): string {
-  // The tokens are already escaped, and encodeURIComponent keeps `~`.
   return pointer.split('/').map(encodeURIComponent).join('/');
 }

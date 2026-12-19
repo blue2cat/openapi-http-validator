@@ -15,28 +15,23 @@ import {
 } from './json-pointer.ts';
 import type { ValidatorOptions } from './types.ts';
 
-/** A value and where it is: its document's URL and a JSON Pointer within that document. */
+/** A value with its document URL and JSON Pointer. */
 export interface Located {
   readonly url: string;
   readonly pointer: string;
   readonly value: unknown;
 }
 
-/**
- * Every document the spec reaches, each loaded once. A document is either
- * the caller's own object or a copy with map-level `$ref`s expanded, so it
- * may be shared with the caller: never modify one.
- */
+/** Treat these documents as read-only. They may share objects with the caller. */
 export interface Documents {
-  /** `baseUrl` without its fragment, or {@link ROOT_URN} when there's none. */
   readonly rootUrl: string;
-  /** By URL, without a fragment. */
+  /** Keys are document URLs without fragments. */
   readonly byUrl: ReadonlyMap<string, unknown>;
 }
 
 export type DocumentOptions = Pick<ValidatorOptions, 'baseUrl' | 'readDocument'>;
 
-/** The root document's URL when `baseUrl` isn't given. Only fragment `$ref`s resolve against it. */
+/** Without `baseUrl`, this URN lets references like `#/components/schemas/Pet` resolve locally. */
 export const ROOT_URN = 'urn:openapi-http-validator:root';
 
 export type DocumentErrorCode =
@@ -49,11 +44,10 @@ export type DocumentErrorCode =
   | 'reference_siblings'
   | 'unresolved_reference';
 
-/** A document that can't be loaded, or a `$ref` that can't be followed. */
 export class DocumentError extends Error {
   override readonly name: string = 'DocumentError';
   readonly code: DocumentErrorCode;
-  /** Where the problem is: a URL, with a JSON Pointer fragment when it's inside a document. */
+  /** The document URL, with a JSON Pointer fragment if the error is inside the document. */
   readonly location: string;
 
   constructor(code: DocumentErrorCode, location: string, message: string, options?: ErrorOptions) {
@@ -63,18 +57,15 @@ export class DocumentError extends Error {
   }
 }
 
-/**
- * Loads each referenced document once. Checks references at startup and
- * leaves literal values such as examples and extensions untouched.
- */
+/** Checks references at startup and loads each external document once. */
 export async function loadDocuments(
   spec: unknown,
   options: DocumentOptions = {},
 ): Promise<Documents> {
   const rootUrl = options.baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(options.baseUrl);
   const documents = new Map<string, unknown>([[rootUrl, spec]]);
-  // A pointer may become valid after a map expands. Report missing targets
-  // only once a pass leaves the documents unchanged.
+  // Expanding a map can create a missing target. Wait until the documents
+  // stop changing before reporting unresolved references.
   for (;;) {
     const walk = walkDocuments(documents, rootUrl);
     if (walk.expansions.size === 0 && walk.missing.size === 0) {
@@ -84,7 +75,7 @@ export async function loadDocuments(
     }
 
     applyExpansions(documents, walk.expansions);
-    /* oxlint-disable-next-line no-await-in-loop -- each pass needs the documents the last one found */
+    /* oxlint-disable-next-line no-await-in-loop -- the next pass needs the documents loaded here */
     await Promise.all(
       [...walk.missing].map(async ([url, from]) => {
         documents.set(url, await readDocument(options, url, from));
@@ -93,10 +84,7 @@ export async function loadDocuments(
   }
 }
 
-/**
- * Follows a Reference Object, and any it points to, to the object it names.
- * Returns `at` itself when it isn't a reference.
- */
+/** Follows a chain of Reference Objects. Returns `at` unchanged if it has no `$ref`. */
 export function resolveReference(documents: Documents, at: Located): Located {
   const strict: References = {
     documents: documents.byUrl,
@@ -111,7 +99,7 @@ export function resolveReference(documents: Documents, at: Located): Located {
       throw error;
     },
   };
-  // The callbacks throw, so this always finds the target.
+  // Both callbacks throw before the resolver can return undefined.
   return resolveReferenceChain(strict, at) ?? at;
 }
 
@@ -143,30 +131,26 @@ async function readDocument(
   }
 }
 
-/** Where `$ref`s are looked up, and what happens when one can't be followed yet. */
 interface References {
   readonly documents: ReadonlyMap<string, unknown>;
   readonly onMissing: (url: string, from: Located) => void;
   readonly onUnresolved: (error: DocumentError) => void;
 }
 
-/** A map whose `$ref` was replaced with the entries it names. */
 interface Expansion extends Located {
   readonly value: Readonly<Record<string, unknown>>;
 }
 
 interface Walk extends References {
-  /** Documents to read next, each with the first place that refers to it. */
+  /** Maps each missing URL to its first reference for error reporting. */
   readonly missing: Map<string, Located>;
-  /** Resolve these after collecting $ids, which may be declared later. */
+  /** A later schema may declare the `$id` that a reference uses. */
   readonly schemaReferences: SchemaReference[];
   readonly embeddedSchemas: Map<string, Located>;
   readonly anchors: Set<string>;
   readonly unresolved: DocumentError[];
   readonly visited: Set<string>;
-  /** Maps whose `$ref` is being expanded, to catch cycles. */
   readonly expanding: Set<string>;
-  /** New expansions, by location. */
   readonly expansions: Map<string, Expansion>;
 }
 
@@ -189,7 +173,7 @@ function walkDocuments(documents: ReadonlyMap<string, unknown>, rootUrl: string)
     expansions: new Map(),
   };
   walkShape(walk, { url: rootUrl, pointer: '', value: documents.get(rootUrl) }, 'document');
-  // Following a reference can append more references to the queue.
+  // Resolving a reference can add more references to this same queue.
   for (const reference of walk.schemaReferences) walkSchemaReference(walk, reference);
   return walk;
 }
@@ -238,11 +222,8 @@ function* childFields(at: Located, shape: OpenApiShape): Generator<[Located, Sha
   }
 }
 
-/**
- * EOV allows a map to inherit entries through `$ref`. Absolute references
- * preserve each inherited entry's base URL. Local entries take precedence.
- * Callback Reference Objects ignore siblings instead.
- */
+// EOV lets maps inherit entries through `$ref`. Local entries win unless
+// the map is a Callback Reference Object, which ignores sibling fields.
 function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefined {
   if (!isRecord(at.value)) return undefined;
   const ownEntries = at.value;
@@ -279,6 +260,7 @@ function mergeEntries(
   shape: MapShape,
 ): Readonly<Record<string, unknown>> {
   const entries = new Map<string, unknown>();
+  // Absolute references keep relative links in each entry tied to its original document.
   for (const key of Object.keys(inherited.value)) {
     if (shape.extensions && key.startsWith('x-')) continue;
     entries.set(key, { $ref: formatLocation(child(inherited, key)) });
@@ -288,7 +270,7 @@ function mergeEntries(
       if (key !== '$ref') entries.set(key, value);
     }
   }
-  // fromEntries keeps a __proto__ key as an own property.
+  // Object.fromEntries preserves `__proto__` as an ordinary key.
   return Object.fromEntries(entries);
 }
 
@@ -338,8 +320,8 @@ function* childSchemas(at: Located): Generator<Located> {
 
 function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
   const { url, fragment, from, ref } = reference;
-  // A partial document (e.g. a parameter map) only has a known shape
-  // where we have already walked it.
+  // For files like standalone parameter maps, we may only recognize an
+  // anchor when we visit the parameter that contains it.
   if (!isPointer(fragment) && walk.anchors.has(`${url}#${fragment}`)) return;
 
   const embedded = walk.embeddedSchemas.get(url);
@@ -368,11 +350,7 @@ function resolvePointer(resource: Located, pointer: string): Located {
   };
 }
 
-/**
- * The base URI for a schema's `$ref`s: its document's URL, changed by each
- * `$id` above it, as Ajv works it out. The schema's own `$id` isn't
- * included.
- */
+// Apply ancestor `$id` values here. walkSchema applies the schema's own `$id`.
 function resolveSchemaBase(document: unknown, at: Located): string {
   let base = at.url;
   let value = document;
@@ -384,8 +362,8 @@ function resolveSchemaBase(document: unknown, at: Located): string {
   return base;
 }
 
-// An external resource can be a standalone schema or an OpenAPI document.
-// Search only schema positions so literal data cannot supply an anchor.
+// A file can contain a schema or a whole OpenAPI document. In either case,
+// only search schemas so an example cannot define an anchor.
 function resolveAnchor(resource: Located, name: string): Located | undefined {
   const direct = findSchemaAnchor(resource, name);
   if (direct !== undefined || resource.pointer !== '') return direct;
@@ -423,10 +401,6 @@ function findSchemaAnchor(at: Located, name: string): Located | undefined {
   return undefined;
 }
 
-/**
- * Follows a chain of Reference Objects. Returns `undefined` when one can't
- * be followed yet: `references` has been told why.
- */
 function resolveReferenceChain(
   references: References,
   at: Located,
@@ -464,8 +438,7 @@ function resolveReferenceTarget(
     references.onMissing(url, from);
     return undefined;
   }
-  // OpenAPI objects have no anchors, so `#components/parameters/id` can only
-  // mean a pointer with its `/` missing. EOV accepts it.
+  // EOV accepts `#components/parameters/id` without the leading slash.
   const pointer = isPointer(fragment) ? fragment : `/${fragment}`;
   const value = evaluatePointer(references.documents.get(url), pointer);
   if (value !== undefined) return { url, pointer, value };
@@ -479,8 +452,8 @@ function checkPathItemSiblings(at: Located): void {
     (key) => !['$ref', 'summary', 'description'].includes(key) && !key.startsWith('x-'),
   );
   if (siblings.length === 0) return;
-  // OpenAPI leaves the result undefined, and EOV merges. Failing is the safe
-  // choice, and it can still be relaxed later.
+  // EOV merges Path Item fields. OpenAPI leaves conflicts undefined, so we
+  // reject these siblings before a merge could discard an operation.
   throw new DocumentError(
     'reference_siblings',
     formatLocation(at),
@@ -488,7 +461,6 @@ function checkPathItemSiblings(at: Located): void {
   );
 }
 
-/** Splits a `$ref` into its document URL and its percent-decoded fragment. */
 function parseReference(
   ref: string,
   base: string,
@@ -514,12 +486,11 @@ function parseReference(
   return { url: target.href, fragment };
 }
 
-/** Puts each expanded map in place, copying only the objects on the way to it. */
 function applyExpansions(
   documents: Map<string, unknown>,
   expansions: ReadonlyMap<string, Expansion>,
 ): void {
-  // A parent pointer is always shorter. Apply it before copying in its children.
+  // Replacing a parent after its children would undo their changes.
   const ordered = [...expansions.values()].toSorted((a, b) => a.pointer.length - b.pointer.length);
   for (const { url, pointer, value } of ordered) {
     documents.set(url, replaceAt(documents.get(url), parsePointer(pointer), value));
@@ -535,7 +506,7 @@ function replaceAt(value: unknown, tokens: readonly string[], replacement: unkno
     return copy;
   }
   if (!isRecord(value)) return value;
-  // A computed key, unlike `__proto__:`, defines an own property.
+  // A computed key keeps `__proto__` from changing the object's prototype.
   return { ...value, [token]: replaceAt(own(value, token), rest, replacement) };
 }
 
@@ -560,8 +531,8 @@ function cycleError(at: Located): DocumentError {
   return new DocumentError('reference_cycle', here, `${here}: $ref leads back to itself`);
 }
 
-// json-schema-ref-parser, and so EOV, follows a `$ref` anywhere. Ignoring
-// one would leave what it names unvalidated, so reject it.
+// EOV follows references even here. Silently skipping one could leave
+// part of the request unvalidated.
 function misplacedReferenceError(at: Located): DocumentError {
   const here = formatLocation(at);
   return new DocumentError('invalid_reference', here, `${here}: OpenAPI allows no $ref here`);
@@ -587,7 +558,6 @@ function resolveUrl(ref: string, base: string): string | undefined {
   return url.href;
 }
 
-/** `undefined` when the percent-encoding is malformed. */
 function decodeFragment(hash: string): string | undefined {
   try {
     return decodeURIComponent(hash.slice(1));

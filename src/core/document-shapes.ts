@@ -1,6 +1,3 @@
-// The parts of the OpenAPI 3.0 and 3.1 structure that can hold a `$ref`.
-// Fields not listed here, such as `example` and `x-*`, are never walked.
-
 export type ObjectKind =
   | 'document'
   | 'components'
@@ -16,9 +13,9 @@ export type ObjectKind =
 
 export interface MapShape {
   readonly map: Shape;
-  /** `x-` keys are extensions, not entries. */
+  /** Skip keys that start with `x-` when this map allows extensions. */
   readonly extensions?: boolean;
-  /** A `$ref` here is a Reference Object, so the keys beside it are ignored. */
+  /** Ignore sibling fields when `$ref` replaces the entire map. */
   readonly referenceObject?: boolean;
 }
 
@@ -29,6 +26,8 @@ const headers: MapShape = { map: 'header' };
 const content: MapShape = { map: 'mediaType' };
 const parameters: Shape = { list: 'parameter' };
 
+// Only follow references in the fields listed here. Examples and extensions can
+// contain literal `$ref` keys.
 export const fields: Readonly<Record<ObjectKind, Readonly<Record<string, Shape>>>> = {
   document: {
     paths: { map: 'pathItem', extensions: true },
@@ -71,7 +70,6 @@ export const fields: Readonly<Record<ObjectKind, Readonly<Record<string, Shape>>
   securityScheme: {},
 };
 
-// What a Reference Object can stand in for, besides callbacks.
 export const referenceable: ReadonlySet<Shape> = new Set<Shape>([
   'schema',
   'pathItem',
@@ -82,7 +80,6 @@ export const referenceable: ReadonlySet<Shape> = new Set<Shape>([
   'securityScheme',
 ]);
 
-// Keywords whose values are subschemas or lists of them, then maps of them.
 export const subschemas: readonly string[] = [
   'additionalItems',
   'additionalProperties',

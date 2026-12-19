@@ -16,7 +16,6 @@ function spec(fields: Record<string, unknown>): unknown {
   return deepFreeze({ openapi: '3.1.0', info: { title: 't', version: '1' }, ...fields });
 }
 
-/** Serves documents from memory and records each URL it's asked for. */
 function reader(files: Record<string, unknown>): {
   calls: string[];
   readDocument: (url: string) => Promise<unknown>;
@@ -90,7 +89,6 @@ describe('loadDocuments', () => {
       'https://example.com/api/schemas/pet.yaml': {
         Pet: { properties: { tags: { items: { $ref: 'tag.yaml' } } } },
       },
-      // Refers back to pet.yaml, which is already loaded.
       'https://example.com/api/schemas/tag.yaml': {
         properties: { pet: { $ref: 'pet.yaml#/Pet' } },
       },
@@ -207,7 +205,7 @@ describe('loadDocuments', () => {
                     example: nowhere,
                     examples: [nowhere],
                     'x-extension': nowhere,
-                    // A property named `example` is a schema, so this one counts.
+                    // Under `properties`, `example` is a property name and its value is a schema.
                     properties: { example: { $ref: 'needed.yaml' } },
                   },
                 },
@@ -376,7 +374,7 @@ describe('loadDocuments', () => {
       'https://example.com/api/shared.yaml': {
         $defs: {
           Pet: { $anchor: 'Pet' },
-          // This anchor belongs to the nested $id, not to shared.yaml.
+          // The nested `$id` puts this anchor at https://example.com/tag#Tag.
           Tag: { $id: 'https://example.com/tag', $anchor: 'Tag' },
         },
       },
