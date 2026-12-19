@@ -77,6 +77,27 @@ Most of these come from problems found in EOV. Ask before breaking one.
 - Relative imports end in `.ts`.
 - Ask before adding a runtime dependency.
 
+## Readability
+
+- Prefer early returns to deep nesting. Avoid nested ternaries.
+- Use domain names such as `operation` and `parameter`. Use named options
+  when multiple boolean arguments would be hard to tell apart.
+- Keep a function's steps at the same level of detail. Give nontrivial
+  steps names that explain their purpose.
+- Keep private helpers near their callers. Name shared modules after the
+  behavior they provide.
+- Prefer a loop when a chain of array operations obscures the logic.
+
+## Core naming
+
+- Use `compile` for startup work that prepares reusable logic, such as
+  `compileRouter`. Use `match` to select a declaration and `validate` to
+  check a value at request time, as in `matchOperation` and `validateBody`.
+- Use `resolve` to follow references or determine an effective value,
+  `parse` to interpret serialized input and `normalize` to give equivalent
+  values a common representation.
+- Start predicate names with `is` or `has`.
+
 ## Comments
 
 - Keep comments minimal. Add one only where a future reader would otherwise
