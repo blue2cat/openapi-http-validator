@@ -8,6 +8,7 @@ import {
   ROOT_URN,
 } from '../../src/core/documents.ts';
 import { evaluatePointer } from '../../src/core/json-pointer.ts';
+import { loadExpressDocuments } from '../../src/express-documents.ts';
 import { deepFreeze, fixtureUrl, loadDocument } from '../parity/helpers.ts';
 
 const base = 'https://example.com/api/openapi.yaml';
@@ -41,6 +42,124 @@ const pathParameter = (ref: string): unknown => ({
 });
 
 describe('loadDocuments', () => {
+  it('never reads references in ignored OpenAPI 3.0 schema siblings', async () => {
+    const schemas = {
+      A: {
+        $ref: '#/components/schemas/B',
+        $id: 'ignored/',
+        properties: { nested: { $ref: 'broken.yaml' } },
+      },
+      B: { type: 'object' },
+    };
+    const root = spec({ openapi: '3.0.3', components: { schemas } });
+    const { calls, readDocument } = reader({});
+
+    await loadDocuments(root, { baseUrl: base, readDocument });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    { openapi: '3.0.3', expected: ['https://example.com/api/part.yaml'] },
+    {
+      openapi: '3.1.0',
+      expected: ['https://example.com/api/part.yaml', 'https://example.com/api/nested.yaml'],
+    },
+  ])(
+    'inherits $openapi for schema siblings in external fragments',
+    async ({ openapi, expected }) => {
+      const root = spec({ openapi, components: { schemas: { A: { $ref: 'part.yaml#/A' } } } });
+      const { calls, readDocument } = reader({
+        'https://example.com/api/part.yaml': {
+          A: { $ref: '#/B', properties: { nested: { $ref: 'nested.yaml' } } },
+          B: { type: 'object' },
+        },
+        'https://example.com/api/nested.yaml': { type: 'string' },
+      });
+
+      await loadDocuments(root, { baseUrl: base, readDocument });
+      expect(calls).toEqual(expected);
+    },
+  );
+
+  it('uses the version of an external OpenAPI document for its referenced fragments', async () => {
+    const root = spec({ paths: pathParameter('api.yaml#/components/parameters/A') });
+    const { calls, readDocument } = reader({
+      'https://example.com/api/api.yaml': {
+        openapi: '3.0.3',
+        components: { parameters: { A: { $ref: 'parameter.yaml' } } },
+      },
+      'https://example.com/api/parameter.yaml': {
+        schema: { $ref: '#/B', items: { $ref: 'broken.yaml' } },
+        B: { type: 'string' },
+      },
+    });
+
+    await loadDocuments(root, { baseUrl: base, readDocument });
+    expect(calls).toEqual([
+      'https://example.com/api/api.yaml',
+      'https://example.com/api/parameter.yaml',
+    ]);
+  });
+
+  it('reports both sources of a duplicate resolved schema identifier', async () => {
+    const schemas = { A: { $id: './pet' }, B: { $id: 'pet' } };
+    const root = spec({ components: { schemas } });
+
+    await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
+      code: 'duplicate_schema_id',
+      location: base + '#/components/schemas/B',
+      previousLocation: base + '#/components/schemas/A',
+    });
+  });
+
+  it('discovers dynamic references once and follows local recursion', async () => {
+    const link = { $dynamicRef: 'tree.yaml#node' };
+    const root = spec({ components: { schemas: { A: link, B: link } } });
+    const { calls, readDocument } = reader({
+      'https://example.com/api/tree.yaml': {
+        $dynamicAnchor: 'node',
+        items: { $dynamicRef: '#node' },
+      },
+    });
+
+    await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
+      code: 'missing_reader',
+    });
+    await loadDocuments(root, { baseUrl: base, readDocument });
+    expect(calls).toEqual(['https://example.com/api/tree.yaml']);
+  });
+
+  it.each([
+    ['3.0.3', 'original'],
+    ['3.1.0', 'override'],
+  ])('resolves description siblings for %s', async (openapi, description) => {
+    const parameters = {
+      A: { $ref: '#/components/parameters/B', description: 'override', name: 'ignored' },
+      B: { name: 'id', description: 'original' },
+    };
+    const root = spec({ openapi, components: { parameters } });
+    const documents = await loadDocuments(root);
+    expect(resolve(documents, '/components/parameters/A').value).toEqual({
+      name: 'id',
+      description,
+    });
+  });
+
+  it('adds an optional description but ignores an unsupported parameter summary', async () => {
+    const parameters = {
+      A: { $ref: '#/components/parameters/B', description: 'outer', summary: 'ignored' },
+      B: { $ref: '#/components/parameters/C', description: 'inner' },
+      C: { name: 'id', in: 'query' },
+    };
+    const root = spec({ components: { parameters } });
+    const documents = await loadDocuments(root);
+    expect(resolve(documents, '/components/parameters/A').value).toEqual({
+      name: 'id',
+      in: 'query',
+      description: 'outer',
+    });
+  });
+
   it('keeps a self-contained document as given, under baseUrl without its fragment', async () => {
     const root = spec({
       paths: pathParameter('#/components/parameters/id'),
@@ -113,17 +232,6 @@ describe('loadDocuments', () => {
     const documents = await loadDocuments(root, { baseUrl: base });
     expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0').pointer).toBe(
       '/components/parameters/a~1b c~0d',
-    );
-  });
-
-  it('reads a Reference Object fragment without its leading slash as a pointer', async () => {
-    const root = spec({
-      paths: pathParameter('#components/parameters/id'),
-      components: { parameters: { id: { name: 'id', in: 'path' } } },
-    });
-    const documents = await loadDocuments(root, { baseUrl: base });
-    expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0').pointer).toBe(
-      '/components/parameters/id',
     );
   });
 
@@ -471,7 +579,7 @@ describe('a $ref inside a map', () => {
         Tag: { type: 'integer' },
       },
     });
-    const documents = await loadDocuments(root, { baseUrl: base, readDocument });
+    const documents = await loadExpressDocuments(root, { baseUrl: base, readDocument });
     expect(documents.byUrl.get(base)).not.toBe(root);
     const schemas = evaluatePointer(documents.byUrl.get(base), '/components/schemas');
     expect(schemas).toEqual({
@@ -496,37 +604,30 @@ describe('a $ref inside a map', () => {
       'https://example.com/api/a.yaml': { parameters: { $ref: 'b.yaml' } },
       'https://example.com/api/b.yaml': { id: { name: 'id', in: 'path' } },
     });
-    const documents = await loadDocuments(root, { baseUrl: base, readDocument });
+    const documents = await loadExpressDocuments(root, { baseUrl: base, readDocument });
     expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0')).toMatchObject({
       url: 'https://example.com/api/b.yaml',
       pointer: '/id',
     });
   });
 
-  it("expands a callback's $ref without the keys beside it", async () => {
+  it('follows a standard callback reference without rewriting its source', async () => {
     const onEvent = { $ref: '#/components/callbacks/onEvent', description: 'On event' };
+    const callback = { '{$request.body#/url}': { post: { responses: {} } } };
     const root = spec({
       paths: { '/pets': { post: { responses: {}, callbacks: { onEvent } } } },
-      components: {
-        callbacks: { onEvent: { '{$request.body#/url}': { post: { responses: {} } } } },
-      },
+      components: { callbacks: { onEvent: callback } },
     });
+
     const documents = await loadDocuments(root, { baseUrl: base });
-    const callback = evaluatePointer(
-      documents.byUrl.get(base),
-      '/paths/~1pets/post/callbacks/onEvent',
-    );
-    expect(callback).toEqual({
-      '{$request.body#/url}': {
-        $ref: `${base}#/components/callbacks/onEvent/%7B%24request.body%23~1url%7D`,
-      },
-    });
+    expect(documents.byUrl.get(base)).toBe(root);
+    expect(resolve(documents, '/paths/~1pets/post/callbacks/onEvent').value).toBe(callback);
   });
 
   it('handles long chains of map references without recursion', async () => {
     const maps = Array.from({ length: 5000 }, (_, index) => ({ $ref: `#/maps/${index + 1}` }));
     const root = spec({ components: { schemas: { $ref: '#/maps/0' } }, maps: [...maps, {}] });
-    const documents = await loadDocuments(root);
+    const documents = await loadExpressDocuments(root);
     expect(evaluatePointer(documents.byUrl.get(ROOT_URN), '/components/schemas')).toEqual({});
   });
 
@@ -536,18 +637,22 @@ describe('a $ref inside a map', () => {
       'https://example.com/api/a.yaml': { $ref: 'b.yaml' },
       'https://example.com/api/b.yaml': { $ref: 'a.yaml' },
     });
-    await expect(loadDocuments(root, { baseUrl: base, readDocument })).rejects.toMatchObject({
-      code: 'reference_cycle',
-    });
+    await expect(loadExpressDocuments(root, { baseUrl: base, readDocument })).rejects.toMatchObject(
+      {
+        code: 'reference_cycle',
+      },
+    );
   });
 });
 
 async function loadFixture(
   name: string,
+  load = loadDocuments,
 ): Promise<{ documents: Documents; calls: readonly string[] }> {
   const url = fixtureUrl(name).href;
   const calls: string[] = [];
-  const documents = await loadDocuments(deepFreeze(await loadDocument(url)), {
+  const source = await loadDocument(url);
+  const documents = await load(deepFreeze(source), {
     baseUrl: url,
     readDocument: async (u) => {
       calls.push(u);
@@ -558,8 +663,35 @@ async function loadFixture(
 }
 
 describe('EOV fixtures', () => {
+  it.each(['eov/resources/openapi.yaml', 'eov/resources/path.level.parameters.yaml'])(
+    'rejects EOV extensions in %s by default',
+    async (name) => {
+      await expect(loadFixture(name)).rejects.toMatchObject({ code: 'invalid_reference' });
+    },
+  );
+
+  it('accepts slashless OpenAPI pointers for Express', async () => {
+    const { documents } = await loadFixture(
+      'eov/resources/path.level.parameters.yaml',
+      loadExpressDocuments,
+    );
+    expect(resolve(documents, '/paths/~1path_level_parameters/parameters/0').pointer).toBe(
+      '/components/parameters/pathLevelParameter',
+    );
+  });
+
+  it('keeps schema anchors distinct from slashless pointers for Express', async () => {
+    const root = spec({ Pet: {}, components: { schemas: { A: { $ref: '#Pet' } } } });
+    await expect(loadExpressDocuments(root)).rejects.toMatchObject({
+      code: 'unresolved_reference',
+    });
+  });
+
   it('merges the external maps in openapi.yaml', async () => {
-    const { documents, calls } = await loadFixture('eov/resources/openapi.yaml');
+    const { documents, calls } = await loadFixture(
+      'eov/resources/openapi.yaml',
+      loadExpressDocuments,
+    );
     expect(calls.map((u) => u.slice(u.lastIndexOf('/') + 1)).toSorted()).toEqual([
       'xt.newpet.yaml',
       'xt.openapi.parameters.yaml',
