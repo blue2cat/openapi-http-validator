@@ -142,6 +142,9 @@ Backwards compatibility is a priority.
   `moduleResolution: "node"`, which TS 7 removed. oxlint excludes it; keep it
   excluded.
 - oxfmt is beta and pinned to an exact version. An upgrade can reformat files.
+- VitePress is a 2.0 alpha and pinned to an exact version. An upgrade can
+  break the site: read its changelog, then run `pnpm docs:build` and check
+  the pages with `pnpm docs:dev`.
 - Disable a lint rule only inline, with a reason:
   `/* oxlint-disable rule-name -- reason */`.
 - `docs/` is a pnpm workspace package, so the site's dependencies stay out of
