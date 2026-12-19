@@ -120,6 +120,7 @@ function* collectOperations(context: Context): Generator<OperationDeclarations> 
 
     const item = child(paths, path);
     const fields = context.documents.pathItems.get(formatLocation(item));
+
     if (fields === undefined) {
       throw invalid(item);
     }
@@ -165,6 +166,7 @@ function resolveOperationDeclarations(
     requestMediaTypes: requestBody === undefined ? [] : [...requestBody.content.keys()],
     definition,
   };
+
   freezeMetadata(operation);
 
   const servers = resolveServers(child(at, 'servers')) ?? defaults.servers;
