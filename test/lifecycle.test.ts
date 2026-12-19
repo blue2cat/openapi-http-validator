@@ -1,6 +1,10 @@
+import express from 'express';
+import express4 from 'express4';
+import request from 'supertest';
 import { it, expect, vi } from 'vitest';
 
-import { createValidator, type ValidatorOptions } from '../src/index.ts';
+import { middleware } from '../src/express.ts';
+import { createValidator, type ValidatorOptions, type ValidationError } from '../src/index.ts';
 
 const pet = {
   type: 'object',
@@ -45,6 +49,30 @@ function checkValues(values: unknown) {
   expect(values).toMatchObject({ path: { id: 2 }, query: { count: 3 }, body: { name: 'Pip' } });
 }
 
+const validate = middleware({ apiSpec: spec, ...options, writeBack: true });
+function send(req: express.Request | express4.Request, res: express.Response | express4.Response) {
+  checkValues(res.locals.openapi);
+  expect(req.query).toEqual({ count: 3 });
+  expect(req.params.id).toBe('2');
+  res.status(201).json(output);
+}
+function fail(
+  error: ValidationError,
+  _req: unknown,
+  res: express.Response | express4.Response,
+  _next: unknown,
+) {
+  res.status(error.status).json({ issues: error.issues });
+}
+const app4 = express4();
+app4.use('/:group', validate);
+app4.post('/:group/:id', send);
+app4.use(fail);
+const app5 = express();
+app5.use('/:group', validate);
+app5.post('/:group/:id', send);
+app5.use(fail);
+
 it.for([
   [url, data, json, '', 201],
   ['/private/2?count=3', data, json, 'Bearer good', 201],
@@ -57,7 +85,7 @@ it.for([
   ['/pets/2', data, json, '', 400, 'query', '/count', 'required'],
   ['/pets/2?count=x', data, json, '', 400, 'query', '/count', 'type'],
 ] as const)(
-  'validates the core exchange for %j',
+  'agrees across adapters for %j',
   async ([path, body, type, token, status, location, pointer, code]) => {
     const headers = { 'content-type': type, ...(token ? { authorization: token } : {}) };
     const results: { status: number; body: unknown }[] = [];
@@ -73,9 +101,13 @@ it.for([
 
       results.push({ status: 201, body: response.kind === 'valid' ? response.body : undefined });
     }
+    const requests = [app4, app5].map((app) => request(app).post(path).set(headers).send(body));
+    const responses = await Promise.all(requests);
+    results.push(...responses);
+
     const expected =
       status === 201 ? { name: 'Pip' } : { issues: [{ in: location, path: pointer, code }] };
-    expect(results).toHaveLength(1);
+    expect(results).toHaveLength(3);
     for (const response of results) {
       expect(response.status).toBe(status);
       expect(response.body).toMatchObject(expected);
@@ -84,6 +116,54 @@ it.for([
     expect(output.secret).toBe(true);
   },
 );
+
+it('propagates the same eager startup failure through ready and next', async () => {
+  const broken = middleware({ apiSpec: spec, security: { handlers: {} } });
+  const app = express();
+  app.use(broken);
+  const failure = await broken.ready.catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(TypeError);
+  app.use((error: unknown, _req: unknown, res: express.Response, _next: unknown) => {
+    res.json({ same: error === failure });
+  });
+  await request(app).post(url).expect({ same: true });
+});
+
+it('keeps parsed bodies and nested router params available without write-back', async () => {
+  const app = express();
+  const router = express.Router({ mergeParams: true });
+  app.use(express.json());
+  app.use('/:group', router);
+  router.post('/:id', middleware({ apiSpec: spec }), (req, res) => {
+    res.json({
+      params: req.params,
+      query: req.query,
+      body: req.body as unknown,
+      values: res.locals.openapi as unknown,
+    });
+  });
+  const result = await request(app).post(url).send({ name: 'Pip' }).expect(200);
+  expect(result.body).toMatchObject({
+    params: { group: 'pets', id: '2' },
+    query: { count: '3' },
+    body: { name: 'Pip' },
+    values: { path: { id: 2 }, query: { count: 3 } },
+  });
+});
+
+it('forwards an invalid Express response once and lets the error handler send JSON', async () => {
+  const app = express4();
+  app.use(validate);
+  app.post('/pets/:id', (_req, res) => {
+    res.cookie('session', 'invalid').status(201).json({});
+  });
+  app.use(fail);
+  const result = await request(app).post(url).send({ name: 'Pip' }).expect(500);
+  expect(result.headers['set-cookie']).toBeUndefined();
+  expect(result.body).toMatchObject({
+    issues: [{ in: 'response', path: '/name', code: 'required' }],
+  });
+});
 
 it('checks a parsed request and rejects an operation from another validator', async () => {
   const input = {
@@ -99,7 +179,7 @@ it('checks a parsed request and rejects an operation from another validator', as
   }
   checkValues(result.values);
   expect(result.values.body).not.toBe(input.body);
-  const other = await createValidator(spec, options);
+  const other = await validate.ready;
   expect(() => other.validateResponse(result.operation, { status: 201, body: output })).toThrow(
     TypeError,
   );
@@ -122,4 +202,39 @@ it('honors a handler rejection before reading the body', async () => {
     kind: 'invalid',
     error: { status: 403, issues: [{ in: 'header', path: '/authorization', code: 'forbidden' }] },
   });
+});
+
+it('reads JSON skipped by the Express 4 parser despite its empty body placeholder', async () => {
+  const type = 'application/vnd.pet+json';
+  const requestBody = { required: true, content: { [type]: { schema: pet } } };
+  const apiSpec = { ...spec, paths: { '/pets/{id}': { post: { ...post, requestBody } } } };
+  const app = express4();
+  app.use(express4.json());
+  app.use(middleware({ apiSpec, writeBack: true }));
+  app.post('/pets/:id', (req, res) => {
+    res.json(req.body);
+  });
+  app.use(fail);
+
+  const result = await request(app).post(url).type(type).send(data).expect(200);
+  expect(result.body).toEqual({ name: 'Pip' });
+});
+
+it('sends the declared JSON type when a handler omits Content-Type', async () => {
+  const type = 'application/vnd.pet+json';
+  const created = { description: 'Created', content: { [type]: { schema: pet } } };
+  const operation = { ...post, responses: { 201: created } };
+  const apiSpec = { ...spec, paths: { '/pets/{id}': { post: operation } } };
+  const app = express();
+  app.use(middleware({ apiSpec, ...options }));
+  app.post('/pets/:id', (_req, res) => {
+    res.set('ETag', '"old"').status(201).json(output);
+  });
+  app.use(fail);
+
+  const sent = await request(app).post(url).type(json).send(data).expect(201);
+
+  expect(sent.type).toBe(type);
+  expect(sent.headers.etag).not.toBe('"old"');
+  expect(sent.body).toEqual({ name: 'Pip' });
 });

@@ -10,18 +10,18 @@ It's meant to replace
 and to accept its main options.
 
 ::: warning Status
-The core supports a subset of JSON APIs.
+The core and Express adapter support a subset of JSON APIs.
 Read the [current limits](#current-limits) before using it.
 :::
 
 ## Entry points
 
-| Import                           | Contents                                                         |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types        |
-| `openapi-http-validator/express` | Express adapter <Badge type="info" text="Not implemented yet" /> |
-| `openapi-http-validator/fetch`   | Fetch adapter <Badge type="info" text="Not implemented yet" />   |
-| `openapi-http-validator/hono`    | Hono adapter <Badge type="info" text="Not implemented yet" />    |
+| Import                           | Contents                                                       |
+| -------------------------------- | -------------------------------------------------------------- |
+| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types      |
+| `openapi-http-validator/express` | Express adapter                                                |
+| `openapi-http-validator/fetch`   | Fetch adapter <Badge type="info" text="Not implemented yet" /> |
+| `openapi-http-validator/hono`    | Hono adapter <Badge type="info" text="Not implemented yet" />  |
 
 ## Compatibility
 
@@ -158,6 +158,32 @@ and/or `allErrors`. All three default to false. Call
 valid request. Send the returned `body` on success. Status selection tries
 the exact status, its range and then `default`. Without a content type the
 core returns the single declared type in the checked headers for a present
-body.
+body. The adapters send that type when the handler omits it.
 Invalid responses produce a 500 error.
 Calling the method when disabled or with a foreign operation throws.
+
+## Adapters
+
+Adapters accept core options and `maxBodyBytes` (default 1 MiB). This limits
+request bytes read by the adapter. Configure limits separately on any upstream
+parser. Install validation first to reject credentials before reading the body.
+
+### Express 4 and 5
+
+```ts
+import { middleware } from 'openapi-http-validator/express';
+
+const validate = middleware({ apiSpec: spec, ...options });
+app.use(validate);
+await validate.ready;
+```
+
+`apiSpec` accepts a document or a local JSON or YAML file path. Compilation
+starts immediately. Requests wait for readiness and failures go to
+`next(error)`. Routes use the original URL including any mount prefix.
+Read validated values from `res.locals.openapi`. The adapter reuses parsed
+input after the stream ends or reads raw JSON if a parser skipped it.
+Set `writeBack: true` to replace `req.body`, `req.query` and current path
+parameters. Express can replace `req.params` again when entering another router.
+Response checking covers `res.json()`. On validation failure the adapter clears
+pending cookies before forwarding the error to `next`.

@@ -79,6 +79,7 @@ async function handle(request: HttpRequest): Promise<number> {
 }
 
 void handle;
-void express;
+const ready: Promise<Validator> = express.middleware({ apiSpec: spec }).ready;
+void ready;
 void fetchAdapter;
 void hono;
