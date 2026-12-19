@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/blue2cat/openapi-http-validator/security/policy
+    about: Read how to report a vulnerability privately.

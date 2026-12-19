@@ -1,0 +1,36 @@
+name: Bug report
+description: Report unexpected behavior in openapi-http-validator.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, follow the [security policy](https://github.com/blue2cat/openapi-http-validator/security/policy).
+        Remove credentials, cookies and personal data from examples.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the package version or commit, runtime version, framework and OpenAPI version.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal OpenAPI document, validator options and a sample request or response where applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: For validation errors, include the issue code, location and path.
+    validations:
+      required: true
