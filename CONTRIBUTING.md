@@ -30,6 +30,37 @@ changed code, including tests. Keep unrelated cleanup in a separate change.
 - Discuss new runtime dependencies and changes to the public API in an
   issue before starting work.
 
+### OpenAPI versions
+
+Treat each OpenAPI version as an input format. Compile the declarations
+that affect validation directly into the rules the runtime needs. Converting
+the entire document to one OpenAPI version would tie every consumer to
+that version and could lose information from newer versions.
+
+- **Loading and source validation** — Preserve the original documents and
+  track the effective OpenAPI version, source URL and JSON Pointer for
+  each declaration. Check the source against its own version before
+  normalizing schemas.
+- **Reference resolution** — Apply the source version's rules when
+  deciding which references to follow. For example, skip siblings of a
+  3.0 schema reference and visit applicable siblings in 3.1.
+- **Schema normalization** — Translate schema keywords such as 3.0
+  `nullable` into equivalent constraints for the JSON Schema dialect used
+  by the validator. Choose that dialect independently of the OpenAPI
+  versions accepted as input.
+- **Operation compilation** — Resolve defaults and compile routes,
+  parameter parsers, body validators and response rules at startup.
+  Share compilation logic where versions agree.
+- **Request and response validation** — Use the compiled rules. Keep
+  OpenAPI version checks and interpretation of source fields out of
+  request handling.
+
+When adding a version, test that equivalent declarations across versions
+produce the same validation results. Extend the runtime only when a new
+feature requires new behavior. For example, another way to declare an HTTP
+method belongs in operation discovery. A new parameter serialization
+format may need a new parser, selected at startup.
+
 ## Porting express-openapi-validator tests
 
 Add a case under `test/cases/` using the exact upstream test name from
