@@ -16,12 +16,12 @@ points are empty.
 
 ## Entry points
 
-| Import                           | Contents                                                  |
-| -------------------------------- | --------------------------------------------------------- |
-| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types |
-| `openapi-http-validator/express` | Express adapter. Not implemented yet                      |
-| `openapi-http-validator/fetch`   | Fetch adapter. Not implemented yet                        |
-| `openapi-http-validator/hono`    | Hono adapter. Not implemented yet                         |
+| Import                           | Contents                                                         |
+| -------------------------------- | ---------------------------------------------------------------- |
+| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types        |
+| `openapi-http-validator/express` | Express adapter <Badge type="info" text="Not implemented yet" /> |
+| `openapi-http-validator/fetch`   | Fetch adapter <Badge type="info" text="Not implemented yet" />   |
+| `openapi-http-validator/hono`    | Hono adapter <Badge type="info" text="Not implemented yet" />    |
 
 ## Compatibility
 
