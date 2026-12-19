@@ -1,0 +1,43 @@
+core:
+  - changed-files:
+      - any-glob-to-any-file: ['src/core/**']
+
+express:
+  - changed-files:
+      - any-glob-to-any-file: ['src/express.ts']
+
+fetch:
+  - changed-files:
+      - any-glob-to-any-file: ['src/fetch.ts']
+
+hono:
+  - changed-files:
+      - any-glob-to-any-file: ['src/hono.ts']
+
+public-api:
+  - changed-files:
+      - any-glob-to-any-file: ['src/index.ts', 'src/core/types.ts', 'src/core/errors.ts']
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file: ['test/**']
+
+parity:
+  - changed-files:
+      - any-glob-to-any-file: ['test/parity/**', 'test/cases/**', 'test/fixtures/**']
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: ['package.json', 'pnpm-lock.yaml']
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file: ['.github/**']
+
+tooling:
+  - changed-files:
+      - any-glob-to-any-file: ['*.config.ts', 'tsconfig*.json']
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ['**/*.md']
