@@ -65,7 +65,7 @@ export function compileRequests(
 
     const media = new Map<string, ValidateFunction | undefined>();
     for (const [name, declaration] of requestBody?.content ?? []) {
-      const type = name.toLowerCase();
+      const type = parseDeclaredMediaType(name);
       if (type !== 'application/json' && !jsonSuffix.test(type)) {
         throw new TypeError('Only JSON request media types are supported');
       }
@@ -88,6 +88,22 @@ export function compileRequests(
       allErrors: policy.allErrors,
     });
   };
+}
+
+// The body arrives parsed, so a charset doesn't change how it validates.
+// Other parameters would need matching that isn't implemented yet.
+function parseDeclaredMediaType(name: string): string {
+  const [essence = '', ...parameters] = name.split(';');
+  for (const parameter of parameters) {
+    const [key = ''] = parameter.split('=', 1);
+    const normalizedKey = key.trim().toLowerCase();
+    if (normalizedKey !== 'charset') {
+      throw new TypeError(`Unsupported media type parameter in ${name}`);
+    }
+  }
+
+  const trimmed = essence.trim();
+  return trimmed.toLowerCase();
 }
 
 // Unsupported dynamic references can fall back to the wrapper validator.

@@ -174,6 +174,28 @@ describe('createValidator', () => {
     });
   });
 
+  it('ignores a charset parameter on a declared JSON media type', async () => {
+    const validator = await createValidator(withContent({ 'application/json; charset=UTF-8': {} }));
+    const bare = { ...request, headers: { 'Content-Type': 'application/json' } };
+    const withCharset = {
+      ...request,
+      headers: { 'Content-Type': 'application/json;charset=utf-8' },
+    };
+
+    const bareResult = await validator.validateRequest(bare);
+    const charsetResult = await validator.validateRequest(withCharset);
+
+    expect(bareResult.kind).toBe('valid');
+    expect(charsetResult.kind).toBe('valid');
+  });
+
+  it.for<Record<string, unknown>>([
+    { 'application/json; version=2': {} },
+    { 'application/json': {}, 'application/json;charset=utf-8': {} },
+  ])('rejects other media type parameters and duplicates by charset (%j)', async (content) => {
+    await expect(createValidator(withContent(content))).rejects.toThrow(TypeError);
+  });
+
   it('rejects wildcard and duplicate JSON media declarations at startup', async () => {
     const wildcard = withContent({ 'application/*+json': {} });
     const duplicate = withContent({ 'application/json': {}, 'Application/JSON': {} });

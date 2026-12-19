@@ -115,12 +115,14 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 - Request validation supports simple scalar path parameters and JSON media
   types including concrete `+json` types. Other parameter locations, parameter
   content, other path styles, array and object path parameters, wildcard media
-  types and non-JSON media types reject at startup. Media type names must be unique regardless of case. Every
-  declared path parameter must appear in the path, or the factory rejects with
-  `invalid_document`.
-  Undeclared query parameters fail unless allowed with
+  types and non-JSON media types reject at startup. Every declared path
+  parameter must appear in the path, or the factory rejects with
+  `invalid_document`. Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.
+- A declared JSON media type can have a `charset` parameter, which is ignored.
+  Other media type parameters reject at startup. Media type names must be
+  unique regardless of case and `charset`.
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
 - The factory rejects security requirements unless you explicitly disable
