@@ -14,6 +14,11 @@ See the [README](README.md#development) for individual checks. Run
 `pnpm verify` before each commit. If formatting fails, run `pnpm format`
 and review the diff.
 
+## Writing TypeScript
+
+Follow the [TypeScript coding standards](CODING_STANDARDS.md) for new and
+changed code, including tests. Keep unrelated cleanup in a separate change.
+
 ## Changing validation behavior
 
 - Add a test that demonstrates the behavior. For validation issues, assert

@@ -81,6 +81,14 @@ Most of these come from problems found in EOV. Ask before breaking one.
 
 ## Readability
 
+Read [the TypeScript coding standards](CODING_STANDARDS.md) before writing
+or modifying code. Apply them to new and changed code, including tests.
+
+- Avoid method chains. Name intermediate values or use a `for...of` loop.
+  Conventional assertion and framework APIs are exceptions.
+- Keep one meaningful operation per statement. Separate nested calls when
+  they hide the order of work.
+- Use braces for control flow. Name complex conditions.
 - Prefer early returns to deep nesting. Avoid nested ternaries.
 - Use domain names such as `operation` and `parameter`. Use named options
   when multiple boolean arguments would be hard to tell apart.
@@ -88,7 +96,7 @@ Most of these come from problems found in EOV. Ask before breaking one.
   steps names that explain their purpose.
 - Keep private helpers near their callers. Name shared modules after the
   behavior they provide.
-- Prefer a loop when a chain of array operations obscures the logic.
+- Prefer straightforward functions to speculative abstractions.
 
 ## Core naming
 
