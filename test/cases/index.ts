@@ -1,3 +1,4 @@
+import { bodyCases } from './bodies.ts';
 import { petstoreCases } from './documents/petstore.ts';
 import { parameterCases } from './parameters.ts';
 import { queryCases } from './query.ts';
@@ -12,6 +13,7 @@ import { wildcardCases } from './routing/wildcards.ts';
 import type { Case } from './types.ts';
 
 export const cases: readonly Case[] = [
+  ...bodyCases,
   ...petstoreCases,
   ...parameterCases,
   ...pathParamCases,

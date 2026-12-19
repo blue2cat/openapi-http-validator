@@ -1,3 +1,5 @@
+import { MIMEType } from 'node:util';
+
 import { describe, expect, it } from 'vitest';
 
 import type { RequestValues } from '../../src/index.ts';
@@ -73,7 +75,7 @@ function observed(outcome: Outcome, want: Expectation): object {
     issues: sortIssues(outcome.issues),
     ...(want.validated && { validated: pickValidated(outcome.validated, want.validated) }),
     ...(want.route !== undefined && { route: outcome.route }),
-    ...(want.headers && { headers: pick(outcome.headers, Object.keys(want.headers)) }),
+    ...(want.headers && { headers: responseHeaders(outcome.headers, want.headers) }),
     ...('body' in want && { body: outcome.body }),
   };
 }
@@ -84,7 +86,7 @@ function expected(want: Expectation): object {
     issues: sortIssues(want.issues ?? []),
     ...(want.validated && { validated: want.validated }),
     ...(want.route !== undefined && { route: want.route }),
-    ...(want.headers && { headers: want.headers }),
+    ...(want.headers && { headers: responseHeaders(want.headers, want.headers) }),
     ...('body' in want && { body: want.body }),
   };
 }
@@ -116,4 +118,22 @@ function sortIssues(issues: readonly ExpectedIssue[]): ExpectedIssue[] {
   return issues
     .map(({ in: location, path, code }) => ({ in: location, path, code }))
     .toSorted((a, b) => issueKey(a).localeCompare(issueKey(b)));
+}
+
+// Express 4 and 5 put the implicit UTF-8 charset in different positions.
+function responseHeaders(
+  actual: Readonly<Record<string, string>>,
+  want: Readonly<Record<string, string>>,
+): object {
+  const headers = pick(actual, Object.keys(want));
+  const type = actual['content-type'];
+  if (!type || !want['content-type']) return headers;
+  const media = new MIMEType(type);
+  return {
+    ...headers,
+    'content-type': {
+      type: media.essence,
+      parameters: { charset: 'utf-8', ...Object.fromEntries(media.params) },
+    },
+  };
 }
