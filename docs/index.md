@@ -45,7 +45,6 @@ features:
 ---
 
 ::: warning Early development
-The core and Express adapter validate JSON requests and responses and check header credentials.
+The core and adapters validate JSON requests and responses.
 See the [current limits](/guide/#current-limits) before using it.
-The Fetch and Hono entry points are empty.
 :::
