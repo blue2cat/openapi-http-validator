@@ -33,7 +33,7 @@ export async function runCore(c: Case): Promise<Outcome> {
   const request: HttpRequest = deepFreeze({
     method: wire.method,
     path: queryStart === -1 ? wire.url : wire.url.slice(0, queryStart),
-    query: queryStart === -1 ? undefined : wire.url.slice(queryStart + 1),
+    ...(queryStart !== -1 && { query: wire.url.slice(queryStart + 1) }),
     headers: wire.headers,
     body: parseBody(wire),
   });

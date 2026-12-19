@@ -7,6 +7,8 @@
     "moduleDetection": "force",
     "types": ["node"],
     "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,

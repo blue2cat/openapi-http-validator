@@ -167,38 +167,49 @@ function toEovOptions(
   const unmapped = Object.keys(rest);
   if (unmapped.length > 0) notMapped(unmapped.join(', '));
   if (wildcardPaths === false) throw new Error('EOV always matches wildcard paths');
-  return {
-    validateApiSpec: validateSpec,
-    validateFormats: typeof validateFormats === 'string' ? true : validateFormats,
-    ...(typeof validateFormats === 'string' && { ajvFormats: { mode: validateFormats } }),
-    formats: formats && { ...formats },
-    validateRequests:
-      typeof requests === 'object' ? toEovRequestOptions(requests, discriminator) : requests,
-    validateResponses: typeof responses === 'object' ? toEovResponseOptions(responses) : responses,
-    validateSecurity: typeof security === 'object' ? notMapped('security.handlers') : security,
-    ignorePaths,
-    ignoreUndocumented,
-  };
+  const result: Omit<EovOptions, 'apiSpec'> = {};
+  if (validateSpec !== undefined) result.validateApiSpec = validateSpec;
+  if (typeof validateFormats === 'string') {
+    result.validateFormats = true;
+    result.ajvFormats = { mode: validateFormats };
+  } else if (validateFormats !== undefined) {
+    result.validateFormats = validateFormats;
+  }
+  if (formats) result.formats = { ...formats };
+  if (requests !== undefined) {
+    result.validateRequests =
+      typeof requests === 'object' ? toEovRequestOptions(requests, discriminator) : requests;
+  }
+  if (responses !== undefined) {
+    result.validateResponses =
+      typeof responses === 'object' ? toEovResponseOptions(responses) : responses;
+  }
+  if (typeof security === 'object') notMapped('security.handlers');
+  if (security !== undefined) result.validateSecurity = security;
+  if (ignorePaths !== undefined) result.ignorePaths = ignorePaths;
+  if (ignoreUndocumented !== undefined) result.ignoreUndocumented = ignoreUndocumented;
+  return result;
 }
 
 function toEovRequestOptions(
-  o: RequestOptions,
+  options: RequestOptions,
   discriminator?: boolean,
-): EovOptions['validateRequests'] {
+): NonNullable<EovOptions['validateRequests']> {
+  const { coerceBody, ...rest } = options;
   return {
-    discriminator,
-    allowUnknownQueryParameters: o.allowUnknownQueryParameters,
-    coerceTypes: o.coerceBody,
-    removeAdditional: o.removeAdditional,
-    allErrors: o.allErrors,
+    ...rest,
+    ...(discriminator !== undefined && { discriminator }),
+    ...(coerceBody !== undefined && { coerceTypes: coerceBody }),
   };
 }
 
-function toEovResponseOptions(o: ResponseOptions): EovOptions['validateResponses'] {
+function toEovResponseOptions(
+  options: ResponseOptions,
+): NonNullable<EovOptions['validateResponses']> {
+  const { coerceBody, ...rest } = options;
   return {
-    coerceTypes: o.coerceBody,
-    removeAdditional: o.removeAdditional,
-    allErrors: o.allErrors,
+    ...rest,
+    ...(coerceBody !== undefined && { coerceTypes: coerceBody }),
   };
 }
 
