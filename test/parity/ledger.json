@@ -459,6 +459,391 @@
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
+  "documents.comma-array": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.components-only": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.encoded-json": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.escaped-ref-login": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.escaped-ref-register": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.exploded-array": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.exploded-comma": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.immutable-input": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.info-summary": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.invalid-enum": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.invalid-exploded-array": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.invalid-json": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.invalid-path-id": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.invalid-separated-array": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.invalid-spec": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.invalid-unchecked-spec": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.license-identifier": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.missing-body": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.missing-handler-invalid": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.missing-handler-method": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.missing-handler-valid": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.missing-name": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.missing-query": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.missing-spec": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.multi-response-v1": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.multi-response-v2": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.multi-v1": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.multi-v2": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.multiple-path-parameters": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.no-components": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.no-responses": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.numeric-id": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.comma-array": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.encoded-json": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.exploded-array": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.exploded-comma": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.invalid-enum": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.invalid-exploded-array": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.invalid-json": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.invalid-path-id": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.invalid-separated-array": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.missing-body": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.missing-handler-invalid": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.missing-handler-method": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.missing-handler-valid": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.missing-name": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.missing-query": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.multiple-path-parameters": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.numeric-id": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.outside-base-path": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.query-range": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.reserved-array": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.separated-array": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.undocumented-handler": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.undocumented-router": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.unencoded-json": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.unknown-query": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.unknown-route": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.unsupported-type": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.valid-post": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.valid-query": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.object.wrong-method": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.outside-base-path": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.path-items": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.query-range": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.reserved-array": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.separated-array": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.undocumented-handler": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.undocumented-router": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.unencoded-json": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.unknown-query": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.unknown-route": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.unsupported-type": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.valid-post": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.valid-query": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.webhooks-only": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "documents.wrong-method": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
   "documents/petstore-accepts-documented-get": {
     "core": "fail",
     "eov-express4": "pass",

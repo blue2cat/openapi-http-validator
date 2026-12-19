@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 import cookieParser from 'cookie-parser';
@@ -8,7 +9,15 @@ import request from 'supertest';
 
 import type { RequestOptions, ResponseOptions, ValidatorOptions } from '../../../src/index.ts';
 import type { Case, CaseRequest } from '../../cases/types.ts';
-import { fixtureUrl, isRecord, type Outcome, prop, type Runner, toWire } from '../helpers.ts';
+import {
+  loadDocument,
+  fixtureUrl,
+  isRecord,
+  type Outcome,
+  prop,
+  type Runner,
+  toWire,
+} from '../helpers.ts';
 import { translateEovError } from './eov-errors.ts';
 
 type EovOptions = Parameters<typeof middleware>[0];
@@ -51,12 +60,15 @@ export function eovRunner(express: typeof express5): Runner {
         req.url = `${urlPrefix}${req.originalUrl}`;
         next();
       };
-      app.use(validator(spec, options), rewrite);
+      app.use(
+        middleware({ apiSpec: fileURLToPath(fixtureUrl(spec)), ...toEovOptions(options) }),
+        rewrite,
+      );
     }
 
     // One handler for every path, so no Express route syntax is involved. EOV
     // fills `req.params` only on routes that declare them, so read `req.openapi`.
-    const handler: RequestHandler = (req, res) => {
+    const handler: RequestHandler = (req, res, next) => {
       const { openapi } = req as EovRequest;
       const cookies: unknown = req.cookies;
       const body: unknown = req.body;
@@ -68,6 +80,10 @@ export function eovRunner(express: typeof express5): Runner {
         cookies: isRecord(cookies) ? cookies : {},
         body,
       });
+      if (setup.fallThrough) {
+        next();
+        return;
+      }
       const respond = c.respond ?? {};
       res.status(respond.status ?? 200).set(respond.headers ?? {});
       if (respond.body === undefined) res.end();
@@ -87,8 +103,15 @@ export function eovRunner(express: typeof express5): Runner {
       if (isRecord(headers)) res.set(headers);
       res.end();
     };
+    const document = setup.objectSpec ? await loadDocument(fixtureUrl(c.spec)) : undefined;
+    const before = structuredClone(document);
     const layers = [
-      ...validator(c.spec, c.options, setup.useRequestUrl, c.eovDiscriminator),
+      ...middleware({
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fixture is checked by EOV at startup
+        apiSpec: (document ?? fileURLToPath(fixtureUrl(c.spec))) as EovOptions['apiSpec'],
+        ...toEovOptions(c.options, c.eovDiscriminator),
+        ...(setup.useRequestUrl !== undefined && { useRequestUrl: setup.useRequestUrl }),
+      }),
       nest(express, setup.handlerAt ?? [], handler),
     ];
     if (setup.mount === undefined) app.use(layers);
@@ -105,13 +128,21 @@ export function eovRunner(express: typeof express5): Runner {
       validated = undefined;
       route = undefined;
     }
+    if (setup.loadFailure) {
+      await send().expect(500);
+      if (!(error instanceof Error) || validated) throw new Error('Expected a spec load error');
+      error = undefined;
+    }
     const res = await send();
+    if (setup.objectSpec) deepStrictEqual(document, before);
+    if (setup.loadFailure && (!(error instanceof Error) || validated))
+      throw new Error('Expected a spec load error');
     const headers: unknown = res.headers;
     const body: unknown = res.type?.startsWith('text/') ? res.text : res.body;
 
     return {
       status: res.status,
-      issues: error === undefined ? [] : translateEovError(error),
+      issues: error === undefined || setup.loadFailure ? [] : translateEovError(error),
       validated,
       route,
       headers: isRecord(headers)
@@ -120,19 +151,6 @@ export function eovRunner(express: typeof express5): Runner {
       body,
     };
   };
-}
-
-function validator(
-  spec: string,
-  options: ValidatorOptions | undefined,
-  useRequestUrl?: boolean,
-  discriminator?: boolean,
-): RequestHandler[] {
-  return middleware({
-    apiSpec: fileURLToPath(fixtureUrl(spec)),
-    ...toEovOptions(options, discriminator),
-    ...(useRequestUrl !== undefined && { useRequestUrl }),
-  });
 }
 
 function nest(
