@@ -93,7 +93,10 @@
     "parity:coverage": "node test/parity/coverage.ts",
     "parity:update": "node test/parity/update.ts",
     "smoke": "node test/smoke/require.cjs && node test/smoke/import.mjs && node test/smoke/dual.mjs",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:package && pnpm check:old-ts && pnpm smoke"
+    "docs:dev": "pnpm --dir docs run dev",
+    "docs:build": "pnpm --dir docs run build",
+    "docs:preview": "pnpm --dir docs run preview",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:package && pnpm check:old-ts && pnpm smoke && pnpm docs:build"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",

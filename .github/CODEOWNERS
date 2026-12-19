@@ -1,4 +1,5 @@
 /.github/ @blue2cat
 /package.json @blue2cat
 /pnpm-lock.yaml @blue2cat
+/pnpm-workspace.yaml @blue2cat
 /tsdown.config.ts @blue2cat

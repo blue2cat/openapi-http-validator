@@ -16,16 +16,18 @@ empty placeholders.
 
 The dev tools need Node 22.18+ and pnpm.
 
-| Command                | Use                                                                                                             |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify`          | Run before every commit: format check, lint, typecheck, tests, build, package checks, TS 5.0 check, smoke tests |
-| `pnpm test`            | vitest                                                                                                          |
-| `pnpm lint`            | oxlint with type information                                                                                    |
-| `pnpm format`          | oxfmt; rewrites files                                                                                           |
-| `pnpm typecheck`       | TypeScript 7 against both tsconfigs                                                                             |
-| `pnpm build`           | tsdown: ESM, CJS and `.d.ts` into `dist/`                                                                       |
-| `pnpm parity:update`   | Rerun the parity cases and rewrite `test/parity/ledger.json` from the results                                   |
-| `pnpm parity:coverage` | List the EOV tests that no case ports yet. Fails until porting is done                                          |
+| Command                | Use                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm verify`          | Run before every commit: format check, lint, typecheck, tests, build, package checks, TS 5.0 check, smoke tests, docs build |
+| `pnpm test`            | vitest                                                                                                                      |
+| `pnpm lint`            | oxlint with type information                                                                                                |
+| `pnpm format`          | oxfmt; rewrites files                                                                                                       |
+| `pnpm typecheck`       | TypeScript 7 against both tsconfigs                                                                                         |
+| `pnpm build`           | tsdown: ESM, CJS and `.d.ts` into `dist/`                                                                                   |
+| `pnpm parity:update`   | Rerun the parity cases and rewrite `test/parity/ledger.json` from the results                                               |
+| `pnpm parity:coverage` | List the EOV tests that no case ports yet. Fails until porting is done                                                      |
+| `pnpm docs:dev`        | Serve the VitePress site in `docs/` with live reload                                                                        |
+| `pnpm docs:build`      | Build the site. Fails on dead links                                                                                         |
 
 `pnpm ci` is pnpm's own clean-install command, not a project script. Don't run
 it to check the code.
@@ -140,8 +142,17 @@ Backwards compatibility is a priority.
   `moduleResolution: "node"`, which TS 7 removed. oxlint excludes it; keep it
   excluded.
 - oxfmt is beta and pinned to an exact version. An upgrade can reformat files.
+- VitePress is a 2.0 alpha and pinned to an exact version. An upgrade can
+  break the site: read its changelog, then run `pnpm docs:build` and check
+  the pages with `pnpm docs:dev`.
 - Disable a lint rule only inline, with a reason:
   `/* oxlint-disable rule-name -- reason */`.
+- `docs/` is a pnpm workspace package, so the site's dependencies stay out of
+  the library's. VitePress only reads its config from
+  `docs/.vitepress/config.ts`, so that file is exempt from the naming rule.
+- pnpm fails an install when a new dependency has an install script nobody has
+  approved or denied. Record the choice under `allowBuilds` in
+  `pnpm-workspace.yaml` with `pnpm approve-builds`, and ask before allowing one.
 
 ## Tests
 
@@ -162,8 +173,24 @@ Backwards compatibility is a priority.
   same path they have under EOV's `test/`, so relative `$ref`s resolve. Specs
   that EOV's tests build in code go in `test/fixtures/eov/inline/` as YAML.
 
+## Documentation
+
+`docs/` holds the user-facing VitePress site. `docs/guide/` explains how to use
+the package, and `docs/reference/` describes options, errors and adapters. The
+nav and sidebar are in `docs/.vitepress/config.ts`.
+
+- Whenever you add or change a user-facing feature, update `docs/` in the same
+  pull request. User-facing means a new or changed export, option, default,
+  issue code, adapter, supported runtime, or any behavior a user can observe.
+  Add a page or section if none fits, and add new pages to the sidebar.
+- Internal changes, such as refactors, tests and tooling, need no docs change.
+- Document only what works. Don't describe planned behavior, and remove a
+  "not implemented yet" note once the feature lands.
+- When an option replaces an EOV option, name the EOV option.
+- In examples, show issue `code`s, never `message` wording.
+
 ## Local notes
 
-`docs/` is gitignored and holds the maintainer's planning notes. Read
-`docs/README.md` if it exists. Don't commit anything there or link to it from
-tracked files.
+`build_docs/` is gitignored and holds the maintainer's planning notes. Read
+`build_docs/README.md` if it exists. Don't commit anything there or link to it
+from tracked files.
