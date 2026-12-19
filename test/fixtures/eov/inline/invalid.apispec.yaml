@@ -1,0 +1,71 @@
+# invalid.apispec.spec.ts
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "The API",
+    "version": "1.0.0",
+    "description": "Welcome to the API."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:54321/v1",
+      "description": "Running"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "AuthJWT": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Enter a JSON Web Token (JWT) to be sent with each request in the HTTP **Authorization** header."
+      }
+    }
+  },
+  "security": [
+    {
+      "AuthJWT": []
+    }
+  ],
+  "paths": {
+    "/dev/hello/echo": {
+      "get": {
+        "security": [],
+        "summary": "Responds with the request.",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "parameters": {
+          "q": "string"
+        },
+        "tags": [
+          "dev/hello"
+        ]
+      }
+    },
+    "/dev/hello/err": {
+      "get": {
+        "security": [],
+        "summary": "Responds with an error.",
+        "description": "",
+        "responses": {
+          "500": {
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "dev/hello"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "dev/hello",
+      "description": "API introduction"
+    }
+  ]
+}

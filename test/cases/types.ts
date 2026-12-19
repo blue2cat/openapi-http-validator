@@ -31,6 +31,10 @@ export interface Case {
 
 /** Without it, the validator is on the app and one handler answers every request. */
 export interface ExpressSetup {
+  /** Send a second request through the same middleware after a failed spec load. */
+  readonly loadFailure?: boolean;
+  readonly fallThrough?: boolean;
+  readonly objectSpec?: boolean;
   /** Puts the validator and the handler in a `Router` mounted at this path. */
   readonly mount?: string;
   /** Nests the handler in `Router`s: mount paths, outermost first, then its route path. */
