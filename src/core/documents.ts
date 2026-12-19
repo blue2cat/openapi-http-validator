@@ -27,11 +27,15 @@ export interface Documents {
   readonly slashlessPointers: boolean;
   readonly rootUrl: string;
   /** Schema entry points reached through OpenAPI fields or references. */
-  readonly schemaEntries: readonly Located[];
+  readonly schemaEntries: readonly SchemaEntry[];
   readonly referenceContexts: ReadonlyMap<string, ReferenceContext>;
   /** Original inputs before any compatibility rewrites, keyed by document URL. */
   readonly sources: ReadonlyMap<string, unknown>;
   readonly byUrl: ReadonlyMap<string, unknown>;
+}
+
+export interface SchemaEntry extends Located {
+  readonly version: Version;
 }
 
 export interface DocumentOptions extends Pick<ValidatorOptions, 'baseUrl' | 'readDocument'> {
@@ -245,7 +249,7 @@ interface Walk extends References {
   readonly inheritMaps: boolean;
   readonly referenceContexts: Map<string, ReferenceContext>;
   readonly pending: PendingReferences;
-  readonly schemaEntries: Located[];
+  readonly schemaEntries: SchemaEntry[];
   /** A later schema may declare the `$id` that a reference uses. */
   readonly schemaReferences: SchemaReference[];
   readonly embeddedSchemas: Map<string, Located>;
@@ -456,7 +460,7 @@ function walkSchemaEntry(
   }
 
   walk.checks?.schema(at, context.version);
-  walk.schemaEntries.push(at);
+  walk.schemaEntries.push({ ...at, version: context.version });
   walkSchema(walk, at, context);
 }
 
@@ -886,11 +890,11 @@ function isList(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isReference(value: unknown): value is { readonly $ref: string } {
+export function isReference(value: unknown): value is { readonly $ref: string } {
   return isRecord(value) && typeof own(value, '$ref') === 'string';
 }
 
