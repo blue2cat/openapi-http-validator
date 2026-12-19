@@ -31,11 +31,14 @@ export interface Case {
 
 /** Without it, the validator is on the app and one handler answers every request. */
 export interface ExpressSetup {
+  readonly fileUploader?: boolean;
   /** Send a second request through the same middleware after a failed spec load. */
   readonly loadFailure?: boolean;
   readonly fallThrough?: boolean;
   readonly objectSpec?: boolean;
+  readonly uploadedFile?: { fieldname: string; originalname: string };
   readonly callbackIssue?: ExpectedIssue;
+  readonly noParsers?: boolean;
   readonly onResponseError?: 'unexpected' | 'continue' | 'throw';
   /** Puts the validator and the handler in a `Router` mounted at this path. */
   readonly mount?: string;
@@ -55,6 +58,8 @@ export interface ExpressSetup {
 }
 
 export interface CaseRequest {
+  readonly fields?: readonly (readonly [string, string])[];
+  readonly files?: readonly (readonly [string, string])[];
   readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
   /** Path and query string, percent-encoded as sent, e.g. `/v1/pets?limit=10`. */
   readonly url: string;

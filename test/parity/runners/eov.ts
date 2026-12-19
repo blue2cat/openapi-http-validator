@@ -50,13 +50,15 @@ export function eovRunner(express: typeof express5): Runner {
 
     const app = express();
     // The body parsers from EOV's test/common/app.ts.
-    app.use(express.json());
-    app.use(express.json({ type: 'application/*+json' }));
-    app.use(express.json({ type: 'application/*+json*' }));
-    app.use(express.text());
-    app.use(express.text({ type: 'text/html' }));
-    app.use(express.urlencoded({ extended: false }));
-    app.use(cookieParser());
+    if (!setup.noParsers) {
+      app.use(express.json());
+      app.use(express.json({ type: 'application/*+json' }));
+      app.use(express.json({ type: 'application/*+json*' }));
+      app.use(express.text());
+      app.use(express.text({ type: 'text/html' }));
+      app.use(express.urlencoded({ extended: false }));
+      app.use(cookieParser());
+    }
     if (setup.gateway) {
       const { spec, options, urlPrefix } = setup.gateway;
       const rewrite: RequestHandler = (req, _res, next) => {
@@ -110,14 +112,24 @@ export function eovRunner(express: typeof express5): Runner {
     };
     const document = setup.objectSpec ? await loadDocument(fixtureUrl(c.spec)) : undefined;
     const before = structuredClone(document);
+    const uploads: { fieldname: string; originalname: string }[] = [];
     const layers = [
       ...middleware({
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fixture is checked by EOV at startup
         apiSpec: (document ?? fileURLToPath(fixtureUrl(c.spec))) as EovOptions['apiSpec'],
+        ...(setup.uploadedFile && {
+          fileUploader: {
+            fileFilter(_req, { fieldname, originalname }, done) {
+              uploads.push({ fieldname, originalname });
+              done(null, true);
+            },
+          },
+        }),
         ...toEovOptions(c.options, c.eovDiscriminator, (scheme) => {
           schemeUsed = scheme;
         }),
         ...(setup.useRequestUrl !== undefined && { useRequestUrl: setup.useRequestUrl }),
+        ...(setup.fileUploader === false && { fileUploader: false }),
         ...(setup.onResponseError && {
           validateResponses: {
             onError(err, body, req) {
@@ -138,6 +150,8 @@ export function eovRunner(express: typeof express5): Runner {
     const wire = toWire(c.request);
     const send = () => {
       const test = request(app)[methods[wire.method]](wire.url).set(wire.headers);
+      for (const [key, value] of c.request.fields ?? []) test.field(key, value);
+      for (const [key, name] of c.request.files ?? []) test.attach(key, Buffer.from('{}'), name);
       return wire.body === undefined ? test : test.send(wire.body);
     };
     if (c.priorContentType) {
@@ -157,6 +171,7 @@ export function eovRunner(express: typeof express5): Runner {
     )
       throw new Error('Expected response error callback');
     if (setup.objectSpec) deepStrictEqual(document, before);
+    if (setup.uploadedFile) deepStrictEqual(uploads, [setup.uploadedFile]);
     if (setup.callbackIssue) {
       deepStrictEqual(translateEovError(callbackError), [setup.callbackIssue]);
       deepStrictEqual(callbackBody, c.respond?.body);

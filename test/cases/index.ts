@@ -16,10 +16,12 @@ import { wildcardCases } from './routing/wildcards.ts';
 import { schemaCases } from './schemas.ts';
 import { securityCases } from './security-cases.ts';
 import type { Case } from './types.ts';
+import { uploadsCases } from './uploads-cases.ts';
 
 export const cases: readonly Case[] = [
   ...documentsCases,
   ...responsesCases,
+  ...uploadsCases,
   ...accessCases,
   ...securityCases,
   ...bodyCases,

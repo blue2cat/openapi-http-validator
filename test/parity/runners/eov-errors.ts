@@ -42,6 +42,8 @@ function translateItem(status: unknown, item: unknown, scheme?: object): Expecte
     if (status === 400 && errorCode === 'required.openapi.validation' && path.startsWith('/'))
       return { in: 'body', path, code: 'required' };
   }
+  if (status === 400 && matches(item, /^multipart file/))
+    return { in: 'body', path: '', code: 'required' };
   if (status === 401 || status === 403) {
     const code = status === 401 ? 'unauthorized' : 'forbidden';
     const location = prop(scheme, 'in');
