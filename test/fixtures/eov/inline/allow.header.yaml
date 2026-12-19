@@ -1,0 +1,23 @@
+# From EOV test/allow.header.spec.ts, function createApiSpec().
+openapi: 3.0.3
+info:
+  title: Petstore API
+  version: 1.0.0
+servers:
+  - url: /v1/
+paths:
+  /pets/{petId}:
+    parameters:
+      - in: path
+        name: petId
+        required: true
+        schema:
+          type: string
+    get:
+      responses:
+        '200':
+          description: GET Pet
+    post:
+      responses:
+        '200':
+          description: POST Pet

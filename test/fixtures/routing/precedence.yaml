@@ -1,0 +1,66 @@
+# For the port of EOV's paths.sort.spec.ts, which unit-tests its route sorter.
+# Templated paths come first, so document order can't put the literal ones ahead.
+openapi: 3.0.3
+info:
+  title: Route precedence
+  version: 1.0.0
+paths:
+  /my/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      responses:
+        '200':
+          description: ok
+  /my/{id}/test:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      responses:
+        '200':
+          description: ok
+  /a/{b}/c/{d}:
+    parameters:
+      - $ref: '#/components/parameters/b'
+      - $ref: '#/components/parameters/d'
+    get:
+      responses:
+        '200':
+          description: ok
+  /my/path:
+    get:
+      responses:
+        '200':
+          description: ok
+  /my/path/test:
+    get:
+      responses:
+        '200':
+          description: ok
+  /a/{b}/c/d:
+    parameters:
+      - $ref: '#/components/parameters/b'
+    get:
+      responses:
+        '200':
+          description: ok
+components:
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    b:
+      name: b
+      in: path
+      required: true
+      schema:
+        type: string
+    d:
+      name: d
+      in: path
+      required: true
+      schema:
+        type: string

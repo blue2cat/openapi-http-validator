@@ -41,4 +41,12 @@ export const pathParamCases: readonly Case[] = [
     respond: { body: { id: 'carmine' } },
     expect: { status: 200, validated: { path: { name: 'carmine' } } },
   },
+  {
+    id: 'routing/path-param-malformed-percent-encoding',
+    from: from('should url decode path parameters (type level)'),
+    spec,
+    options,
+    request: { method: 'GET', url: '/v1/users/c%E0%A4%A' },
+    expect: { status: 400, issues: [{ in: 'path', path: '', code: 'malformed_uri' }] },
+  },
 ];

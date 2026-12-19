@@ -11,6 +11,8 @@ export interface Outcome {
   readonly issues: readonly ExpectedIssue[];
   /** `undefined` when the handler didn't run. */
   readonly validated: RequestValues | undefined;
+  /** `undefined` when the handler didn't run, or no operation matched. */
+  readonly route: string | undefined;
   /** Lower-case names. */
   readonly headers: Readonly<Record<string, string>>;
   readonly body: unknown;
