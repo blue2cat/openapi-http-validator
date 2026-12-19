@@ -1,4 +1,13 @@
 import {
+  fields,
+  type MapShape,
+  type ObjectKind,
+  referenceable,
+  type Shape,
+  subschemas,
+  subschemaMaps,
+} from './document-shapes.ts';
+import {
   appendPointer,
   encodePointerFragment,
   evaluatePointer,
@@ -55,12 +64,8 @@ export class DocumentError extends Error {
 }
 
 /**
- * Loads `spec` and every document its `$ref`s reach, calling `readDocument`
- * at most once per URL. Only follows `$ref`s where the OpenAPI document
- * structure allows one, so `example` values and extensions are never read,
- * and rejects a `$ref` in place of an object that can't be one, such as an
- * Operation. Every reference is checked here, so a broken one fails at
- * startup.
+ * Loads each referenced document once. Checks references at startup and
+ * leaves literal values such as examples and extensions untouched.
  */
 export async function loadDocuments(
   spec: unknown,
@@ -68,25 +73,20 @@ export async function loadDocuments(
 ): Promise<Documents> {
   const rootUrl = options.baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(options.baseUrl);
   const documents = new Map<string, unknown>([[rootUrl, spec]]);
-  const expansions = new Map<string, Expansion>();
-  // Each pass walks the documents as expanded so far. It may find documents
-  // to read, or maps to expand that a `$ref` points into, so repeat until a
-  // pass finds neither. Only then is a `$ref` that names nothing an error.
+  // A pointer may become valid after a map expands. Report missing targets
+  // only once a pass leaves the documents unchanged.
   for (;;) {
-    const byUrl = applyExpansions(documents, expansions);
-    const walk = walkDocuments(byUrl, rootUrl);
-    for (const [location, expansion] of walk.expansions) expansions.set(location, expansion);
-    const missing = new Map(walk.missing);
-    for (const [url, from] of walk.missingForSchemas) {
-      if (!walk.embeddedIds.has(url) && !missing.has(url)) missing.set(url, from);
+    const walk = walkDocuments(documents, rootUrl);
+    if (walk.expansions.size === 0 && walk.missing.size === 0) {
+      const [error] = walk.unresolved;
+      if (error !== undefined) throw error;
+      return { rootUrl, byUrl: documents };
     }
-    if (missing.size === 0 && walk.expansions.size === 0) {
-      if (walk.unresolved[0]) throw walk.unresolved[0];
-      return { rootUrl, byUrl };
-    }
+
+    applyExpansions(documents, walk.expansions);
     /* oxlint-disable-next-line no-await-in-loop -- each pass needs the documents the last one found */
     await Promise.all(
-      [...missing].map(async ([url, from]) => {
+      [...walk.missing].map(async ([url, from]) => {
         documents.set(url, await readDocument(options, url, from));
       }),
     );
@@ -143,118 +143,6 @@ async function readDocument(
   }
 }
 
-// The parts of the OpenAPI 3.0 and 3.1 structure that can hold a `$ref`.
-// Fields not listed here, such as `example` and `x-*`, are never walked.
-
-type ObjectKind =
-  | 'document'
-  | 'components'
-  | 'pathItem'
-  | 'operation'
-  | 'parameter'
-  | 'header'
-  | 'requestBody'
-  | 'response'
-  | 'mediaType'
-  | 'encoding'
-  | 'securityScheme';
-
-interface MapShape {
-  readonly map: Shape;
-  /** `x-` keys are extensions, not entries. */
-  readonly extensions?: boolean;
-  /** A `$ref` here is a Reference Object, so the keys beside it are ignored. */
-  readonly referenceObject?: boolean;
-}
-
-type Shape = ObjectKind | 'schema' | { readonly list: Shape } | MapShape;
-
-const callback: MapShape = { map: 'pathItem', extensions: true, referenceObject: true };
-const headers: MapShape = { map: 'header' };
-const content: MapShape = { map: 'mediaType' };
-const parameters: Shape = { list: 'parameter' };
-
-const fields: Readonly<Record<ObjectKind, Readonly<Record<string, Shape>>>> = {
-  document: {
-    paths: { map: 'pathItem', extensions: true },
-    webhooks: { map: 'pathItem' },
-    components: 'components',
-  },
-  components: {
-    schemas: { map: 'schema' },
-    responses: { map: 'response' },
-    parameters: { map: 'parameter' },
-    requestBodies: { map: 'requestBody' },
-    headers,
-    securitySchemes: { map: 'securityScheme' },
-    callbacks: { map: callback },
-    pathItems: { map: 'pathItem' },
-  },
-  pathItem: {
-    parameters,
-    get: 'operation',
-    put: 'operation',
-    post: 'operation',
-    delete: 'operation',
-    options: 'operation',
-    head: 'operation',
-    patch: 'operation',
-    trace: 'operation',
-  },
-  operation: {
-    parameters,
-    requestBody: 'requestBody',
-    responses: { map: 'response', extensions: true },
-    callbacks: { map: callback },
-  },
-  parameter: { schema: 'schema', content },
-  header: { schema: 'schema', content },
-  requestBody: { content },
-  response: { headers, content },
-  mediaType: { schema: 'schema', encoding: { map: 'encoding' } },
-  encoding: { headers },
-  securityScheme: {},
-};
-
-// What a Reference Object can stand in for, besides callbacks.
-const referenceable: ReadonlySet<Shape> = new Set<Shape>([
-  'schema',
-  'pathItem',
-  'parameter',
-  'header',
-  'requestBody',
-  'response',
-  'securityScheme',
-]);
-
-// Keywords whose values are subschemas or lists of them, then maps of them.
-const subschemas = [
-  'additionalItems',
-  'additionalProperties',
-  'allOf',
-  'anyOf',
-  'contains',
-  'contentSchema',
-  'else',
-  'if',
-  'items',
-  'not',
-  'oneOf',
-  'prefixItems',
-  'propertyNames',
-  'then',
-  'unevaluatedItems',
-  'unevaluatedProperties',
-] as const;
-const subschemaMaps = [
-  '$defs',
-  'definitions',
-  'dependencies',
-  'dependentSchemas',
-  'patternProperties',
-  'properties',
-] as const;
-
 /** Where `$ref`s are looked up, and what happens when one can't be followed yet. */
 interface References {
   readonly documents: ReadonlyMap<string, unknown>;
@@ -270,10 +158,10 @@ interface Expansion extends Located {
 interface Walk extends References {
   /** Documents to read next, each with the first place that refers to it. */
   readonly missing: Map<string, Located>;
-  /** The same for schema `$ref`s, which may name a schema `$id` instead. */
-  readonly missingForSchemas: Map<string, Located>;
-  /** Schema `$id`s: schema `$ref`s to these aren't to documents. */
-  readonly embeddedIds: Set<string>;
+  /** Resolve these after collecting $ids, which may be declared later. */
+  readonly schemaReferences: SchemaReference[];
+  readonly embeddedSchemas: Map<string, Located>;
+  readonly anchors: Set<string>;
   readonly unresolved: DocumentError[];
   readonly visited: Set<string>;
   /** Maps whose `$ref` is being expanded, to catch cycles. */
@@ -292,58 +180,68 @@ function walkDocuments(documents: ReadonlyMap<string, unknown>, rootUrl: string)
     },
     onUnresolved: (error) => unresolved.push(error),
     missing,
-    missingForSchemas: new Map(),
-    embeddedIds: new Set(),
+    schemaReferences: [],
+    embeddedSchemas: new Map(),
+    anchors: new Set(),
     unresolved,
     visited: new Set(),
     expanding: new Set(),
     expansions: new Map(),
   };
-  walkObject(walk, { url: rootUrl, pointer: '', value: documents.get(rootUrl) }, 'document');
+  walkShape(walk, { url: rootUrl, pointer: '', value: documents.get(rootUrl) }, 'document');
+  // Following a reference can append more references to the queue.
+  for (const reference of walk.schemaReferences) walkSchemaReference(walk, reference);
   return walk;
 }
 
 function walkShape(walk: Walk, at: Located, shape: Shape): void {
   if (shape === 'schema') {
     walkSchema(walk, at, resolveSchemaBase(walk.documents.get(at.url), at));
-  } else if (typeof shape === 'string') {
-    walkObject(walk, at, shape);
-  } else if ('list' in shape) {
-    if (isReference(at.value)) throw misplacedReferenceError(at);
+    return;
+  }
+
+  const target = resolveShape(walk, at, shape);
+  if (target === undefined) return;
+  if (typeof shape === 'string' && !markVisited(walk, shape, target)) return;
+  for (const [field, fieldShape] of childFields(target, shape)) {
+    walkShape(walk, field, fieldShape);
+  }
+}
+
+type OpenApiShape = Exclude<Shape, 'schema'>;
+
+function resolveShape(walk: Walk, at: Located, shape: OpenApiShape): Located | undefined {
+  if (typeof shape !== 'string' && 'map' in shape) return expandMap(walk, at, shape);
+  if (typeof shape === 'string' && referenceable.has(shape)) {
+    return resolveReferenceChain(walk, at, shape);
+  }
+  if (isReference(at.value)) throw misplacedReferenceError(at);
+  return at;
+}
+
+function* childFields(at: Located, shape: OpenApiShape): Generator<[Located, Shape]> {
+  if (typeof shape !== 'string' && 'list' in shape) {
     if (!isList(at.value)) return;
-    for (const index of at.value.keys()) walkShape(walk, child(at, index), shape.list);
-  } else {
-    walkMap(walk, at, shape);
+    for (const index of at.value.keys()) yield [child(at, index), shape.list];
+    return;
   }
-}
-
-function walkObject(walk: Walk, at: Located, kind: ObjectKind): void {
-  const isReferenceable = referenceable.has(kind);
-  if (!isReferenceable && isReference(at.value)) throw misplacedReferenceError(at);
-  const target = isReferenceable ? resolveReferenceChain(walk, at, kind) : at;
-  if (target === undefined || !isRecord(target.value)) return;
-  if (!markVisited(walk, kind, target)) return;
-  for (const [key, shape] of Object.entries(fields[kind])) {
-    if (Object.hasOwn(target.value, key)) walkShape(walk, child(target, key), shape);
+  if (!isRecord(at.value)) return;
+  if (typeof shape === 'string') {
+    for (const [key, field] of Object.entries(fields[shape])) {
+      if (Object.hasOwn(at.value, key)) yield [child(at, key), field];
+    }
+    return;
   }
-}
-
-function walkMap(walk: Walk, at: Located, shape: MapShape): void {
-  const map = expandMap(walk, at, shape);
-  if (map === undefined) return;
-  for (const key of Object.keys(map.value)) {
+  for (const key of Object.keys(at.value)) {
     if (shape.extensions && key.startsWith('x-')) continue;
-    walkShape(walk, child(map, key), shape.map);
+    yield [child(at, key), shape.map];
   }
 }
 
 /**
- * Expands a `$ref` inside a map of named items, such as
- * `components.schemas`, into one Reference Object per entry of the map it
- * names; the map's own entries win. OpenAPI doesn't allow a `$ref` there,
- * but json-schema-ref-parser, and so EOV, merges it. Absolute `$ref`s
- * keep each entry resolving against its own document. A Callback Reference
- * Object expands the same way, without the keys beside its `$ref`.
+ * EOV allows a map to inherit entries through `$ref`. Absolute references
+ * preserve each inherited entry's base URL. Local entries take precedence.
+ * Callback Reference Objects ignore siblings instead.
  */
 function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefined {
   if (!isRecord(at.value)) return undefined;
@@ -358,7 +256,7 @@ function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefi
   if (walk.expanding.has(here)) throw cycleError(at);
   walk.expanding.add(here);
   try {
-    const target = resolveReferenceTarget(walk, at);
+    const target = resolveReferenceTarget(walk, at, ownEntries.$ref);
     if (target === undefined) return undefined;
     if (!isRecord(target.value)) {
       throw new DocumentError('invalid_reference', here, `${here}: $ref must name a map`);
@@ -366,18 +264,8 @@ function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefi
     const inherited = expandMap(walk, target, shape);
     if (inherited === undefined) return undefined;
 
-    const entries = new Map<string, unknown>();
-    for (const key of Object.keys(inherited.value)) {
-      if (shape.extensions && key.startsWith('x-')) continue;
-      entries.set(key, { $ref: formatLocation(child(inherited, key)) });
-    }
-    if (!shape.referenceObject) {
-      for (const [key, value] of Object.entries(ownEntries)) {
-        if (key !== '$ref') entries.set(key, value);
-      }
-    }
-    // fromEntries keeps a `__proto__` key as an own property.
-    const expansion: Expansion = { ...at, value: Object.fromEntries(entries) };
+    const value = mergeEntries(inherited, ownEntries, shape);
+    const expansion = { ...at, value };
     walk.expansions.set(here, expansion);
     return expansion;
   } finally {
@@ -385,51 +273,99 @@ function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefi
   }
 }
 
+function mergeEntries(
+  inherited: Expansion,
+  ownEntries: Readonly<Record<string, unknown>>,
+  shape: MapShape,
+): Readonly<Record<string, unknown>> {
+  const entries = new Map<string, unknown>();
+  for (const key of Object.keys(inherited.value)) {
+    if (shape.extensions && key.startsWith('x-')) continue;
+    entries.set(key, { $ref: formatLocation(child(inherited, key)) });
+  }
+  if (!shape.referenceObject) {
+    for (const [key, value] of Object.entries(ownEntries)) {
+      if (key !== '$ref') entries.set(key, value);
+    }
+  }
+  // fromEntries keeps a __proto__ key as an own property.
+  return Object.fromEntries(entries);
+}
+
+interface SchemaReference {
+  readonly from: Located;
+  readonly ref: string;
+  readonly url: string;
+  readonly fragment: string;
+}
+
 function walkSchema(walk: Walk, at: Located, inheritedBase: string): void {
   if (!isRecord(at.value) || !markVisited(walk, 'schema', at)) return;
-  const schema = at.value;
-  let base = inheritedBase;
-  const id = own(schema, '$id');
-  if (typeof id === 'string') {
-    base = resolveUrl(id, base) ?? base;
-    walk.embeddedIds.add(base);
+  const id = own(at.value, '$id');
+  const schemaUrl = typeof id === 'string' ? resolveUrl(id, inheritedBase) : undefined;
+  if (schemaUrl !== undefined) walk.embeddedSchemas.set(schemaUrl, at);
+  const base = schemaUrl ?? inheritedBase;
+  for (const keyword of ['$anchor', '$dynamicAnchor']) {
+    const name = own(at.value, keyword);
+    if (typeof name === 'string') walk.anchors.add(`${base}#${name}`);
   }
-  const ref = own(schema, '$ref');
-  if (typeof ref === 'string') walkSchemaReference(walk, at, ref, base);
 
+  const ref = readReference(at);
+  if (ref !== undefined) {
+    walk.schemaReferences.push({ from: at, ref, ...parseReference(ref, base, at) });
+  }
+  for (const schema of childSchemas(at)) walkSchema(walk, schema, base);
+}
+
+function* childSchemas(at: Located): Generator<Located> {
+  if (!isRecord(at.value)) return;
   for (const keyword of subschemas) {
-    const value = own(schema, keyword);
-    if (!isList(value)) {
-      walkSchema(walk, child(at, keyword), base);
-      continue;
+    if (!Object.hasOwn(at.value, keyword)) continue;
+    const schema = child(at, keyword);
+    if (isList(schema.value)) {
+      for (const index of schema.value.keys()) yield child(schema, index);
+    } else {
+      yield schema;
     }
-    for (const index of value.keys()) walkSchema(walk, child(child(at, keyword), index), base);
   }
   for (const keyword of subschemaMaps) {
+    if (!Object.hasOwn(at.value, keyword)) continue;
     const map = child(at, keyword);
     if (!isRecord(map.value)) continue;
-    for (const key of Object.keys(map.value)) walkSchema(walk, child(map, key), base);
+    for (const key of Object.keys(map.value)) yield child(map, key);
   }
 }
 
-// Ajv resolves schema `$ref`s itself. This finds the documents they need
-// and checks that fragments name something.
-function walkSchemaReference(walk: Walk, at: Located, ref: string, base: string): void {
-  const { url, fragment } = parseReference(ref, base, at);
-  if (!walk.documents.has(url)) {
-    if (!walk.missingForSchemas.has(url)) walk.missingForSchemas.set(url, at);
+function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
+  const { url, fragment, from, ref } = reference;
+  // A partial document (e.g. a parameter map) only has a known shape
+  // where we have already walked it.
+  if (!isPointer(fragment) && walk.anchors.has(`${url}#${fragment}`)) return;
+
+  const embedded = walk.embeddedSchemas.get(url);
+  if (embedded === undefined && !walk.documents.has(url)) {
+    walk.onMissing(url, from);
     return;
   }
-  const document = walk.documents.get(url);
+
+  const resource = embedded ?? { url, pointer: '', value: walk.documents.get(url) };
   const target = isPointer(fragment)
-    ? { url, pointer: fragment, value: evaluatePointer(document, fragment) }
-    : resolveAnchor({ url, pointer: '', value: document }, fragment);
+    ? resolvePointer(resource, fragment)
+    : resolveAnchor(resource, fragment);
   if (target === undefined || target.value === undefined) {
-    // Under an `$id`, the fragment is relative to that schema; leave it to Ajv.
-    if (base === at.url) walk.onUnresolved(unresolvedError(at, ref));
+    walk.onUnresolved(unresolvedError(from, ref));
     return;
   }
+  const document = walk.documents.get(target.url);
   walkSchema(walk, target, resolveSchemaBase(document, target));
+}
+
+function resolvePointer(resource: Located, pointer: string): Located {
+  return {
+    url: resource.url,
+    pointer: resource.pointer + pointer,
+    value: evaluatePointer(resource.value, pointer),
+  };
 }
 
 /**
@@ -448,19 +384,40 @@ function resolveSchemaBase(document: unknown, at: Located): string {
   return base;
 }
 
-/**
- * Finds the schema whose `$anchor` or `$dynamicAnchor` is `name`. As Ajv
- * does, it looks anywhere in the document but inside a nested `$id`, whose
- * anchors are its own.
- */
-function resolveAnchor(at: Located, name: string): Located | undefined {
-  if (!isRecord(at.value) && !isList(at.value)) return undefined;
-  if (isRecord(at.value)) {
-    if (at.pointer !== '' && typeof own(at.value, '$id') === 'string') return undefined;
-    if (own(at.value, '$anchor') === name || own(at.value, '$dynamicAnchor') === name) return at;
+// An external resource can be a standalone schema or an OpenAPI document.
+// Search only schema positions so literal data cannot supply an anchor.
+function resolveAnchor(resource: Located, name: string): Located | undefined {
+  const direct = findSchemaAnchor(resource, name);
+  if (direct !== undefined || resource.pointer !== '') return direct;
+  for (const schema of documentSchemas(resource, 'document')) {
+    if (hasSchemaId(schema)) continue;
+    const target = findSchemaAnchor(schema, name);
+    if (target !== undefined) return target;
   }
-  for (const key of Object.keys(at.value)) {
-    const found = resolveAnchor(child(at, key), name);
+  return undefined;
+}
+
+function* documentSchemas(at: Located, shape: Shape): Generator<Located> {
+  if (shape === 'schema') {
+    yield at;
+    return;
+  }
+  if (isReference(at.value)) return;
+  for (const [field, fieldShape] of childFields(at, shape)) {
+    yield* documentSchemas(field, fieldShape);
+  }
+}
+
+function hasSchemaId(at: Located): boolean {
+  return isRecord(at.value) && typeof own(at.value, '$id') === 'string';
+}
+
+function findSchemaAnchor(at: Located, name: string): Located | undefined {
+  if (!isRecord(at.value)) return undefined;
+  if (own(at.value, '$anchor') === name || own(at.value, '$dynamicAnchor') === name) return at;
+  for (const schema of childSchemas(at)) {
+    if (hasSchemaId(schema)) continue;
+    const found = findSchemaAnchor(schema, name);
     if (found !== undefined) return found;
   }
   return undefined;
@@ -477,20 +434,31 @@ function resolveReferenceChain(
 ): Located | undefined {
   const seen = new Set<string>();
   let current: Located | undefined = at;
-  while (current !== undefined && isReference(current.value)) {
+  while (current !== undefined) {
+    const ref = readReference(current);
+    if (ref === undefined) return current;
     if (kind === 'pathItem') checkPathItemSiblings(current);
     const here = formatLocation(current);
     if (seen.has(here)) throw cycleError(current);
     seen.add(here);
-    current = resolveReferenceTarget(references, current);
+    current = resolveReferenceTarget(references, current, ref);
   }
-  return current;
+  return undefined;
 }
 
-/** One step: the value a Reference Object's `$ref` names. */
-function resolveReferenceTarget(references: References, from: Located): Located | undefined {
-  if (!isReference(from.value)) return undefined;
-  const ref = from.value.$ref;
+function readReference(at: Located): string | undefined {
+  if (!isRecord(at.value) || !Object.hasOwn(at.value, '$ref')) return undefined;
+  const ref = at.value.$ref;
+  if (typeof ref === 'string') return ref;
+  const here = formatLocation(at);
+  throw new DocumentError('invalid_reference', here, `${here}: $ref must be a string`);
+}
+
+function resolveReferenceTarget(
+  references: References,
+  from: Located,
+  ref: string,
+): Located | undefined {
   const { url, fragment } = parseReference(ref, from.url, from);
   if (!references.documents.has(url)) {
     references.onMissing(url, from);
@@ -535,7 +503,7 @@ function parseReference(
   }
   const target = parseUrl(ref, base);
   const fragment = target === undefined ? undefined : decodeFragment(target.hash);
-  if (target === undefined || fragment === undefined) {
+  if (target === undefined || fragment === undefined || /~(?![01])/.test(fragment)) {
     throw new DocumentError(
       'invalid_reference',
       formatLocation(from),
@@ -548,18 +516,14 @@ function parseReference(
 
 /** Puts each expanded map in place, copying only the objects on the way to it. */
 function applyExpansions(
-  documents: ReadonlyMap<string, unknown>,
+  documents: Map<string, unknown>,
   expansions: ReadonlyMap<string, Expansion>,
-): ReadonlyMap<string, unknown> {
-  const byUrl = new Map(documents);
-  // Shallower first, so a deeper expansion is copied into the shallower one's result.
-  const ordered = [...expansions.values()].toSorted(
-    (a, b) => parsePointer(a.pointer).length - parsePointer(b.pointer).length,
-  );
+): void {
+  // A parent pointer is always shorter. Apply it before copying in its children.
+  const ordered = [...expansions.values()].toSorted((a, b) => a.pointer.length - b.pointer.length);
   for (const { url, pointer, value } of ordered) {
-    byUrl.set(url, replaceAt(byUrl.get(url), parsePointer(pointer), value));
+    documents.set(url, replaceAt(documents.get(url), parsePointer(pointer), value));
   }
-  return byUrl;
 }
 
 function replaceAt(value: unknown, tokens: readonly string[], replacement: unknown): unknown {

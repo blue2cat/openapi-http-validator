@@ -24,6 +24,7 @@ export function evaluatePointer(document: unknown, pointer: string): unknown {
   for (const token of parsePointer(pointer)) {
     if (Array.isArray(value)) {
       if (!/^(?:0|[1-9]\d*)$/.test(token)) return undefined;
+      if (Number(token) >= value.length || !Object.hasOwn(value, token)) return undefined;
       value = value[Number(token)] as unknown;
     } else if (typeof value === 'object' && value !== null && Object.hasOwn(value, token)) {
       value = Reflect.get(value, token);

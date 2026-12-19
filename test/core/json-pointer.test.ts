@@ -31,6 +31,15 @@ describe('JSON Pointer', () => {
     expect(evaluatePointer(document, '/a/length')).toBeUndefined();
   });
 
+  it('ignores inherited array entries and out-of-range indexes', () => {
+    const list: unknown[] = [];
+    list.length = 1;
+    Object.setPrototypeOf(list, { 0: 'inherited' });
+    Object.defineProperty(list, '4294967295', { value: 'outside' });
+    expect(evaluatePointer(list, '/0')).toBeUndefined();
+    expect(evaluatePointer(list, '/4294967295')).toBeUndefined();
+  });
+
   it('percent-encodes a pointer for a URI fragment', () => {
     expect(encodePointerFragment('/~1a b/c%d#')).toBe('/~1a%20b/c%25d%23');
     expect(encodePointerFragment('')).toBe('');

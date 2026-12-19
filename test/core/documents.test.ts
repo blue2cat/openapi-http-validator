@@ -224,6 +224,61 @@ describe('loadDocuments', () => {
     expect(calls).toEqual(['https://example.com/api/needed.yaml']);
   });
 
+  it.each([
+    ['#/missing', 'invalid local pointer'],
+    ['#missing', 'missing local anchor'],
+    ['other.json#/missing', 'missing external pointer'],
+  ])('checks %s under a schema $id (%s)', async (ref) => {
+    const schema = { $id: 'embedded.json', $ref: ref };
+    const root = spec({ components: { schemas: { A: schema } } });
+    const { readDocument } = reader({ 'https://example.com/api/other.json': {} });
+    await expect(loadDocuments(root, { baseUrl: base, readDocument })).rejects.toMatchObject({
+      code: 'unresolved_reference',
+      location: `${base}#/components/schemas/A`,
+    });
+  });
+
+  it('resolves pointers and anchors relative to an embedded schema declared later', async () => {
+    const schemas = {
+      ByPointer: { $ref: 'pet.json#/$defs/Name' },
+      ByAnchor: { $ref: 'pet.json#Name' },
+      Pet: { $id: 'pet.json', $defs: { Name: { $anchor: 'Name', type: 'string' } } },
+    };
+    await expect(
+      loadDocuments(spec({ components: { schemas } }), { baseUrl: base }),
+    ).resolves.toBeDefined();
+  });
+
+  it('ignores anchors in example data and extensions', async () => {
+    const literal = { $anchor: 'Pet', $ref: 'unexpected.json' };
+    const schemas = {
+      A: { example: literal, default: literal, 'x-extra': literal, $ref: '#Pet' },
+      B: { properties: { example: { $anchor: 'Pet', $ref: 'needed.json' } } },
+    };
+    const { calls, readDocument } = reader({ 'https://example.com/api/needed.json': {} });
+    await loadDocuments(spec({ components: { schemas } }), { baseUrl: base, readDocument });
+    expect(calls).toEqual(['https://example.com/api/needed.json']);
+  });
+
+  it.each([false, null, 42, '#/components/schemas/bad~2', '#/%ZZ'])(
+    'rejects a malformed schema $ref %j',
+    async (ref) => {
+      const schemas = { A: { $ref: ref }, 'bad~2': {} };
+      await expect(loadDocuments(spec({ components: { schemas } }))).rejects.toMatchObject({
+        code: 'invalid_reference',
+        location: `${ROOT_URN}#/components/schemas/A`,
+      });
+    },
+  );
+
+  it('rejects a non-string $ref in a Reference Object', async () => {
+    const root = spec({ components: { parameters: { id: { $ref: null } } } });
+    await expect(loadDocuments(root)).rejects.toMatchObject({
+      code: 'invalid_reference',
+      location: `${ROOT_URN}#/components/parameters/id`,
+    });
+  });
+
   it('treats a $ref to a schema $id as internal', async () => {
     const root = spec({
       components: {
@@ -304,6 +359,16 @@ describe('loadDocuments', () => {
       'https://example.com/api/shared.yaml',
       'https://example.com/api/tag.yaml',
     ]);
+  });
+
+  it('recognizes anchors inside a parameter loaded from a partial document', async () => {
+    const root = spec({ paths: pathParameter('params.yaml#/id') });
+    const schema = { $defs: { Id: { $anchor: 'Id', type: 'integer' } }, $ref: '#Id' };
+    const { calls, readDocument } = reader({
+      'https://example.com/api/params.yaml': { id: { name: 'id', in: 'path', schema } },
+    });
+    await loadDocuments(root, { baseUrl: base, readDocument });
+    expect(calls).toEqual(['https://example.com/api/params.yaml']);
   });
 
   it('rejects an anchor that names nothing in its document', async () => {
