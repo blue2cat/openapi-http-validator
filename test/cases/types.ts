@@ -31,6 +31,7 @@ export interface Case {
 
 /** Without it, the validator is on the app and one handler answers every request. */
 export interface ExpressSetup {
+  readonly operationHandlers?: 'default' | 'module';
   readonly fileUploader?: boolean;
   /** Send a second request through the same middleware after a failed spec load. */
   readonly loadFailure?: boolean;
