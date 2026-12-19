@@ -174,6 +174,17 @@ describe('createValidator', () => {
     });
   });
 
+  it('reports a lone surrogate in a property name as a document error', async () => {
+    const schema = { type: 'object', properties: { '\ud800': { type: 'string' } } };
+    const source = withContent({ 'application/json': { schema } });
+
+    await expect(createValidator(source, { requests: false })).resolves.toBeDefined();
+    await expect(createValidator(source)).rejects.toMatchObject({
+      code: 'schema_compilation_failed',
+      pointer: '/paths/~1pets~1{id}/post/requestBody/content/application~1json/schema',
+    });
+  });
+
   it('ignores a charset parameter on a declared JSON media type', async () => {
     const validator = await createValidator(withContent({ 'application/json; charset=UTF-8': {} }));
     const bare = { ...request, headers: { 'Content-Type': 'application/json' } };

@@ -31,5 +31,7 @@ export function evaluatePointer(document: unknown, pointer: string): unknown {
 
 /** Encodes a pointer for use in a URL fragment. The caller supplies the `#`. */
 export function encodePointerFragment(pointer: string): string {
-  return pointer.split('/').map(encodeURIComponent).join('/');
+  // encodeURIComponent throws on a lone surrogate, which a JSON key can contain.
+  const wellFormed = pointer.toWellFormed();
+  return wellFormed.split('/').map(encodeURIComponent).join('/');
 }

@@ -44,4 +44,8 @@ describe('JSON Pointer', () => {
     expect(encodePointerFragment('/~1a b/c%d#')).toBe('/~1a%20b/c%25d%23');
     expect(encodePointerFragment('')).toBe('');
   });
+
+  it('encodes a lone surrogate as the replacement character instead of throwing', () => {
+    expect(encodePointerFragment('/a\ud800')).toBe('/a%EF%BF%BD');
+  });
 });
