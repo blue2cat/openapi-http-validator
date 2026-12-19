@@ -1804,6 +1804,266 @@
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
+  "security.anonymous": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.attempted-scheme": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.basic-required": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.bearer-required": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.combined-basic": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.combined-credentials": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.combined-missing-bearer": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.combined-missing-key": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.combined-valid": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.cookie-alone": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.cookie-and-basic": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.cookie-async-false": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.cookie-required": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.disabled-basic": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.disabled-bearer": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.disabled-public": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.forbidden-before-query": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-anonymous": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-method": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-missing": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-path": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-query": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-query-extra": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-query-optional": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.global-valid": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.handler-async-false": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.handler-false": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.handler-rejects": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.handler-throws": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.handlers-public": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.malformed-basic": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.malformed-bearer": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.missing-basic": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.missing-bearer": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.missing-handler": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.missing-key": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.oauth-forbidden": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.oauth-scopes": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.openid-scopes": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.optional-key": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.override-anonymous": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.override-bearer": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.override-empty": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.override-missing": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.public": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.query-forbidden": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.query-key": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.search-key": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.unauthorized-before-query": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.unknown-path": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.valid-bearer": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "security.valid-key": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
   "serialized.defaults": {
     "core": "fail",
     "eov-express4": "pass",

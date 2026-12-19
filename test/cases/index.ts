@@ -14,12 +14,14 @@ import { serverCases } from './routing/servers.ts';
 import { specialCharacterCases } from './routing/special-characters.ts';
 import { wildcardCases } from './routing/wildcards.ts';
 import { schemaCases } from './schemas.ts';
+import { securityCases } from './security-cases.ts';
 import type { Case } from './types.ts';
 
 export const cases: readonly Case[] = [
   ...documentsCases,
   ...responsesCases,
   ...accessCases,
+  ...securityCases,
   ...bodyCases,
   ...schemaCases,
   ...petstoreCases,
