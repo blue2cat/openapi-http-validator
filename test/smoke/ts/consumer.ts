@@ -11,10 +11,10 @@ import {
   type ValidationIssue,
   type Validator,
   type ValidatorOptions,
-} from 'oapi-validator';
-import * as express from 'oapi-validator/express';
-import * as fetchAdapter from 'oapi-validator/fetch';
-import * as hono from 'oapi-validator/hono';
+} from 'openapi-http-validator';
+import * as express from 'openapi-http-validator/express';
+import * as fetchAdapter from 'openapi-http-validator/fetch';
+import * as hono from 'openapi-http-validator/hono';
 
 const issue: ValidationIssue = {
   in: 'query',

@@ -1,7 +1,6 @@
 {
-  "name": "oapi-validator",
+  "name": "openapi-http-validator",
   "version": "0.0.0",
-  "private": true,
   "keywords": [
     "bun",
     "deno",

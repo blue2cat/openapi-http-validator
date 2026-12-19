@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-import * as esm from 'oapi-validator';
+import * as esm from 'openapi-http-validator';
 
-const cjs = createRequire(import.meta.url)('oapi-validator');
+const cjs = createRequire(import.meta.url)('openapi-http-validator');
 assert.notEqual(esm.ValidationError, cjs.ValidationError, 'expected two separate copies');
 
 const fromCjs = new cjs.ValidationError(400, []);

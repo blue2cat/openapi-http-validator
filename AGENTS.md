@@ -1,10 +1,11 @@
 # Agent instructions
 
-Spec-first OpenAPI request and response validation for Node.js, Bun, Deno and
-Cloudflare Workers: a framework-agnostic core plus adapters for Express and
-for Fetch (with a Hono wrapper). It is meant to replace
+`openapi-http-validator` provides spec-first OpenAPI request and response
+validation for Node.js, Bun, Deno and Cloudflare Workers. It has a
+framework-agnostic core and adapters for Express and Fetch (with a Hono
+wrapper). It is meant to replace
 [express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
-(EOV). `oapi-validator` is a working name.
+(EOV).
 
 Status: early. The public types are in `src/core/types.ts` and
 `src/core/errors.ts`; `createValidator` in `src/core/validator.ts` is a stub
