@@ -35,7 +35,9 @@ Read the [current limits](#current-limits) before using it.
 Call `createValidator` once at startup. It checks the document, resolves
 references and compiles the routes and request schemas. Pass a document
 object. For external references, supply a `baseUrl` and a `readDocument`
-function that restricts which locations the document can access.
+function that restricts which locations the document can access. A
+relative `$ref` also needs `baseUrl`, and so does any `$ref` inside a schema
+whose `$id` is relative.
 
 ```ts
 import { createValidator } from 'openapi-http-validator';

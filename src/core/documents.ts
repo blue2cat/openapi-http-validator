@@ -473,7 +473,14 @@ function walkSchemaEntry(
   walkSchema(walk, at, context);
 }
 
-function walkSchema(walk: Walk, at: Located, context: { version: Version; base: string }): void {
+interface SchemaScope {
+  readonly version: Version;
+  readonly base: string;
+  /** A relative `$id` that `base` can't resolve, such as one without `baseUrl`. */
+  readonly unresolvedId?: string | undefined;
+}
+
+function walkSchema(walk: Walk, at: Located, context: SchemaScope): void {
   const { version } = context;
   if (!isRecord(at.value) || !markVisited(walk, 'schema', at, version)) {
     return;
@@ -481,12 +488,16 @@ function walkSchema(walk: Walk, at: Located, context: { version: Version; base: 
 
   const ref = readReference(at);
   let base = context.base;
+  let unresolvedId = context.unresolvedId;
   if (version === '3.1') {
     const id = own(at.value, '$id');
     if (typeof id === 'string') {
       const url = resolveUrl(id, base);
-      if (url !== undefined) {
+      if (url === undefined) {
+        unresolvedId = id;
+      } else {
         base = url;
+        unresolvedId = undefined;
         registerSchema(walk, base, at);
       }
     }
@@ -502,20 +513,45 @@ function walkSchema(walk: Walk, at: Located, context: { version: Version; base: 
         version,
         from: at,
         ref: dynamic,
-        ...parseReference(dynamic, base, at),
+        ...parseSchemaReference(dynamic, { version, base, unresolvedId }, at),
       });
     }
   }
   if (ref !== undefined) {
-    walk.schemaReferences.push({ version, from: at, ref, ...parseReference(ref, base, at) });
+    const target = parseSchemaReference(ref, { version, base, unresolvedId }, at);
+    walk.schemaReferences.push({ version, from: at, ref, ...target });
     if (version === '3.0') {
       return;
     }
   }
 
   for (const schema of childSchemas(at)) {
-    walkSchema(walk, schema, { version, base });
+    walkSchema(walk, schema, { version, base, unresolvedId });
   }
+}
+
+// The compiler resolves a relative reference against the schema's `$id`.
+// When that `$id` can't be resolved here, neither can the reference.
+function parseSchemaReference(
+  ref: string,
+  scope: SchemaScope,
+  from: Located,
+): { readonly url: string; readonly fragment: string } {
+  const { unresolvedId } = scope;
+  if (unresolvedId === undefined || parseUrl(ref) !== undefined) {
+    return parseReference(ref, scope.base, from);
+  }
+
+  const here = formatLocation(from);
+  const problem = `${here}: the $ref '${ref}' is relative to the $id '${unresolvedId}'`;
+  if (scope.base === ROOT_URN) {
+    throw new DocumentError('missing_base_url', here, `${problem}, which needs the baseUrl option`);
+  }
+  throw new DocumentError(
+    'invalid_reference',
+    here,
+    `${problem}, which doesn't resolve against ${scope.base}`,
+  );
 }
 
 function registerSchema(walk: Walk, url: string, at: Located): void {
