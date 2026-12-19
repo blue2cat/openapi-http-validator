@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a new capability or a change in behavior.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the use case and any workarounds you use today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should the validator behave?
+      description: A small OpenAPI example or proposed API call can help illustrate the change.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility considerations
+      description: Mention relevant runtimes, frameworks or behavior you rely on in express-openapi-validator.
