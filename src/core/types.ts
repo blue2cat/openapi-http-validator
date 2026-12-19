@@ -155,7 +155,7 @@ export interface HttpRequest {
   /** Without the leading `?`, still percent-encoded. */
   readonly query?: string;
   readonly headers?: HeaderValues;
-  /** Cookies already parsed by the framework. When absent, they're read from the `Cookie` header. */
+  /** Cookies already parsed by the framework. The core doesn't read the `Cookie` header. */
   readonly cookies?: Readonly<Record<string, string>>;
   /** Parsed input only. Omitted or undefined means absent. JSON null is a present body. */
   readonly body?: unknown;
