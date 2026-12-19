@@ -115,7 +115,7 @@
     "publint": "^0.3.25",
     "supertest": "^7.3.2",
     "tsdown": "^0.23.10",
-    "tsrs": "7.1.0-rc.4",
+    "tsrs": "7.1.0-rc.5",
     "typescript": "^7.0.2",
     "typescript-5.0": "npm:typescript@~5.0.4",
     "vitest": "^5.1.2",
