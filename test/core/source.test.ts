@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+
+import { loadSource } from '../../src/core/source.ts';
+import { deepFreeze } from '../parity/helpers.ts';
+
+const baseUrl = 'https://example.org/api.yaml';
+const info = { title: 'API', version: '1' };
+const root = { openapi: '3.1.0', info, paths: {} };
+const draft = 'https://json-schema.org/draft/2020-12/schema';
+
+function withSchema(schema: unknown, openapi = '3.1.0') {
+  return deepFreeze({ ...root, openapi, components: { schemas: { Unused: schema } } });
+}
+
+describe('source validation', () => {
+  it.each(['3.0.4', '3.1.1'])('accepts a %s document without changing it', async (openapi) => {
+    const spec = withSchema({ type: 'string', example: { $schema: 'literal' } }, openapi);
+
+    const documents = await loadSource(spec, { baseUrl });
+
+    expect(documents.sources.get(baseUrl)).toBe(spec);
+  });
+
+  it('checks 3.0 bounds before a conversion could make them valid', async () => {
+    const schema = { type: 'integer', exclusiveMinimum: 3 };
+    const spec = withSchema(schema, '3.0.3');
+
+    await expect(loadSource(spec, { baseUrl })).rejects.toMatchObject({
+      code: 'invalid_document',
+      url: baseUrl,
+      pointer: '/components/schemas/Unused/exclusiveMinimum',
+    });
+  });
+
+  it('accepts a numeric exclusiveMinimum in 3.1', async () => {
+    const spec = withSchema({ type: 'integer', exclusiveMinimum: 3 });
+
+    await expect(loadSource(spec)).resolves.toBeDefined();
+  });
+
+  it('checks unused 3.1 Schema Objects beyond the document schema', async () => {
+    const spec = withSchema({ properties: { 'a/b~': { type: 'bad' } } });
+
+    await expect(loadSource(spec)).rejects.toMatchObject({
+      code: 'invalid_schema',
+      pointer: '/components/schemas/Unused/properties/a~1b~0/type',
+    });
+  });
+
+  it('applies the OpenAPI vocabulary only in the OpenAPI dialect', async () => {
+    const spec = withSchema({ discriminator: {} });
+
+    await expect(loadSource(spec)).rejects.toMatchObject({
+      code: 'invalid_schema',
+      pointer: '/components/schemas/Unused/discriminator/propertyName',
+    });
+  });
+
+  it('allows a document to select plain draft 2020-12', async () => {
+    const spec = withSchema({ discriminator: {} });
+
+    await expect(loadSource({ ...spec, jsonSchemaDialect: draft })).resolves.toBeDefined();
+  });
+
+  it('inherits the schema dialect in nested schemas', async () => {
+    const spec = withSchema({ $schema: draft, items: { discriminator: {} } });
+
+    await expect(loadSource(spec)).resolves.toBeDefined();
+  });
+
+  it.each([
+    { spec: { openapi: '3.2.0' }, code: 'unsupported_version', pointer: '/openapi' },
+    { spec: { openapi: '3.1.no' }, code: 'unsupported_version', pointer: '/openapi' },
+    {
+      spec: { ...root, jsonSchemaDialect: 'custom' },
+      code: 'unsupported_dialect',
+      pointer: '/jsonSchemaDialect',
+    },
+    {
+      spec: withSchema({ items: { $schema: 'custom' } }),
+      code: 'unsupported_dialect',
+      pointer: '/components/schemas/Unused/items/$schema',
+    },
+  ])('rejects $pointer even without optional checks', async ({ spec, code, pointer }) => {
+    await expect(loadSource(spec, { baseUrl, validateSpec: false })).rejects.toMatchObject({
+      code,
+      url: baseUrl,
+      pointer,
+    });
+  });
+
+  it('skips document checks when validateSpec is false', async () => {
+    await expect(loadSource({ openapi: '3.1.0' }, { validateSpec: false })).resolves.toBeDefined();
+  });
+
+  it('reports pattern compilation errors even when validateSpec is false', async () => {
+    const spec = withSchema({ pattern: '[' });
+
+    const result = loadSource(spec, { validateSpec: false });
+
+    await expect(result).rejects.toMatchObject({
+      code: 'schema_compilation_failed',
+      pointer: '/components/schemas/Unused/pattern',
+    });
+    await expect(result).rejects.toHaveProperty('cause', expect.any(SyntaxError));
+  });
+
+  it('reports the original document before loading external references', async () => {
+    const spec = { openapi: '3.1.0', components: { schemas: { A: { $ref: 'missing.yaml' } } } };
+
+    await expect(loadSource(spec, { baseUrl })).rejects.toMatchObject({
+      code: 'invalid_document',
+      pointer: '/info',
+    });
+  });
+
+  it.each(['3.0.3', '3.1.0'])(
+    'checks a referenced parameter in a partial file under %s',
+    async (openapi) => {
+      const parameters = { Id: { $ref: 'params.yaml#/Id' } };
+      const spec = { ...root, openapi, components: { parameters } };
+      const parameter = { name: 'id', in: 'query', schema: { type: 'integer' } };
+      const readDocument = async () => ({ Id: parameter, unrelated: 123 });
+
+      await expect(loadSource(spec, { baseUrl, readDocument })).resolves.toBeDefined();
+
+      const invalid = async () => ({ Id: { ...parameter, name: 42 } });
+
+      await expect(loadSource(spec, { baseUrl, readDocument: invalid })).rejects.toMatchObject({
+        code: 'invalid_document',
+        url: 'https://example.org/params.yaml',
+        pointer: '/Id/name',
+      });
+    },
+  );
+
+  it('checks unused schemas in a referenced OpenAPI document', async () => {
+    const spec = withSchema({ $ref: 'api-2.yaml#/components/schemas/Used' });
+    const schemas = { Used: true, Unused: { type: 'invalid' } };
+    const readDocument = async () => ({
+      ...root,
+      jsonSchemaDialect: 'https://spec.openapis.org/oas/3.1/dialect/2024-11-10',
+      components: { schemas },
+    });
+
+    await expect(loadSource(spec, { baseUrl, readDocument })).rejects.toMatchObject({
+      code: 'invalid_schema',
+      url: 'https://example.org/api-2.yaml',
+      pointer: '/components/schemas/Unused/type',
+    });
+  });
+
+  it('preserves read failures with the external source location', async () => {
+    const spec = withSchema({ $ref: 'missing.yaml' });
+    const cause = new Error();
+    const readDocument = () => Promise.reject(cause);
+
+    await expect(
+      loadSource(spec, { baseUrl, readDocument, validateSpec: false }),
+    ).rejects.toMatchObject({
+      code: 'read_failed',
+      url: 'https://example.org/missing.yaml',
+      pointer: '',
+      cause,
+    });
+  });
+
+  it('reports a standalone schema at its own URL', async () => {
+    const spec = withSchema({ $ref: 'model.yaml' });
+    const invalid = { type: 'unknown' };
+    const readDocument = async () => invalid;
+
+    await expect(loadSource(spec, { baseUrl, readDocument })).rejects.toMatchObject({
+      code: 'invalid_schema',
+      url: 'https://example.org/model.yaml',
+      pointer: '/type',
+    });
+  });
+
+  it('keeps the unexpanded source when compatibility is enabled', async () => {
+    const spec = withSchema({ type: 'integer' });
+    const original = { ...root, components: { schemas: { $ref: 'models.yaml' } } };
+    const readDocument = async () => spec.components.schemas;
+
+    const documents = await loadSource(original, {
+      baseUrl,
+      readDocument,
+      inheritMaps: true,
+      validateSpec: false,
+    });
+
+    expect(documents.sources.get(baseUrl)).toBe(original);
+    expect(documents.byUrl.get(baseUrl)).not.toBe(original);
+  });
+});

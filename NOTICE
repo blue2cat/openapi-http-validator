@@ -1,0 +1,12 @@
+OpenAPI schemas
+Copyright The OpenAPI Initiative, licensed under the Apache License, Version 2.0
+(see LICENSE-APACHE).
+
+https://spec.openapis.org/oas/3.0/schema/2024-10-18
+https://spec.openapis.org/oas/3.1/schema/2026-11-05
+https://spec.openapis.org/oas/3.1/meta/2024-11-10
+
+The JSON files have been reformatted. In the 3.1 document schema, references
+to the dynamic anchor #meta are bound to #/$defs/schema because Ajv otherwise
+falls back to the document root. Schema Objects are checked separately so
+their dialect can vary.
