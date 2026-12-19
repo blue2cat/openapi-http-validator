@@ -1,5 +1,3 @@
-// `pnpm parity:coverage`: lists the EOV tests that no case ports and no
-// `dropped` entry explains. It fails until porting is finished.
 import { cases, dropped } from '../cases/index.ts';
 import inventory from './eov-tests.json' with { type: 'json' };
 

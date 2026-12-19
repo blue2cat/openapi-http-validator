@@ -16,7 +16,7 @@ import {
   type WireRequest,
 } from '../helpers.ts';
 
-/** Runs a case on the core directly, with no HTTP. Specs, options and requests are deep-frozen. */
+/** Runs a case on the core, with no HTTP. Deep-freezes specs, options and requests. */
 export async function runCore(c: Case): Promise<Outcome> {
   const url = fixtureUrl(c.spec);
   const spec = deepFreeze(await loadDocument(url));
@@ -80,7 +80,7 @@ function toExpected({ in: location, path, code }: ValidationIssue): ExpectedIssu
   return { in: location, path, code };
 }
 
-// Parses the body as the body parsers in the EOV runner's app would.
+// Parses as the EOV runner's body parsers would.
 function parseBody({ headers, body }: WireRequest): unknown {
   if (body === undefined) return undefined;
   const type = headers['content-type']?.split(';')[0]?.trim().toLowerCase() ?? '';

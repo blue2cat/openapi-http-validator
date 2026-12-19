@@ -1,4 +1,3 @@
-// `pnpm parity:update`: runs the parity suite and rewrites the ledger from the results.
 import { startVitest } from 'vitest/node';
 
 import { runnerNames } from '../cases/types.ts';
@@ -29,6 +28,6 @@ if (problems.length > 0 || Object.keys(after).length === 0) {
   for (const name of runnerNames) {
     console.log(`${name}: ${countPassing(before, name)} → ${countPassing(after, name)} pass`);
   }
-  // The run itself fails whenever a case does; that's expected here.
+  // Failing cases fail the vitest run; that's expected here.
   process.exitCode = 0;
 }

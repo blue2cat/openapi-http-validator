@@ -1,5 +1,4 @@
-// An app can load both the ESM and the CJS copy (the "dual package hazard").
-// Each must recognize the other's errors.
+// Dual package hazard: the ESM and CJS copies must recognize each other's errors.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 

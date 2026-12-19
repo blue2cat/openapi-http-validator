@@ -1,10 +1,6 @@
-// Nothing here may mention a framework, a Node API or the JSON Schema engine.
 import type { ValidationError } from './errors.ts';
 
-/**
- * Top-level fields of an OpenAPI 3.0 or 3.1 document. Their contents are
- * checked at runtime when the validator is created, not by the type system.
- */
+/** Top-level fields of an OpenAPI 3.0 or 3.1 document. Their contents are checked at runtime. */
 export interface OpenApiDocumentFields {
   readonly openapi: string;
   readonly info?: unknown;
@@ -20,23 +16,18 @@ export interface OpenApiDocumentFields {
 }
 
 /**
- * An OpenAPI 3.0 or 3.1 document. Object literals are checked against
- * {@link OpenApiDocumentFields}, so a misspelled top-level key is a type
- * error. Documents typed by other libraries, such as `openapi-types`, only
- * need an `openapi` string.
+ * An OpenAPI 3.0 or 3.1 document. A misspelled top-level key in an object
+ * literal is a type error; documents typed by other libraries only need an
+ * `openapi` string.
  */
 export type OpenApiDocument = OpenApiDocumentFields | { readonly openapi: string };
 
-/** Options for `createValidator`. The validator never modifies them. */
 export interface ValidatorOptions {
   /** URL of the document itself. Relative external `$ref`s resolve against it. */
   readonly baseUrl?: string;
   /**
-   * Loads a document that the spec references by URL, such as
-   * `./schemas/pet.yaml`, and returns it parsed. Called at most once per URL,
-   * while the validator is created.
-   *
-   * Without it, an external `$ref` is an error.
+   * Loads and parses a document that an external `$ref` points to. Called at
+   * most once per URL. Without it, an external `$ref` is an error.
    */
   readonly readDocument?: (url: string) => Promise<unknown>;
   /** Check the document against the official OpenAPI schema. Default `true`. */
@@ -45,8 +36,8 @@ export interface ValidatorOptions {
   /** Requests whose path matches are passed through without any checks. */
   readonly ignorePaths?: RegExp | ((path: string) => boolean);
   /**
-   * Pass through requests that match no documented path or method, instead
-   * of failing them with 404 or 405. Default `false`.
+   * Pass through undocumented paths and methods instead of failing with 404
+   * or 405. Default `false`.
    */
   readonly ignoreUndocumented?: boolean;
   /** Match paths case-sensitively. Default `true`. */
@@ -54,8 +45,8 @@ export interface ValidatorOptions {
   /** Treat `/pets/` and `/pets` as different paths. Default `false`. */
   readonly strictTrailingSlash?: boolean;
   /**
-   * Allow the non-standard wildcard templates `{name}*`, `{name}(*)` and
-   * `*name`, which match the rest of the path. Default `false`.
+   * Allow the non-standard templates `{name}*`, `{name}(*)` and `*name`,
+   * which match the rest of the path. Default `false`.
    */
   readonly wildcardPaths?: boolean;
 
@@ -66,43 +57,39 @@ export interface ValidatorOptions {
   /** Check that requests carry the credentials the document requires. Default `true`. */
   readonly security?: boolean | SecurityOptions;
 
-  /** Extra formats, or replacements for built-in ones, keyed by format name. */
+  /** Custom formats by name. They can replace built-in ones. */
   readonly formats?: Readonly<Record<string, FormatCheck>>;
   /**
-   * Check `format` keywords. `'fast'` (the same as `true`) uses simpler,
-   * quicker checks for formats such as `date-time` and `email`; `'full'`
-   * follows their specifications exactly. Default `'fast'`.
+   * Check `format` keywords. `'fast'` (or `true`) uses simpler checks for
+   * formats such as `date-time`; `'full'` follows their specs exactly.
+   * Default `'fast'`.
    */
   readonly validateFormats?: boolean | 'fast' | 'full';
   /** Conversions between strings and richer values, such as `Date`, by format. */
   readonly serDes?: readonly SerDes[];
 }
 
-/** How requests are validated. */
 export interface RequestOptions {
   /**
-   * Accept query parameters that the operation doesn't declare. Default
-   * `false`. An operation can override it with
-   * `x-eov-allow-unknown-query-parameters`.
+   * Accept query parameters the operation doesn't declare. Default `false`.
+   * An operation can override it with `x-eov-allow-unknown-query-parameters`.
    */
   readonly allowUnknownQueryParameters?: boolean;
   /**
-   * Convert body values to the types the schema declares, e.g. `"1"` to `1`.
-   * `'array'` also wraps a single value in an array where the schema expects
-   * one. Default `false`. Parameters are always converted, since they arrive
-   * as strings.
+   * Convert body values to the declared types, e.g. `"1"` to `1`; `'array'`
+   * also wraps a lone value where an array is expected. Default `false`.
+   * Parameters are always converted.
    */
   readonly coerceBody?: boolean | 'array';
   /** Remove disallowed properties instead of rejecting the request. See {@link RemoveAdditional}. */
   readonly removeAdditional?: RemoveAdditional;
   /**
-   * Report every issue instead of stopping at the first. Default `false`.
-   * Costly on large invalid inputs, so avoid it for untrusted traffic.
+   * Report every issue, not just the first. Default `false`. Costly on large
+   * invalid inputs, so avoid it for untrusted traffic.
    */
   readonly allErrors?: boolean;
 }
 
-/** How responses are validated. */
 export interface ResponseOptions {
   /** As {@link RequestOptions.coerceBody}, for response bodies. Default `false`. */
   readonly coerceBody?: boolean | 'array';
@@ -115,40 +102,31 @@ export interface ResponseOptions {
 /**
  * Which properties to remove from a body instead of rejecting it:
  * - `false` (default): none.
- * - `true`: properties a schema doesn't declare, where it sets
- *   `additionalProperties: false`.
- * - `'failing'`: also properties that fail an `additionalProperties` schema.
- * - `'all'`: every property a schema doesn't declare, whatever its
- *   `additionalProperties` says.
- *
- * Removal acts on the validated copy, never on the input.
+ * - `true`: undeclared ones, where the schema sets `additionalProperties: false`.
+ * - `'failing'`: also those that fail an `additionalProperties` schema.
+ * - `'all'`: every undeclared one, whatever `additionalProperties` says.
  */
 export type RemoveAdditional = boolean | 'failing' | 'all';
 
-/** How security requirements are checked. */
 export interface SecurityOptions {
   /**
-   * Functions that authenticate a request, keyed by security scheme name as
-   * in `components.securitySchemes`.
-   *
-   * Without handlers, only presence checks run: an API key, or an
-   * `Authorization` header with the right scheme, must be there. With
-   * handlers, every scheme the document uses needs one.
+   * Authenticators keyed by name in `components.securitySchemes`. Without
+   * them, only the presence of credentials is checked. With them, every
+   * scheme the document uses needs one.
    */
   readonly handlers?: Readonly<Record<string, SecurityHandler>>;
 }
 
 /**
- * Authenticates a request for one security scheme. Return `true` to accept
- * it. Returning `false` fails it with 401; throwing an error that has a
- * numeric `status`, such as 403, fails it with that status.
+ * Authenticates a request for one security scheme. Return `true` to accept,
+ * `false` to fail with 401, or throw an error with a numeric `status`, such
+ * as 403, to fail with that status.
  */
 export type SecurityHandler = (input: SecurityHandlerInput) => boolean | Promise<boolean>;
 
-/** What a {@link SecurityHandler} receives. */
 export interface SecurityHandlerInput {
   readonly request: HttpRequest;
-  /** The security scheme's name, as in `components.securitySchemes`. */
+  /** The scheme's key in `components.securitySchemes`. */
   readonly name: string;
   /** The Security Scheme Object from the document. */
   readonly scheme: Readonly<Record<string, unknown>>;
@@ -158,10 +136,7 @@ export interface SecurityHandlerInput {
   readonly context: unknown;
 }
 
-/**
- * Checks a value against a custom format. A function or RegExp checks
- * strings; the object form also allows numbers.
- */
+/** A custom format. A function or RegExp checks strings; the object form can check numbers. */
 export type FormatCheck =
   | RegExp
   | ((value: string) => boolean)
@@ -170,7 +145,7 @@ export type FormatCheck =
 
 /** Converts values of one `format` between strings and richer types. */
 export interface SerDes {
-  /** The format this applies to, e.g. `date-time`. Only `type: string` schemas are affected. */
+  /** E.g. `date-time`. Applies only to `type: string` schemas. */
   readonly format: string;
   /** Turns a response value into a string, e.g. a `Date` into ISO 8601. Runs before validation. */
   readonly serialize?: (value: unknown) => string;
@@ -178,52 +153,47 @@ export interface SerDes {
   readonly deserialize?: (value: string) => unknown;
 }
 
-/** Header values keyed by name, in any case. The shape Node's `req.headers` has. */
+/** Headers keyed by name in any case, as in Node's `req.headers`. */
 export type HeaderValues = Readonly<Record<string, string | readonly string[] | undefined>>;
 
-/** A request, in the shape the core needs. Adapters build it from the framework's request. */
+/** A request in the shape the core needs. Adapters build it from the framework's request. */
 export interface HttpRequest {
-  /** The HTTP method, in any case. */
+  /** In any case. */
   readonly method: string;
-  /** The URL path without the query string, still percent-encoded, e.g. `/v1/pets/a%20b`. */
+  /** Without the query string, still percent-encoded, e.g. `/v1/pets/a%20b`. */
   readonly path: string;
-  /** The query string without the leading `?`, still percent-encoded. */
+  /** Without the leading `?`, still percent-encoded. */
   readonly query?: string;
   readonly headers?: HeaderValues;
   /** Cookies already parsed by the framework. When absent, they're read from the `Cookie` header. */
   readonly cookies?: Readonly<Record<string, string>>;
-  /** The parsed body: a JSON value, a string, or form fields. `undefined` when there isn't one. */
+  /** The parsed body: a JSON value, a string, or form fields. */
   readonly body?: unknown;
 }
 
-/** A response, in the shape the core needs. */
 export interface HttpResponse {
   readonly status: number;
   readonly headers?: HeaderValues;
-  /** The body before serialization, e.g. the value passed to `res.json()`. `undefined` when there isn't one. */
+  /** The body before serialization, e.g. the value passed to `res.json()`. */
   readonly body?: unknown;
 }
 
-/** An operation in the document. */
 export interface Operation {
-  /** The upper-case HTTP method, e.g. `GET`. */
+  /** Upper-case, e.g. `GET`. */
   readonly method: string;
   /** The path template as written under `paths`, e.g. `/pets/{petId}`. */
   readonly path: string;
   readonly operationId: string | undefined;
-  /**
-   * Media types declared for the request body, in document order. Empty when
-   * there's no request body. Adapters use them to decide how to read the body.
-   */
+  /** Request body media types in document order; empty when there's no body. */
   readonly requestMediaTypes: readonly string[];
   /** The Operation Object from the document. Don't modify it. */
   readonly definition: Readonly<Record<string, unknown>>;
 }
 
 /**
- * Request values that passed validation: converted to the declared types,
- * with defaults filled in. A fresh copy for each request, so it's safe to
- * change. Header names are lower-case.
+ * Request values that passed validation, converted to the declared types
+ * with defaults filled in. A fresh copy per request, so it's safe to change.
+ * Header names are lower-case.
  */
 export interface RequestValues {
   path: Record<string, unknown>;
@@ -237,19 +207,17 @@ export interface RequestValues {
  * Why a request was passed through unchecked:
  * - `'unmanaged'`: its path is outside every base path in `servers`.
  * - `'ignored'`: its path matches `ignorePaths`.
- * - `'undocumented'`: no documented path or method matched, and
- *   `ignoreUndocumented` is on.
+ * - `'undocumented'`: nothing matched, and `ignoreUndocumented` is on.
  */
 export type SkipReason = 'unmanaged' | 'ignored' | 'undocumented';
 
-/** The result of `Validator.match`. */
 export type RouteMatch =
   | {
       readonly kind: 'matched';
       readonly operation: Operation;
-      /** The base path from `servers` that the request matched, e.g. `/v1`. Empty when there's none. */
+      /** The matched base path from `servers`, e.g. `/v1`, or empty. */
       readonly basePath: string;
-      /** Path parameters, percent-decoded but not converted to their declared types. */
+      /** Percent-decoded but not converted to their declared types. */
       readonly pathParams: Readonly<Record<string, string>>;
     }
   | { readonly kind: 'not_found' }
@@ -260,36 +228,33 @@ export type RouteMatch =
     }
   | { readonly kind: 'skipped'; readonly reason: SkipReason };
 
-/** The result of `Validator.validateRequest`. */
 export type RequestResult =
   | {
       readonly kind: 'valid';
       readonly operation: Operation;
-      /** The base path from `servers` that the request matched. Empty when there's none. */
+      /** The matched base path from `servers`, e.g. `/v1`, or empty. */
       readonly basePath: string;
       readonly values: RequestValues;
     }
   | {
       readonly kind: 'invalid';
-      /** `undefined` when no operation matched (404 or 405). */
+      /** `undefined` on a 404 or 405. */
       readonly operation: Operation | undefined;
       readonly error: ValidationError;
     }
   | { readonly kind: 'skipped'; readonly reason: SkipReason };
 
-/** The result of `Validator.validateResponse`. */
 export type ResponseResult =
   | {
       readonly kind: 'valid';
       /**
-       * The body to send: a copy with any `removeAdditional`, `coerceBody` or
-       * `serDes` changes applied, or the original if nothing changed.
+       * The body to send: a copy with `removeAdditional`, `coerceBody` or
+       * `serDes` applied, or the original if nothing changed.
        */
       readonly body: unknown;
     }
   | { readonly kind: 'invalid'; readonly error: ValidationError };
 
-/** Options for one `Validator.validateRequest` call. */
 export interface ValidateRequestOptions {
   /** Passed to security handlers as `context`. */
   readonly context?: unknown;
@@ -299,17 +264,13 @@ export interface ValidateRequestOptions {
 export interface Validator {
   /** Finds the operation for a method and path. Validates nothing. */
   match(method: string, path: string): RouteMatch;
-  /**
-   * Checks a request in the same order as express-openapi-validator: route,
-   * then security, then parameters and body. Never modifies `request`.
-   */
+  /** Checks the route, then security, then parameters and body. Never modifies `request`. */
   validateRequest(request: HttpRequest, options?: ValidateRequestOptions): Promise<RequestResult>;
   /**
-   * Checks a response to an operation that `match` or `validateRequest`
-   * returned. `request` supplies the `Accept` header, used to pick a media
-   * type when the response has no `Content-Type`.
-   *
-   * Throws if the validator was created without `responses`.
+   * Checks a response to an operation from `match` or `validateRequest`.
+   * `request` supplies the `Accept` header, used to pick a media type when
+   * the response has no `Content-Type`. Throws if the validator was created
+   * without `responses`.
    */
   validateResponse(
     operation: Operation,

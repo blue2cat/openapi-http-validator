@@ -11,13 +11,13 @@ export interface Case {
   readonly from: string;
   /** Path under `test/fixtures/`, e.g. `eov/resources/path.params.yaml`. */
   readonly spec: string;
-  /** In this project's names. The EOV runners translate them. */
+  /** In this project's names; the EOV runners translate them. */
   readonly options?: ValidatorOptions;
   readonly request: CaseRequest;
   /** What the handler sends after a valid request. Default: status 200, no body. */
   readonly respond?: CaseResponse;
   readonly expect: Expectation;
-  /** Run only on these runners, e.g. Express only. Default: all. */
+  /** Default: all. */
   readonly runners?: readonly RunnerName[];
   /** Set when we differ from EOV on purpose. The EOV runners check `eov` instead of `expect`. */
   readonly differs?: { readonly reason: string; readonly eov: Expectation };
@@ -77,6 +77,6 @@ export interface Expectation {
   readonly route?: string;
   /** Response headers that must be present, with lower-case names, e.g. `allow`. */
   readonly headers?: Readonly<Record<string, string>>;
-  /** The response body the client receives. Checked only when given. */
+  /** Checked only when given. */
   readonly body?: unknown;
 }

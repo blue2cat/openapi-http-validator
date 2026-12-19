@@ -3,6 +3,7 @@ import type { Case } from '../types.ts';
 
 const spec = 'eov/resources/ignore.paths.yaml';
 const accept = { accept: 'application/json' };
+const expressRunners = ['eov-express4', 'eov-express5'] as const;
 
 const variants: readonly { name: string; describe: string; options: ValidatorOptions }[] = [
   { name: 'regexp', describe: 'ignorePaths as RegExp', options: { ignorePaths: /.*\/hippies$/ } },
@@ -61,15 +62,16 @@ export const ignorePathCases: readonly Case[] = variants.flatMap(
         expect: { status: 400, issues: [{ in: 'query', path: '/id', code: 'required' }] },
       },
       {
-        // EOV's test has no Express route here, so Express answers 404 once validation passes.
-        id: `routing/ignore-paths-${name}-passes-valid-request`,
+        id: `routing/ignore-paths-${name}-unhandled-valid-request`,
         from: within(
           'should return 404 if route is defined in openapi but not express and params are valid',
         ),
         spec,
         options,
         request: { method: 'GET', url: '/v1/route_defined_in_openapi_only?id=123' },
-        expect: { status: 200, validated: { query: { id: 123 } } },
+        expect: { status: 404 },
+        runners: expressRunners,
+        express: { handlerAt: ['/v1/pets/:id'] },
       },
     ];
   },

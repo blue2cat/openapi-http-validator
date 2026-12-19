@@ -13,10 +13,8 @@ const locations = new Map<string, IssueLocation>([
 ]);
 
 /**
- * Turns an error from EOV's middleware into this project's issues. Throws on
- * anything it can't classify, so a port can't silently lose an error. If a
- * later port has to classify by message text, do it here and nowhere else:
- * EOV is pinned, so its wording can't change under us.
+ * Throws on anything it can't classify, so a port can't silently lose an
+ * error. Any matching on message text belongs here: EOV is pinned.
  */
 export function translateEovError(error: unknown): ExpectedIssue[] {
   const status = prop(error, 'status');

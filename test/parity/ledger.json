@@ -34,11 +34,6 @@
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
-  "routing/ignore-paths-function-passes-valid-request": {
-    "core": "fail",
-    "eov-express4": "pass",
-    "eov-express5": "pass"
-  },
   "routing/ignore-paths-function-sees-whole-path": {
     "core": "fail",
     "eov-express4": "pass",
@@ -54,17 +49,17 @@
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
+  "routing/ignore-paths-function-unhandled-valid-request": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
   "routing/ignore-paths-function-validates-path-params": {
     "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-function-validates-query": {
-    "core": "fail",
-    "eov-express4": "pass",
-    "eov-express5": "pass"
-  },
-  "routing/ignore-paths-regexp-passes-valid-request": {
     "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"
@@ -81,6 +76,11 @@
   },
   "routing/ignore-paths-regexp-skips-validation": {
     "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "routing/ignore-paths-regexp-unhandled-valid-request": {
+    "core": "n/a",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

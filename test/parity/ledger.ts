@@ -16,7 +16,7 @@ export function readLedger(): Ledger {
   return ledger;
 }
 
-/** Writes cases in id order and runners in `runnerNames` order, so diffs stay small. */
+/** Sorts cases and runners so diffs stay small. */
 export function writeLedger(ledger: Ledger): void {
   const sorted = Object.fromEntries(
     Object.keys(ledger)

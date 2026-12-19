@@ -8,8 +8,7 @@ import type { Outcome } from './helpers.ts';
 import { readLedger } from './ledger.ts';
 import { appliesTo, isEovRunner, runners } from './runners/index.ts';
 
-// `pnpm parity:update` sets this: every case runs as a plain test, and the
-// script records which ones pass.
+// Set by `pnpm parity:update`, which records which cases pass.
 const updating = process.env.PARITY_UPDATE === '1';
 const ledger = readLedger();
 
@@ -67,8 +66,7 @@ describe('cases', () => {
 
 const parts = ['path', 'query', 'headers', 'cookies', 'body'] as const;
 
-// Picks from the outcome only what the expectation checks, so that one
-// `toEqual` compares everything and a failure shows a single diff.
+// Only what the expectation checks, so one `toEqual` shows a single diff.
 function observed(outcome: Outcome, want: Expectation): object {
   return {
     status: outcome.status,
