@@ -8,7 +8,7 @@ import type {
 } from './core/types.ts';
 import { createValidator } from './core/validator.ts';
 import { loadFileSource } from './file-documents.ts';
-import { bodyError, parseJson, readText, resolveLimit } from './json-body.ts';
+import { bodyError, parseJson, readText, resolveLimit, staleBodyHeaders } from './json-body.ts';
 
 export interface ExpressOptions extends ValidatorOptions {
   readonly apiSpec: OpenApiDocument | string;
@@ -29,6 +29,8 @@ interface Response {
   locals: Record<string, unknown>;
   statusCode: number;
   getHeader(name: string): unknown;
+  setHeader(name: string, value: string): void;
+  removeHeader(name: string): void;
   json: (body?: unknown) => Response;
 }
 type Next = (error?: unknown) => void;
@@ -56,7 +58,9 @@ export function middleware(options: ExpressOptions): Middleware {
     const query = index < 0 ? '' : originalUrl.slice(index + 1);
     const present =
       Number(headers['content-length']) > 0 || headers['transfer-encoding'] !== undefined;
-    const input = { method, path, query, headers, body: present ? request.body : undefined };
+    // Express 4 parsers can leave {} even when they skipped the media type.
+    const body = present && request.readableEnded ? request.body : undefined;
+    const input = { method, path, query, headers, body };
     const readBody = async () => {
       if (request.readableEnded) {
         throw bodyError(400, 'body_consumed');
@@ -65,7 +69,7 @@ export function middleware(options: ExpressOptions): Middleware {
       const text = await readText(stream, limit);
       return parseJson(text);
     };
-    const needsReader = present && request.body === undefined;
+    const needsReader = present && body === undefined;
     const result = await validator.validateRequest(
       input,
       needsReader ? { context: request, readBody } : { context: request },
@@ -131,15 +135,24 @@ function checkJson(response: Response, next: Next, validator: Validator, operati
   response.json = function send(body) {
     response.json = json;
     const type = response.getHeader('content-type');
-    const headers = { 'content-type': typeof type === 'string' ? type : 'application/json' };
+    const headers = typeof type === 'string' ? { 'content-type': type } : {};
     const result = validator.validateResponse(operation, {
       status: response.statusCode,
       headers,
       body,
     });
+    for (const name of staleBodyHeaders) {
+      response.removeHeader(name);
+    }
     if (result.kind === 'invalid') {
+      response.removeHeader('content-type');
+      response.removeHeader('set-cookie');
       next(result.error);
       return response;
+    }
+    const contentType = result.headers['content-type'];
+    if (typeof contentType === 'string') {
+      response.setHeader('content-type', contentType);
     }
     return response.json(result.body);
   };

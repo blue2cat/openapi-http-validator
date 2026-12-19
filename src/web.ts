@@ -7,7 +7,7 @@ import type {
   Operation,
 } from './core/types.ts';
 import { createValidator } from './core/validator.ts';
-import { bodyError, parseJson, readText, resolveLimit } from './json-body.ts';
+import { bodyError, parseJson, readText, resolveLimit, staleBodyHeaders } from './json-body.ts';
 
 export interface WebOptions extends ValidatorOptions {
   /** Maximum request body size in bytes. Defaults to 1 MiB. */
@@ -100,7 +100,11 @@ async function validateResponse(
     return response;
   }
   const outgoing = new Headers(response.headers);
-  for (const name of ['content-length', 'etag', 'content-md5', 'digest']) {
+  const type = result.headers['content-type'];
+  if (typeof type === 'string') {
+    outgoing.set('content-type', type);
+  }
+  for (const name of staleBodyHeaders) {
     outgoing.delete(name);
   }
   return Response.json(result.body, {

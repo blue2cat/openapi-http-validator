@@ -60,6 +60,13 @@ export function compileResponses(
         collectSchemaIssues(issues, check.validate, 'response', '');
         return invalid(issues);
       }
+      if (!type && check.type && body.value !== undefined) {
+        return {
+          kind: 'valid',
+          headers: { ...headers, 'content-type': check.type },
+          body: body.value,
+        };
+      }
       return { kind: 'valid', headers, body: body.value };
     };
   };

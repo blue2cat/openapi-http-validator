@@ -975,12 +975,12 @@
     "eov-express5": "pass"
   },
   "query/allow-unknown": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/allow-unknown-known": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1015,12 +1015,12 @@
     "eov-express5": "pass"
   },
   "query/empty-name": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/empty-name-single-tag": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1040,7 +1040,7 @@
     "eov-express5": "pass"
   },
   "query/known": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

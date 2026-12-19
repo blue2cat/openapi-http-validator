@@ -269,3 +269,16 @@ describe('createValidator', () => {
     await expect(createValidator(spec, { formats: {} })).rejects.toThrow(TypeError);
   });
 });
+
+it('converts both single and repeated form query values to declared arrays', async () => {
+  const schema = { type: 'array', items: { type: 'integer' } };
+  const parameter = { in: 'query', name: 'ids', schema };
+  const post = { ...operation, parameters: [...operation.parameters, parameter] };
+  const validator = await createValidator({ ...spec, paths: { '/pets/{id}': { post } } });
+
+  const single = await validator.validateRequest({ ...request, query: 'ids=2' });
+  const repeated = await validator.validateRequest({ ...request, query: 'ids=2&ids=3' });
+
+  expect(single).toMatchObject({ kind: 'valid', values: { query: { ids: [2] } } });
+  expect(repeated).toMatchObject({ kind: 'valid', values: { query: { ids: [2, 3] } } });
+});

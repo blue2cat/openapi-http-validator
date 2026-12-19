@@ -109,6 +109,9 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   types including concrete `+json` types. Other parameter locations, parameter
   content, other path styles, wildcard media types and non-JSON media types reject
   at startup. Media type names must be unique regardless of case.
+  For form arrays with the default `explode: true`, repeat the name
+  (`?ids=2&ids=3`). A single `?ids=2` also produces an array. Comma-separated
+  arrays and object serialization are unsupported.
   Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.
@@ -154,7 +157,9 @@ and/or `allErrors`. All three default to false. Call
 `validator.validateResponse(result.operation, { status: 201, body })` after a
 valid request. Send the returned `body` on success. Status selection tries
 the exact status, its range and then `default`. Without a content type the
-core uses the single declared type. Invalid responses produce a 500 error.
+core returns the single declared type in the checked headers for a present
+body. The adapters send that type when the handler omits it.
+Invalid responses produce a 500 error.
 Calling the method when disabled or with a foreign operation throws.
 
 ## Adapters
@@ -177,9 +182,11 @@ await validate.ready;
 starts immediately. Requests wait for readiness and failures go to
 `next(error)`. Routes use the original URL including any mount prefix.
 Read validated values from `res.locals.openapi`. The adapter reuses parsed
-input or reads raw JSON. Set `writeBack: true` to replace `req.body`,
-`req.query` and current path parameters. Express can replace `req.params`
-again when entering another router. Response checking covers `res.json()`.
+input after the stream ends or reads raw JSON if a parser skipped it.
+Set `writeBack: true` to replace `req.body`, `req.query` and current path
+parameters. Express can replace `req.params` again when entering another router.
+Response checking covers `res.json()`. On validation failure the adapter clears
+pending cookies before forwarding the error to `next`.
 
 ### Fetch
 
@@ -212,4 +219,5 @@ app.post('/pets/:id', (c) => c.json(c.get('openapi')?.body, 201));
 
 Hono shares the Fetch behavior and reuses cached request data. Read the
 validated copy from `c.get('openapi')`. Hono's `c.req.json()` still reads the
-original JSON from cache.
+original JSON from cache. If response validation fails, headers from the rejected
+response, including cookies, are dropped.

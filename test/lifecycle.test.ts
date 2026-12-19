@@ -196,10 +196,11 @@ it('forwards an invalid Express response once and lets the error handler send JS
   const app = express4();
   app.use(validate);
   app.post('/pets/:id', (_req, res) => {
-    res.status(201).json({});
+    res.cookie('session', 'invalid').status(201).json({});
   });
   app.use(fail);
   const result = await request(app).post(url).send({ name: 'Pip' }).expect(500);
+  expect(result.headers['set-cookie']).toBeUndefined();
   expect(result.body).toMatchObject({
     issues: [{ in: 'response', path: '/name', code: 'required' }],
   });
@@ -240,6 +241,7 @@ it('keeps Hono response errors separate from the original representation', async
   app.use(await createHono(spec, options));
   app.post('*', (context) => {
     context.header('ETag', '"invalid"');
+    context.header('Set-Cookie', 'session=invalid');
     return context.json({}, 201);
   });
   const response = await app.request(url, {
@@ -249,6 +251,7 @@ it('keeps Hono response errors separate from the original representation', async
   });
   expect(response.status).toBe(500);
   expect(response.headers.has('etag')).toBe(false);
+  expect(response.headers.has('set-cookie')).toBe(false);
   await expect(response.json()).resolves.toEqual({
     issues: [{ in: 'response', path: '/name', code: 'required' }],
   });
@@ -291,4 +294,49 @@ it('honors a handler rejection before reading the body', async () => {
     kind: 'invalid',
     error: { status: 403, issues: [{ in: 'header', path: '/authorization', code: 'forbidden' }] },
   });
+});
+
+it('reads JSON skipped by the Express 4 parser despite its empty body placeholder', async () => {
+  const type = 'application/vnd.pet+json';
+  const requestBody = { required: true, content: { [type]: { schema: pet } } };
+  const apiSpec = { ...spec, paths: { '/pets/{id}': { post: { ...post, requestBody } } } };
+  const app = express4();
+  app.use(express4.json());
+  app.use(middleware({ apiSpec, writeBack: true }));
+  app.post('/pets/:id', (req, res) => {
+    res.json(req.body);
+  });
+  app.use(fail);
+
+  const result = await request(app).post(url).type(type).send(data).expect(200);
+  expect(result.body).toEqual({ name: 'Pip' });
+});
+
+it('sends the declared JSON type when a handler omits Content-Type', async () => {
+  const type = 'application/vnd.pet+json';
+  const created = { description: 'Created', content: { [type]: { schema: pet } } };
+  const operation = { ...post, responses: { 201: created } };
+  const apiSpec = { ...spec, paths: { '/pets/{id}': { post: operation } } };
+  const app = express();
+  app.use(middleware({ apiSpec, ...options }));
+  app.post('/pets/:id', (_req, res) => {
+    res.set('ETag', '"old"').status(201).json(output);
+  });
+  app.use(fail);
+  const run = await createFetch(apiSpec, options);
+  const input = new Request('http://localhost' + url, {
+    method: 'POST',
+    headers: { 'content-type': json },
+    body: data,
+  });
+  const bytes = new TextEncoder().encode(data);
+
+  const sent = await request(app).post(url).type(json).send(data).expect(201);
+  const fetched = await run(input, () => new Response(bytes, { status: 201 }));
+
+  expect(sent.type).toBe(type);
+  expect(sent.headers.etag).not.toBe('"old"');
+  expect(sent.body).toEqual({ name: 'Pip' });
+  expect(fetched.headers.get('content-type')).toBe(type);
+  await expect(fetched.json()).resolves.toEqual({ name: 'Pip' });
 });

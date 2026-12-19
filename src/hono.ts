@@ -17,19 +17,26 @@ export async function createMiddleware(
 ): Promise<HonoMiddleware> {
   const run = await compileWeb(spec, options);
   return async (context, next) => {
+    let downstream: Response | undefined;
     const response = await run(
       context.req.raw,
       async (values) => {
         context.set('openapi', values);
         await next();
-        return context.res;
+        downstream = context.res;
+        return downstream;
       },
       context,
       context.req.bodyCache,
     );
-    if (response !== context.res) {
-      Object.assign(context, { res: response });
-      for (const name of ['content-length', 'etag', 'content-md5', 'digest']) {
+    if (response === downstream) {
+      return response;
+    }
+
+    Object.assign(context, { res: response });
+    // Hono merges the previous headers into a replacement response.
+    for (const name of downstream?.headers.keys() ?? []) {
+      if (!response.headers.has(name)) {
         context.res.headers.delete(name);
       }
     }

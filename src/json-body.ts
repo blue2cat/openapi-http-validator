@@ -1,5 +1,15 @@
 import { ValidationError } from './core/errors.ts';
 
+// Serializing a checked body can change its bytes.
+export const staleBodyHeaders: readonly string[] = Object.freeze([
+  'content-length',
+  'etag',
+  'content-md5',
+  'digest',
+  'content-digest',
+  'repr-digest',
+]);
+
 export function resolveLimit(limit = 1048576): number {
   if (!Number.isSafeInteger(limit) || limit < 0) {
     throw new TypeError('Invalid maxBodyBytes');

@@ -32,6 +32,7 @@ export function compileRequests(
     mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
   };
   const compileParameter = createCompiler(documents, { ...policy, coerceTypes: true });
+  const compileQuery = createCompiler(documents, { ...policy, coerceTypes: 'array' });
   const compileBody = createCompiler(documents, {
     ...policy,
     coerceTypes: settings.coerceBody ?? false,
@@ -42,26 +43,27 @@ export function compileRequests(
     const queryChecks = new Map<string, QueryCheck>();
     const pathChecks = new Map<string, ValidateFunction>();
     for (const { definition, schema } of declarations) {
-      if (
-        definition.in === 'query' &&
-        typeof definition.name === 'string' &&
-        schema &&
-        (definition.style === undefined || definition.style === 'form')
-      ) {
-        const validate = compileParameter(schema);
-        queryChecks.set(definition.name, { validate, required: definition.required === true });
+      const { name, style } = definition;
+      if (typeof name !== 'string' || !schema) {
+        throw new TypeError('Expected a named parameter with a schema');
+      }
+      if (definition.in === 'query') {
+        if (style !== undefined && style !== 'form') {
+          throw new TypeError('Only form query parameters are supported');
+        }
+        const compile = definition.explode === false ? compileParameter : compileQuery;
+        const validate = compile(schema);
+        queryChecks.set(name, { validate, required: definition.required === true });
         continue;
       }
-      if (definition.in !== 'path' || typeof definition.name !== 'string' || !schema) {
-        throw new TypeError(
-          'Only schema-based simple path and form query parameters are supported',
-        );
+      if (definition.in !== 'path') {
+        throw new TypeError('Only path and query parameters are supported');
       }
-      if (definition.style !== undefined && definition.style !== 'simple') {
+      if (style !== undefined && style !== 'simple') {
         throw new TypeError('Only simple path parameters are supported');
       }
       const validate = compileParameter(schema);
-      pathChecks.set(definition.name, validate);
+      pathChecks.set(name, validate);
     }
 
     const media = new Map<string, ValidateFunction | undefined>();
