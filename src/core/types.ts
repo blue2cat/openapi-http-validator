@@ -28,6 +28,8 @@ export interface ValidatorOptions {
   /**
    * Loads and parses a document that an external `$ref` points to. Called at
    * most once per URL. Without it, an external `$ref` is an error.
+   * The spec and its dependencies control these URLs. Restrict the locations
+   * this reader can access, including redirect targets.
    */
   readonly readDocument?: (url: string) => Promise<unknown>;
   /** Check the document against the official OpenAPI schema. Default `true`. */
