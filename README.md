@@ -44,6 +44,27 @@ test/         unit tests (vitest)
 test/smoke/   checks against the built package
 ```
 
+## Releases
+
+### One-time setup
+
+- In GitHub, restrict the `npm` environment to release tags matching `v*`.
+  Protect `main` and release tags with rulesets. Require code owner review for
+  workflow changes and restrict who can create, move or delete release tags.
+- In [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/),
+  select `blue2cat/openapi-http-validator`, workflow `release.yml` and
+  environment `npm`. Allow only `npm stage publish`. Leave direct publishing
+  and dist-tag management disabled. Require 2FA and disallow traditional tokens.
+
+### Release a version
+
+1. Update the version in `package.json` and merge the change into `main`.
+2. Publish a stable GitHub Release from that commit with a matching tag such
+   as `v0.1.0`. Drafts, prereleases and tag pushes alone do not trigger staging.
+3. After CI passes, the workflow stages the tarball on npm. Review the version,
+   contents and `latest` tag on npm before [approving with 2FA](https://docs.npmjs.com/staged-publishing/).
+   Approval makes the version public.
+
 ## License
 
 [MIT](LICENSE)
