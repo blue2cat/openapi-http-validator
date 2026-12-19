@@ -175,3 +175,21 @@ it('rejects a missing server variable default at startup', async () => {
     pointer: '/paths/~1pets',
   });
 });
+
+it.each(['//{host}:{port}/api/?q={query}', 'https://example.org/api/#{fragment}'])(
+  'only expands variables in the server path of %s',
+  async (url) => {
+    const match = await router({ '/pets': { get } }, {}, [{ url }]);
+
+    expect(match('GET', '/api/pets')).toMatchObject({ kind: 'matched', basePath: '/api' });
+  },
+);
+
+it('rejects adjacent placeholders without a literal delimiter', async () => {
+  const paths = { '/{first}{second}': { get } };
+
+  await expect(router(paths)).rejects.toMatchObject({
+    code: 'invalid_document',
+    pointer: '/paths/~1{first}{second}',
+  });
+});

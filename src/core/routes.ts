@@ -1,5 +1,6 @@
 import { DocumentError } from './documents.ts';
 import type { CompiledOperation } from './operations.ts';
+import { matchPlaceholders, matchWildcardName } from './path-templates.ts';
 
 export interface Routes<T> {
   literals: Map<string, Routes<T>>;
@@ -32,26 +33,34 @@ export function addRoute<T>(
   const { path, location, wildcards } = options;
   const names: string[] = [];
   let routes = root;
-  const segments = path.slice(1).split('/');
+
+  const relativePath = path.slice(1);
+  const segments = relativePath.split('/');
+
   for (const [index, segment] of segments.entries()) {
-    const wildcard = wildcards ? /^(?:\*([^*{}]+)|\{([^{}]+)\}(?:\*|\(\*\)))$/.exec(segment) : null;
-    if (wildcard) {
+    const wildcardName = wildcards ? matchWildcardName(segment) : undefined;
+    if (wildcardName !== undefined) {
       if (index !== segments.length - 1) {
         throw new DocumentError('invalid_document', location, 'Wildcard must end the path');
       }
-      names.push(wildcard[1] ?? wildcard[2] ?? '');
+
+      names.push(wildcardName);
       routes.wildcard ??= createRoutes();
       routes = routes.wildcard;
       continue;
     }
+
     routes = addSegment(routes, segment, names, options);
   }
+
   const unique = new Set(names);
   if (unique.size !== names.length) {
     throw new DocumentError('invalid_document', location, 'Duplicate path parameter');
   }
+
   const { operation } = entry;
   routes.endpoint ??= { path: operation.path, names, methods: new Map() };
+
   if (routes.endpoint.path !== operation.path) {
     throw new DocumentError(
       'invalid_document',
@@ -59,6 +68,7 @@ export function addRoute<T>(
       'Equivalent route ' + routes.endpoint.path,
     );
   }
+
   routes.endpoint.methods.set(operation.method, entry);
 }
 
@@ -68,36 +78,54 @@ function addSegment<T>(
   names: string[],
   { location, caseSensitive }: { location: string; caseSensitive: boolean },
 ): Routes<T> {
-  const normalized = caseSensitive ? segment : segment.toLowerCase();
-  const literals = normalized.split(/\{[^{}]+\}/);
+  const parts = parseSegment(segment, names, location);
+  const literals = caseSensitive ? parts : parts.map((part) => part.toLowerCase());
+
   if (literals.length === 1) {
+    const normalized = literals[0] ?? '';
     let next = routes.literals.get(normalized);
+
     if (!next) {
       next = createRoutes();
       routes.literals.set(normalized, next);
     }
+
     return next;
   }
-  for (const match of segment.matchAll(/\{([^{}]+)\}/g)) {
-    names.push(match[1] ?? '');
-  }
-  if (literals.slice(1, -1).includes('')) {
-    throw new DocumentError(
-      'invalid_document',
-      location,
-      'Adjacent path parameters need a delimiter',
-    );
-  }
+
   const existing = routes.templates.find((template) => sameLiterals(template.literals, literals));
   if (existing) {
     return existing.routes;
   }
+
   const next = createRoutes<T>();
   const text = literals.join('');
+
   routes.templates.push({ literals, weight: text.length, routes: next });
   // Stable ties follow document order.
   routes.templates.sort((a, b) => b.weight - a.weight);
+
   return next;
+}
+
+function parseSegment(segment: string, names: string[], location: string): string[] {
+  const literals: string[] = [];
+  let start = 0;
+  for (const placeholder of matchPlaceholders(segment)) {
+    if (start > 0 && placeholder.start === start) {
+      throw new DocumentError(
+        'invalid_document',
+        location,
+        'Adjacent path parameters need a delimiter',
+      );
+    }
+    names.push(placeholder.name);
+    literals.push(segment.slice(start, placeholder.start));
+    start = placeholder.end;
+  }
+
+  literals.push(segment.slice(start));
+  return literals;
 }
 
 function sameLiterals(left: string[], right: string[]): boolean {
@@ -119,6 +147,7 @@ export function matchRoute<T>(
   if (segment === undefined) {
     return routes.endpoint && { endpoint: routes.endpoint, captures: [] };
   }
+
   const literal = routes.literals.get(segment);
   if (literal) {
     const candidate = matchRoute(literal, segments, raw, index + 1);
@@ -126,20 +155,24 @@ export function matchRoute<T>(
       return candidate;
     }
   }
+
   for (const template of routes.templates) {
     const captures = matchSegment(template.literals, segment, raw[index] ?? '');
     if (!captures) {
       continue;
     }
+
     const candidate = matchRoute(template.routes, segments, raw, index + 1);
     if (candidate) {
       return { endpoint: candidate.endpoint, captures: captures.concat(candidate.captures) };
     }
   }
+
   if (routes.wildcard?.endpoint && segment !== '') {
     const remaining = raw.slice(index);
     return { endpoint: routes.wildcard.endpoint, captures: [remaining.join('/')] };
   }
+
   return undefined;
 }
 
@@ -149,6 +182,7 @@ function matchSegment(literals: string[], segment: string, raw: string): string[
   if (!segment.startsWith(prefix) || !segment.endsWith(suffix)) {
     return undefined;
   }
+
   const captures: string[] = [];
   let start = prefix.length;
   for (let index = 1; index < literals.length - 1; index++) {
@@ -160,10 +194,12 @@ function matchSegment(literals: string[], segment: string, raw: string): string[
     captures.push(raw.slice(start, end));
     start = end + delimiter.length;
   }
+
   const end = segment.length - suffix.length;
   if (start >= end) {
     return undefined;
   }
+
   captures.push(raw.slice(start, end));
   return captures;
 }
