@@ -42,6 +42,9 @@ function translateItem(status: unknown, item: unknown): ExpectedIssue {
   if (status === 400 && matches(item, /^malformed uri/)) {
     return { in: 'path', path: '', code: 'malformed_uri' };
   }
+  if (status === 415 && matches(item, /^unsupported media type /)) {
+    return { in: 'header', path: '/content-type', code: 'unsupported_media_type' };
+  }
   if (status === 400 && typeof path === 'string' && path.startsWith('/query/')) {
     const name = path.slice('/query/'.length).replaceAll('~', '~0').replaceAll('/', '~1');
     const issue = { in: 'query', path: '/' + name } as const;

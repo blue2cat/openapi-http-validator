@@ -37,6 +37,12 @@ export async function runCore(c: Case): Promise<Outcome> {
     headers: wire.headers,
     body: parseBody(wire),
   });
+  if (c.priorContentType) {
+    const prior = await validator.validateRequest(
+      deepFreeze({ ...request, headers: { ...wire.headers, 'content-type': c.priorContentType } }),
+    );
+    if (prior.kind !== 'valid') throw new Error('Expected the prior request to validate');
+  }
   const result = await validator.validateRequest(request);
 
   if (result.kind === 'invalid') {
