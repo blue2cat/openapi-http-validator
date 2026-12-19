@@ -87,6 +87,10 @@ is a JSON value. A present body needs a declared JSON media type in
 names. Path parameters are converted to their declared types. Body
 coercion is off unless you enable `requests.coerceBody`.
 
+Set `requests.allErrors` to `true` to collect issues across path parameters,
+undeclared query names and the JSON body. Routing and unsupported media type
+errors still stop validation immediately.
+
 Use `validator.match(method, path)` for routing alone. A match includes the
 operation, server base path and decoded path parameters as strings.
 Other results distinguish malformed paths, missing paths, undocumented
@@ -103,7 +107,8 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 
 - Request validation supports simple scalar path parameters and JSON media
   types including concrete `+json` types. Other parameter locations, parameter
-  content, other path styles and non-JSON media declarations reject at startup.
+  content, other path styles, wildcard media types and non-JSON media types reject
+  at startup. Media type names must be unique regardless of case.
   Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.

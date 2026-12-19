@@ -34,6 +34,11 @@ const request = {
   body: Object.freeze({ name: 'Pip' }),
 };
 
+function withContent(content: Record<string, unknown>) {
+  const post = { ...operation, requestBody: { content } };
+  return { ...spec, paths: { '/pets/{id}': { post } } };
+}
+
 describe('createValidator', () => {
   it('reuses compiled checks and operation metadata while returning independent copies', async () => {
     using compile = vi.spyOn(Ajv2020.prototype, 'compile');
@@ -110,6 +115,45 @@ describe('createValidator', () => {
     });
     expect(validator.match('POST', '/v1/missing')).toEqual({ kind: 'not_found' });
     expect(validator.match('POST', '/v1/%')).toMatchObject({ kind: 'malformed_path' });
+  });
+
+  it('collects path, distinct query and body issues when allErrors is enabled', async () => {
+    const validator = await createValidator(spec, { requests: { allErrors: true } });
+    const result = await validator.validateRequest({
+      ...request,
+      path: '/v1/pets/0',
+      query: 'a=1&a=2&b=3',
+      body: { count: false },
+    });
+
+    expect(result).toMatchObject({
+      kind: 'invalid',
+      error: {
+        status: 400,
+        issues: [
+          { in: 'path', path: '/id', code: 'minimum' },
+          { in: 'query', path: '/a', code: 'unknown_parameter' },
+          { in: 'query', path: '/b', code: 'unknown_parameter' },
+          { in: 'body', path: '/name', code: 'required' },
+          { in: 'body', path: '/count', code: 'type' },
+        ],
+      },
+    });
+  });
+
+  it('matches concrete JSON media types regardless of case', async () => {
+    const source = withContent({ 'application/vnd.pet+json': {} });
+    const validator = await createValidator(source);
+    const headers = { 'Content-Type': 'Application/Vnd.Pet+JSON' };
+    const result = await validator.validateRequest({ ...request, headers });
+    expect(result.kind).toBe('valid');
+  });
+
+  it('rejects wildcard and duplicate JSON media declarations at startup', async () => {
+    const wildcard = withContent({ 'application/*+json': {} });
+    const duplicate = withContent({ 'application/json': {}, 'Application/JSON': {} });
+    await expect(createValidator(wildcard)).rejects.toThrow(TypeError);
+    await expect(createValidator(duplicate)).rejects.toThrow(TypeError);
   });
 
   it('keeps routing active when request validation is disabled', async () => {
