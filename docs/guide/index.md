@@ -98,6 +98,11 @@ methods and skipped requests. Both methods report `skipped` for paths
 outside the server bases, ignored paths and undocumented routes when
 `ignoreUndocumented` is enabled.
 
+The base path is the path part of each server URL, with its variables
+expanded. Variables in the scheme or host don't affect it. A URL can also
+start with a variable whose values are origins, as in `{server}/v1` with
+`https://api.example.com` as the value.
+
 ## Current limits
 
 The factory checks option names and values before reading the document.
