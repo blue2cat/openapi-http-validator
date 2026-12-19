@@ -4,20 +4,20 @@ import { dirname, join, relative, sep } from 'node:path';
 import { cwd } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { loadDocuments } from '../src/core/documents.ts';
 import { loadExpressDocuments } from '../src/express-documents.ts';
-import { type FileSource, loadFileSource } from '../src/file-documents.ts';
+import { loadFileSource } from '../src/file-documents.ts';
 import { cases } from './cases/index.ts';
 import { fixtureUrl } from './parity/helpers.ts';
 
-/** Writes files under a new temporary directory, removed after the test. */
 async function writeFiles(files: Readonly<Record<string, string | Uint8Array>>): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'openapi-http-validator-'));
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  const writes = Object.entries(files).map(async ([name, contents]) => {
+  const entries = Object.entries(files);
+  const writes = entries.map(async ([name, contents]) => {
     const path = join(directory, name);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, contents);
@@ -27,16 +27,6 @@ async function writeFiles(files: Readonly<Record<string, string | Uint8Array>>):
   return directory;
 }
 
-function countReads(source: FileSource): { calls: string[]; source: FileSource } {
-  const calls: string[] = [];
-  const readDocument = (url: string): Promise<unknown> => {
-    calls.push(url);
-    return source.readDocument(url);
-  };
-  return { calls, source: { ...source, readDocument } };
-}
-
-// A spec object's references are URLs relative to the working directory.
 function referenceFromWorkingDirectory(path: string): string {
   const relativePath = relative(cwd(), path);
   return relativePath.replaceAll(sep, '/');
@@ -45,7 +35,7 @@ function referenceFromWorkingDirectory(path: string): string {
 const info = { title: 'Pets', version: '1' };
 
 describe('loadFileSource', () => {
-  it('reads a spec path relative to the working directory and the files it refers to', async () => {
+  it('resolves nested references and decodes file names from a relative spec path', async () => {
     const directory = await writeFiles({
       'api/openapi.yaml': `
 openapi: 3.1.0
@@ -63,18 +53,22 @@ pets:
         content:
           application/json:
             schema:
-              $ref: ../schemas/pet.json
+              $ref: ../schemas/pet%20schema.json
 `,
-      'api/schemas/pet.json': '{ "type": "object", "required": ["name"] }',
+      'api/schemas/pet schema.json': '{ "type": "object", "required": ["name"] }',
     });
     const rootPath = join(directory, 'api/openapi.yaml');
-    const petUrl = pathToFileURL(join(directory, 'api/schemas/pet.json')).href;
+    const pathsFile = join(directory, 'api/paths/pets.yaml');
+    const petFile = join(directory, 'api/schemas/pet schema.json');
+    const petUrl = pathToFileURL(petFile).href;
+    const relativePath = relative(cwd(), rootPath);
 
-    const { calls, source } = countReads(await loadFileSource(relative(cwd(), rootPath)));
-    const documents = await loadDocuments(source.spec, source);
+    const source = await loadFileSource(relativePath);
+    const readDocument = vi.fn<typeof source.readDocument>(source.readDocument);
+    const documents = await loadDocuments(source.spec, { ...source, readDocument });
 
     expect(source.baseUrl).toBe(pathToFileURL(rootPath).href);
-    expect(calls).toEqual([pathToFileURL(join(directory, 'api/paths/pets.yaml')).href, petUrl]);
+    expect(readDocument.mock.calls).toEqual([[pathToFileURL(pathsFile).href], [petUrl]]);
     const pet = documents.schemaEntries.find((entry) => entry.url === petUrl);
     expect(pet).toMatchObject({ pointer: '', value: { type: 'object', required: ['name'] } });
   });
@@ -95,20 +89,21 @@ pets:
     expect(documents.byUrl.get(pathToFileURL(petPath).href)).toEqual({ type: 'string' });
   });
 
-  it.each(['https://example.com/pet.yaml', 'http://localhost/pet.yaml'])(
-    "doesn't read the remote reference %s",
-    async (url) => {
-      const spec = { openapi: '3.1.0', info, components: { schemas: { Pet: { $ref: url } } } };
+  it.each([
+    'https://example.com/pet.yaml',
+    'http://localhost/pet.yaml',
+    'file://server.invalid/share/pet.yaml',
+  ])("doesn't read the remote reference %s", async (url) => {
+    const spec = { openapi: '3.1.0', info, components: { schemas: { Pet: { $ref: url } } } };
 
-      const source = await loadFileSource(spec);
+    const source = await loadFileSource(spec);
 
-      await expect(loadDocuments(source.spec, source)).rejects.toMatchObject({
-        code: 'read_failed',
-        url,
-        cause: expect.any(Error) as unknown,
-      });
-    },
-  );
+    await expect(loadDocuments(source.spec, source)).rejects.toMatchObject({
+      code: 'read_failed',
+      url,
+      cause: { name: 'Error' },
+    });
+  });
 
   it('reports a missing spec file with its URL and cause', async () => {
     const directory = await writeFiles({});
@@ -125,8 +120,8 @@ pets:
   it.each([
     ['a YAML syntax error', 'openapi.yaml', 'paths: [\n'],
     ['an unknown YAML tag', 'openapi.yaml', 'openapi: !version 3.1.0\n'],
+    ['a YAML timestamp tag', 'openapi.yaml', 'example: !!timestamp 2020-01-01'],
     ['a JSON syntax error', 'openapi.json', '{ "openapi": "3.1.0", }'],
-    // `openapi: é` in Latin-1
     ['text that is not UTF-8', 'openapi.yaml', Uint8Array.of(0x6f, 0x3a, 0x20, 0xe9)],
   ])('rejects a file with %s', async (_, name, contents) => {
     const directory = await writeFiles({ [name]: contents });
@@ -139,32 +134,31 @@ pets:
     });
   });
 
-  it('reads JSON that starts with a byte order mark', async () => {
-    const directory = await writeFiles({ 'openapi.json': '﻿{ "openapi": "3.1.0" }' });
+  it('keeps YAML 1.2 scalars even with a YAML 1.1 directive', async () => {
+    const directory = await writeFiles({ 'pet.yaml': '%YAML 1.1\n---\nexample: yes\n' });
+    const path = join(directory, 'pet.yaml');
 
-    const source = await loadFileSource(join(directory, 'openapi.json'));
+    const source = await loadFileSource(path);
 
-    expect(source.spec).toEqual({ openapi: '3.1.0' });
+    expect(source.spec).toEqual({ example: 'yes' });
   });
 
-  it('decodes a percent-encoded file name in a reference', async () => {
-    const directory = await writeFiles({
-      'openapi.yaml': `
-openapi: 3.1.0
-info: { title: Pets, version: '1' }
-components:
-  schemas:
-    Pet:
-      $ref: pet%20schemas.yaml#/Pet
-`,
-      'pet schemas.yaml': 'Pet: { type: string }\n',
-    });
-    const petUrl = pathToFileURL(join(directory, 'pet schemas.yaml')).href;
+  it('requires JSON syntax even when the extension is encoded', async () => {
+    const directory = await writeFiles({ 'pet.json': 'type: string' });
+    const base = pathToFileURL(directory + sep);
+    const url = new URL('pet%2Ejson', base).href;
+    const source = await loadFileSource({});
 
-    const source = await loadFileSource(join(directory, 'openapi.yaml'));
-    const documents = await loadDocuments(source.spec, source);
+    await expect(source.readDocument(url)).rejects.toThrow(SyntaxError);
+  });
 
-    expect(documents.byUrl.get(petUrl)).toEqual({ Pet: { type: 'string' } });
+  it('reads JSON that starts with a byte order mark', async () => {
+    const directory = await writeFiles({ 'openapi.json': '\uFEFF{ "openapi": "3.1.0" }' });
+
+    const path = join(directory, 'openapi.json');
+    const source = await loadFileSource(path);
+
+    expect(source.spec).toEqual({ openapi: '3.1.0' });
   });
 });
 
@@ -189,12 +183,16 @@ describe('parity fixtures', () => {
   it('merges the external maps in the unchanged EOV fixture openapi.yaml', async () => {
     const path = fileURLToPath(fixtureUrl('eov/resources/openapi.yaml'));
 
-    const { calls, source } = countReads(await loadFileSource(path));
-    await loadExpressDocuments(source.spec, source);
+    const source = await loadFileSource(path);
+    const documents = await loadExpressDocuments(source.spec, source);
 
-    expect(calls.toSorted()).toEqual([
-      fixtureUrl('eov/resources/xt.newpet.yaml').href,
-      fixtureUrl('eov/resources/xt.openapi.parameters.yaml').href,
-    ]);
+    expect(documents.byUrl.get(documents.rootUrl)).toMatchObject({
+      components: {
+        schemas: { NewPet: { $ref: fixtureUrl('eov/resources/xt.newpet.yaml#/NewPet').href } },
+        parameters: {
+          id: { $ref: fixtureUrl('eov/resources/xt.openapi.parameters.yaml#/parameters/id').href },
+        },
+      },
+    });
   });
 });
