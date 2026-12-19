@@ -76,7 +76,7 @@ export function eovRunner(express: typeof express5): Runner {
         respond.headers?.['content-type']?.startsWith('text/')
       )
         res.send(respond.body);
-      else res.json(respond.body);
+      else res.json(structuredClone(respond.body));
     };
     // Like Express's default error handler, which sends `err.headers`.
     const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {

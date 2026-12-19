@@ -1,3 +1,4 @@
+import { accessCases } from './access-cases.ts';
 import { bodyCases } from './bodies.ts';
 import { petstoreCases } from './documents/petstore.ts';
 import { parameterCases } from './parameters.ts';
@@ -14,6 +15,7 @@ import { schemaCases } from './schemas.ts';
 import type { Case } from './types.ts';
 
 export const cases: readonly Case[] = [
+  ...accessCases,
   ...bodyCases,
   ...schemaCases,
   ...petstoreCases,
