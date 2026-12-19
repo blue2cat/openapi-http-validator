@@ -66,7 +66,7 @@ export default defineConfig({
       },
     },
     {
-      files: ['*.config.ts', 'docs/.vitepress/config.ts'],
+      files: ['*.config.ts', 'docs/.vitepress/config.ts', 'docs/.vitepress/theme/index.ts'],
       rules: { 'import/no-default-export': 'off' },
     },
     {

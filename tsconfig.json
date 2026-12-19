@@ -19,6 +19,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "*.config.ts", "docs/.vitepress/*.ts"],
+  "include": ["src", "test", "*.config.ts", "docs/.vitepress/**/*.ts"],
   "exclude": ["test/smoke"]
 }
