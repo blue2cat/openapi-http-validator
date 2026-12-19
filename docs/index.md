@@ -1,13 +1,11 @@
 ---
-layout: home
+layout: landing
+sidebar: false
 
 hero:
   name: openapi-http-validator
   text: Validate HTTP traffic against your <span class="accent">OpenAPI document</span>
   tagline: Requests and responses, on Express, Hono, Bun, Deno and Cloudflare Workers.
-  image:
-    src: /hero.svg
-    alt: ''
   actions:
     - theme: brand
       text: Read the guide
@@ -18,6 +16,14 @@ hero:
     - theme: alt
       text: View on GitHub
       link: https://github.com/blue2cat/openapi-http-validator
+
+# The shape of a `ValidationError`, as the error reference describes it.
+sample:
+  status: 400
+  issues:
+    - { in: query, path: /limit, code: type }
+    - { in: query, path: /debug, code: unknown_parameter }
+    - { in: body, path: /items/0/name, code: required }
 
 features:
   - icon: <svg viewBox="0 0 24 24"><path d="M8 4Q5.5 4 5.5 6.5v3Q5.5 12 3.5 12q2 0 2 2.5v3Q5.5 20 8 20M16 4q2.5 0 2.5 2.5v3q0 2.5 2 2.5-2 0-2 2.5v3Q18.5 20 16 20M9.5 9h5M9.5 12h5M9.5 15h3"/></svg>
