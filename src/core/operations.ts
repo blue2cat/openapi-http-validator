@@ -51,6 +51,7 @@ export interface CompiledOperation<T> extends OperationDeclarations {
 }
 
 export interface Operations<T> {
+  readonly rootUrl: string;
   readonly entries: readonly CompiledOperation<T>[];
   resolveOperation(operation: Operation): CompiledOperation<T>;
 }
@@ -86,7 +87,7 @@ export function compileOperations<T>(
     return compiled;
   }
 
-  return { entries, resolveOperation };
+  return { rootUrl: source.rootUrl, entries, resolveOperation };
 }
 
 function createContext(source: Documents): Context {
