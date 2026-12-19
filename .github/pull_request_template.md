@@ -1,8 +1,8 @@
-## What changed and why?
+## Code changes:
 
 <!-- Link related issues and describe any compatibility impact. -->
 
-## How did you verify it?
+## Dev notes:
 
 <!-- List checks and results. For validation changes, describe the test case. -->
 
