@@ -26,6 +26,8 @@ export interface Located {
 export interface Documents {
   readonly slashlessPointers: boolean;
   readonly rootUrl: string;
+  /** Schema entry points reached through OpenAPI fields or references. */
+  readonly schemaEntries: readonly Located[];
   readonly referenceContexts: ReadonlyMap<string, ReferenceContext>;
   /** Keys are document URLs without fragments. */
   readonly byUrl: ReadonlyMap<string, unknown>;
@@ -106,12 +108,17 @@ export async function loadDocuments(
   // Expanding a map can create a missing target. Wait until the documents
   // stop changing before reporting unresolved references.
   while (true) {
-    const { expansions, pending, referenceContexts } = walkDocuments(documents, rootUrl, options);
+    const { expansions, pending, referenceContexts, schemaEntries } = walkDocuments(
+      documents,
+      rootUrl,
+      options,
+    );
     if (expansions.size === 0 && pending.missing.size === 0) {
       if (pending.error !== undefined) throw pending.error;
       return {
         rootUrl,
         byUrl: documents,
+        schemaEntries,
         referenceContexts,
         slashlessPointers: options.slashlessPointers ?? false,
       };
@@ -203,6 +210,7 @@ interface Walk extends References {
   readonly inheritMaps: boolean;
   readonly referenceContexts: Map<string, ReferenceContext>;
   readonly pending: PendingReferences;
+  readonly schemaEntries: Located[];
   /** A later schema may declare the `$id` that a reference uses. */
   readonly schemaReferences: SchemaReference[];
   readonly embeddedSchemas: Map<string, Located>;
@@ -223,6 +231,7 @@ function walkDocuments(
     inheritMaps: options.inheritMaps ?? false,
     slashlessPointers: options.slashlessPointers ?? false,
     pending: { missing: new Map() },
+    schemaEntries: [],
     schemaReferences: [],
     embeddedSchemas: new Map(),
     anchors: new Set(),
@@ -251,7 +260,7 @@ function walkDocuments(
 function walkShape(walk: Walk, at: Located, shape: Shape, version: Version): void {
   if (shape === 'schema') {
     const base = version === '3.0' ? at.url : resolveSchemaBase(walk.documents.get(at.url), at);
-    walkSchema(walk, at, { version, base });
+    walkSchemaEntry(walk, at, { version, base });
     return;
   }
 
@@ -400,6 +409,18 @@ interface SchemaReference {
   readonly fragment: string;
 }
 
+function walkSchemaEntry(
+  walk: Walk,
+  at: Located,
+  context: { version: Version; base: string },
+): void {
+  if (!markVisited(walk, 'entry', at, context.version)) {
+    return;
+  }
+  walk.schemaEntries.push(at);
+  walkSchema(walk, at, context);
+}
+
 function walkSchema(walk: Walk, at: Located, context: { version: Version; base: string }): void {
   const { version } = context;
   if (!isRecord(at.value) || !markVisited(walk, 'schema', at, version)) {
@@ -516,7 +537,8 @@ function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
 
   if (isPointer(fragment)) {
     target = resolvePointer(resource, fragment);
-  } else {
+  } else if (embedded === undefined) {
+    // Embedded resources have already been walked and their anchors indexed.
     target = resolveAnchor(resource, fragment);
   }
 
@@ -529,7 +551,7 @@ function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
   const document = walk.documents.get(target.url);
   const version = sourceVersion(document, reference.version);
   const base = version === '3.0' ? target.url : resolveSchemaBase(document, target);
-  walkSchema(walk, target, { version, base });
+  walkSchemaEntry(walk, target, { version, base });
 }
 
 function resolvePointer(resource: Located, pointer: string): Located {

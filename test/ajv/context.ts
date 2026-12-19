@@ -1,0 +1,98 @@
+import { Ajv2020, type Options, type Schema, type ValidateFunction } from 'ajv/dist/2020.js';
+import uri from 'fast-uri';
+
+import type { Documents, Located } from '../../src/core/documents.ts';
+
+type Policy = Pick<Options, 'coerceTypes' | 'useDefaults' | 'removeAdditional' | 'allErrors'>;
+
+export function compileContext(documents: Documents, policy: Policy = {}): Ajv2020 {
+  // Partial files can have keys like "id" or "type" that Ajv would
+  // interpret as keywords. Register their schemas under $defs instead.
+  const resources = new Map<string, Schema>();
+  const containers = new Map<string, Map<string, Schema>>();
+  const redirects = new Map<string, string>();
+  const entries = documents.schemaEntries.toSorted((a, b) => a.pointer.length - b.pointer.length);
+  for (const entry of entries) {
+    if (entry.pointer === '') {
+      const schema = readSchema(entry);
+      resources.set(entry.url, schema);
+      // Ajv indexes anchors below a resource root, but skips the root itself.
+      if (typeof schema === 'object' && typeof schema.$anchor === 'string') {
+        redirects.set(entry.url + '#' + schema.$anchor, entry.url);
+      }
+      continue;
+    }
+    if (resources.has(entry.url)) {
+      continue;
+    }
+    const definitions = containers.get(entry.url) ?? new Map<string, Schema>();
+    addEntry(definitions, redirects, entry);
+    containers.set(entry.url, definitions);
+  }
+  for (const [url, definitions] of containers) {
+    const schemas = Object.fromEntries(definitions);
+    resources.set(url, { $defs: schemas });
+  }
+
+  const context = new Ajv2020({
+    strict: false,
+    validateFormats: false,
+    ...policy,
+    uriResolver: {
+      ...uri,
+      resolve(base, ref) {
+        const resolved = uri.resolve(base, ref);
+        return redirects.get(resolved) ?? resolved;
+      },
+    },
+  });
+  for (const [url, resource] of resources) {
+    context.addSchema(resource, url);
+  }
+  return context;
+}
+
+function readSchema({ url, pointer, value }: Located): Schema {
+  if (
+    typeof value === 'boolean' ||
+    (typeof value === 'object' && value !== null && !Array.isArray(value))
+  ) {
+    return value;
+  }
+  throw new Error(`Invalid schema at ${url}#${pointer}`);
+}
+
+function addEntry(
+  definitions: Map<string, Schema>,
+  redirects: Map<string, string>,
+  entry: Located,
+): void {
+  const { url, pointer } = entry;
+  const fragment = encodeURI(pointer).replaceAll('#', '%23');
+  const source = url + '#' + fragment;
+
+  // A reference may enter a subschema already included by its parent.
+  let end = fragment.lastIndexOf('/');
+  while (end > 0) {
+    const ancestor = redirects.get(url + '#' + fragment.slice(0, end));
+    if (ancestor !== undefined) {
+      redirects.set(source, ancestor + fragment.slice(end));
+      return;
+    }
+    end = fragment.lastIndexOf('/', end - 1);
+  }
+
+  const key = String(redirects.size);
+  const schema = readSchema(entry);
+  definitions.set(key, schema);
+  redirects.set(source, url + '#/$defs/' + key);
+}
+
+export function compileValue(context: Ajv2020, ref: string): ValidateFunction {
+  // Ajv can replace a property, but cannot return a coerced primitive root.
+  return context.compile({
+    type: 'object',
+    properties: { value: { $ref: ref } },
+    required: ['value'],
+  });
+}
