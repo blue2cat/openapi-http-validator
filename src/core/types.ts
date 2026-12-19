@@ -265,8 +265,8 @@ export interface Validator {
   validateRequest(request: HttpRequest, options?: ValidateRequestOptions): Promise<RequestResult>;
   /**
    * Checks a response to an operation from `match` or `validateRequest`.
-   * `request` supplies the `Accept` header, used to pick a media type when
-   * the response has no `Content-Type`. Throws if the validator was created
+   * Without `Content-Type`, uses the single declared media type.
+   * Throws if the validator was created
    * without `responses` or the operation belongs to another validator.
    */
   validateResponse(

@@ -118,7 +118,9 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
 - Only HTTP bearer tokens and header API keys are supported. Custom formats,
-  dynamic references in validation and response validation are unsupported.
+  dynamic references in validation and response header schemas are unsupported.
+- Response validation supports at most one concrete JSON media type per status.
+  Use it for buffered JSON responses. Streaming and compressed bodies are unsupported.
 
 ## Security and body reading
 
@@ -133,6 +135,7 @@ const options = {
       token: async ({ request }) => verifyToken(request.headers?.authorization),
     },
   },
+  responses: { removeAdditional: true },
 };
 ```
 
@@ -146,3 +149,15 @@ To defer parsing a present body, omit `body` and pass a second argument to
 `validateRequest` with an async `readBody` function. It returns the parsed
 value. Routing, security and media checks run before the function is called.
 A JSON syntax error produces `malformed_json`. Omit the reader for absent bodies.
+
+## JSON responses
+
+Enable `responses: true` or pass an object with `coerceBody`, `removeAdditional`
+and/or `allErrors`. All three default to false. Call
+`validator.validateResponse(result.operation, { status: 201, body })` after a
+valid request. Send the returned `body` on success. Status selection tries
+the exact status, its range and then `default`. Without a content type the
+core returns the single declared type in the checked headers for a present
+body.
+Invalid responses produce a 500 error.
+Calling the method when disabled or with a foreign operation throws.
