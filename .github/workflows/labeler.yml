@@ -5,12 +5,41 @@ on: pull_request_target
 permissions:
   contents: read
   pull-requests: write
-  issues: write # Create missing labels
+  issues: write # Create and recolor labels
 
 jobs:
   label:
     runs-on: ubuntu-latest
     steps:
+      - name: Sync label colors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          labels=$(gh label list --limit 1000 --json name,color)
+          sync_color() {
+            local current
+            current=$(jq -r --arg name "$1" '.[] | select(.name == $name) | .color' <<< "$labels")
+            if [[ -z "$current" ]]; then
+              gh label create "$1" --color "$2"
+            elif [[ "${current,,}" != "$2" ]]; then
+              gh label edit "$1" --color "$2"
+            fi
+          }
+
+          sync_color core 5319e7
+          sync_color express 24292f
+          sync_color fetch 00bcd4
+          sync_color hono ff6600
+          sync_color public-api d41575
+          sync_color tests 238636
+          sync_color parity a2eeef
+          sync_color dependencies 0366d6
+          sync_color ci fbca04
+          sync_color tooling bca3ed
+          sync_color documentation c5def5
+
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:
           sync-labels: true
