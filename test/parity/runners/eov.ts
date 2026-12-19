@@ -88,7 +88,7 @@ export function eovRunner(express: typeof express5): Runner {
       res.end();
     };
     const layers = [
-      ...validator(c.spec, c.options, setup.useRequestUrl),
+      ...validator(c.spec, c.options, setup.useRequestUrl, c.eovDiscriminator),
       nest(express, setup.handlerAt ?? [], handler),
     ];
     if (setup.mount === undefined) app.use(layers);
@@ -126,10 +126,11 @@ function validator(
   spec: string,
   options: ValidatorOptions | undefined,
   useRequestUrl?: boolean,
+  discriminator?: boolean,
 ): RequestHandler[] {
   return middleware({
     apiSpec: fileURLToPath(fixtureUrl(spec)),
-    ...toEovOptions(options),
+    ...toEovOptions(options, discriminator),
     ...(useRequestUrl !== undefined && { useRequestUrl }),
   });
 }
@@ -147,10 +148,14 @@ function nest(
 
 // Unmapped options throw rather than being dropped. Build fresh objects: EOV
 // writes defaults into its options, and the core runner deep-froze the case's.
-function toEovOptions(options: ValidatorOptions = {}): Omit<EovOptions, 'apiSpec'> {
+function toEovOptions(
+  options: ValidatorOptions = {},
+  discriminator?: boolean,
+): Omit<EovOptions, 'apiSpec'> {
   const {
     validateSpec,
     formats,
+    validateFormats,
     requests,
     responses,
     security,
@@ -164,8 +169,11 @@ function toEovOptions(options: ValidatorOptions = {}): Omit<EovOptions, 'apiSpec
   if (wildcardPaths === false) throw new Error('EOV always matches wildcard paths');
   return {
     validateApiSpec: validateSpec,
+    validateFormats: typeof validateFormats === 'string' ? true : validateFormats,
+    ...(typeof validateFormats === 'string' && { ajvFormats: { mode: validateFormats } }),
     formats: formats && { ...formats },
-    validateRequests: typeof requests === 'object' ? toEovRequestOptions(requests) : requests,
+    validateRequests:
+      typeof requests === 'object' ? toEovRequestOptions(requests, discriminator) : requests,
     validateResponses: typeof responses === 'object' ? toEovResponseOptions(responses) : responses,
     validateSecurity: typeof security === 'object' ? notMapped('security.handlers') : security,
     ignorePaths,
@@ -173,8 +181,12 @@ function toEovOptions(options: ValidatorOptions = {}): Omit<EovOptions, 'apiSpec
   };
 }
 
-function toEovRequestOptions(o: RequestOptions): EovOptions['validateRequests'] {
+function toEovRequestOptions(
+  o: RequestOptions,
+  discriminator?: boolean,
+): EovOptions['validateRequests'] {
   return {
+    discriminator,
     allowUnknownQueryParameters: o.allowUnknownQueryParameters,
     coerceTypes: o.coerceBody,
     removeAdditional: o.removeAdditional,

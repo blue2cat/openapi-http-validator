@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: Bear API
+  version: 1.0.0
+paths:
+  /bear:
+    parameters: []
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bear'
+components:
+  schemas:
+    Bear:
+      title: Bear
+      x-stoplight:
+        id: ug68n9uynqll0
+      properties:
+        type:
+          type: string
