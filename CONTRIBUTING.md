@@ -14,6 +14,11 @@ See the [README](README.md#development) for individual checks. Run
 `pnpm verify` before each commit. If formatting fails, run `pnpm format`
 and review the diff.
 
+## Writing TypeScript
+
+Follow the [TypeScript coding standards](CODING_STANDARDS.md) for new and
+changed code, including tests. Keep unrelated cleanup in a separate change.
+
 ## Changing validation behavior
 
 - Add a test that demonstrates the behavior. For validation issues, assert
@@ -37,6 +42,13 @@ Use `differs` to explain intentional differences and the upstream behavior.
 When adding cases or making previously failing cases pass, run
 `pnpm parity:update`, review the changes and commit `test/parity/ledger.json`.
 Investigate any new failures before submitting.
+
+## Updating the documentation
+
+The documentation site lives in `docs/`. When a change affects users, such
+as a new option, issue code or adapter, update the matching page in the same
+pull request. Preview it with `pnpm docs:dev`. `pnpm docs:build` fails on
+dead links.
 
 ## Opening a pull request
 

@@ -16,8 +16,9 @@ updates:
     groups:
       npm:
         patterns: ['*']
-        # oxfmt is beta and pinned: an upgrade can reformat files, so it gets its own PR.
-        exclude-patterns: ['oxfmt']
+        # Pinned prereleases get their own PRs: an oxfmt upgrade can reformat
+        # files, and a VitePress alpha can break the docs site.
+        exclude-patterns: ['oxfmt', 'vitepress']
     ignore:
       # Stays on ^22 so APIs newer than the minimum runtime fail the typecheck.
       - dependency-name: '@types/node'
