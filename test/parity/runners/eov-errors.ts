@@ -42,6 +42,10 @@ function translateItem(status: unknown, item: unknown): ExpectedIssue {
     if (status === 400 && errorCode === 'required.openapi.validation' && path.startsWith('/'))
       return { in: 'body', path, code: 'required' };
   }
+  if (status === 500 && path === '/response' && matches(item, /^response body required/))
+    return { in: 'response', path: '', code: 'required' };
+  if (status === 500 && path === '/response' && matches(item, /^response should NOT/))
+    return { in: 'response', path: '', code: 'unexpected_body' };
   const message = prop(item, 'message');
   if (status === 400 && typeof message === 'string') {
     const tag = /^'([^']+)' must be equal to one of the allowed values: /.exec(message)?.[1];
