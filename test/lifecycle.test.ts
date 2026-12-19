@@ -1,6 +1,6 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 
-import { createValidator } from '../src/index.ts';
+import { createValidator, type ValidatorOptions } from '../src/index.ts';
 
 const pet = {
   type: 'object',
@@ -16,21 +16,29 @@ const post = {
   ],
   requestBody: { required: true, content },
   responses: { 201: { description: 'Created', content } },
+  security: [{}, { token: [] }],
 };
 const spec = {
   openapi: '3.1.0',
   info: { title: 'Pets', version: '1' },
   paths: {
     '/pets/{id}': { post },
+    '/private/{id}': { post: { ...post, security: [{ token: [] }] } },
   },
   components: {
     schemas: { Pet: pet },
+    securitySchemes: { token: { type: 'http', scheme: 'bearer' } },
   },
 };
+const options = {
+  security: {
+    handlers: { token: ({ request: input }) => input.headers?.authorization === 'Bearer good' },
+  },
+} satisfies ValidatorOptions;
 const url = '/pets/%32?count=3';
 const json = 'application/json';
 const data = '{"name":"Pip"}';
-const validator = await createValidator(spec);
+const validator = await createValidator(spec, options);
 
 function checkValues(values: unknown) {
   expect(values).toMatchObject({ path: { id: 2 }, query: { count: 3 }, body: { name: 'Pip' } });
@@ -38,6 +46,9 @@ function checkValues(values: unknown) {
 
 it.for([
   [url, data, json, '', 201],
+  ['/private/2?count=3', data, json, 'Bearer good', 201],
+  ['/private/2?count=3', '{', json, '', 401, 'header', '/authorization', 'unauthorized'],
+  [url, '{', json, 'Bearer bad', 401, 'header', '/authorization', 'unauthorized'],
   ['/pets/x', 'bad', 'text/plain', '', 415, 'header', '/content-type', 'unsupported_media_type'],
   [url, '{', json, '', 400, 'body', '', 'malformed_json'],
   [url, undefined, json, '', 400, 'body', '', 'required'],
@@ -68,3 +79,22 @@ it.for([
     });
   },
 );
+
+it('honors a handler rejection before reading the body', async () => {
+  const context = {};
+  const token = vi.fn<() => Promise<boolean>>().mockRejectedValue({ status: 403 });
+  const secured = await createValidator(spec, { security: { handlers: { token } } });
+  const readBody = vi.fn<() => Promise<unknown>>();
+  const input = {
+    method: 'POST',
+    path: '/private/2',
+    headers: { authorization: 'Bearer rejected' },
+  };
+  const result = await secured.validateRequest(input, { context, readBody });
+  expect(token).toHaveBeenCalledWith(expect.objectContaining({ context, name: 'token' }));
+  expect(readBody).not.toHaveBeenCalled();
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { status: 403, issues: [{ in: 'header', path: '/authorization', code: 'forbidden' }] },
+  });
+});

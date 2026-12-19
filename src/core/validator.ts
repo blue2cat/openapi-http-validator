@@ -4,6 +4,7 @@ import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
 import { compileRouter } from './router.ts';
+import { compileSecurity } from './security.ts';
 import { loadSource } from './source.ts';
 import type { OpenApiDocument, Validator, ValidatorOptions } from './types.ts';
 import { checkSchema } from './validation.ts';
@@ -71,11 +72,15 @@ export async function createValidator(
 
       const { compiled, basePath, pathParams } = result;
       const { operation, prepared } = compiled;
-      if (!prepared) {
+      const error = await prepared.authenticate?.(request, call?.context);
+      if (error) {
+        return { kind: 'invalid', operation, error };
+      }
+      if (!prepared.request) {
         return { kind: 'unchecked', operation, basePath };
       }
 
-      return prepared(request, pathParams, basePath, call?.readBody);
+      return prepared.request(request, pathParams, basePath, call?.readBody);
     },
 
     validateResponse() {
@@ -90,16 +95,11 @@ function prepareOperations(documents: Documents, options: ValidatorOptions) {
       checkSchema(entry);
     }
   }
-  const prepare = options.requests === false ? undefined : compileRequests(documents, options);
-  return compileOperations(documents, (declarations) => {
-    if (
-      options.security !== false &&
-      declarations.security.some((alternative) => alternative.length)
-    ) {
-      throw new TypeError('Security requirements are unsupported');
-    }
-    return prepare?.(declarations);
-  });
+  const request = options.requests === false ? undefined : compileRequests(documents, options);
+  return compileOperations(documents, (declarations) => ({
+    authenticate: compileSecurity(declarations, options),
+    request: request?.(declarations),
+  }));
 }
 
 function decodePath(raw: Readonly<Record<string, string>>): Record<string, string> {
