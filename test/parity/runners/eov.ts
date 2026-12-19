@@ -91,9 +91,16 @@ export function eovRunner(express: typeof express5): Runner {
     app.use(errorHandler);
 
     const wire = toWire(c.request);
-    let test = request(app)[methods[wire.method]](wire.url).set(wire.headers);
-    if (wire.body !== undefined) test = test.send(wire.body);
-    const res = await test;
+    const send = () => {
+      const test = request(app)[methods[wire.method]](wire.url).set(wire.headers);
+      return wire.body === undefined ? test : test.send(wire.body);
+    };
+    if (c.priorContentType) {
+      await send().set('content-type', c.priorContentType).expect(200);
+      validated = undefined;
+      route = undefined;
+    }
+    const res = await send();
     const headers: unknown = res.headers;
     const body: unknown = res.body;
 

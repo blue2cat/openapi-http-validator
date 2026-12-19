@@ -42,6 +42,9 @@ function translateItem(status: unknown, item: unknown): ExpectedIssue {
   if (status === 400 && matches(item, /^malformed uri/)) {
     return { in: 'path', path: '', code: 'malformed_uri' };
   }
+  if (status === 415 && matches(item, /^unsupported media type /)) {
+    return { in: 'header', path: '/content-type', code: 'unsupported_media_type' };
+  }
   if (status === 404) return { in: 'path', path: '', code: 'not_found' };
   if (status === 405) return { in: 'method', path: '', code: 'method_not_allowed' };
   throw untranslatable(status, item);

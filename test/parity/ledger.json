@@ -4,6 +4,86 @@
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
+  "header.content-type.changed": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.content-type.compact": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.content-type.explicit": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.content-type.implicit": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.content-type.unsupported": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.content-type.uppercase": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.content-type.version": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.missing": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.missing-attribute": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.too-long": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "header.valid": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "path.component-ref": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "query.path-level.both": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "query.path-level.missing-both": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "query.path-level.missing-operation": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "query.path-level.missing-path": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
   "routing/express-gateway-validates-original-url": {
     "core": "n/a",
     "eov-express4": "pass",
@@ -305,6 +385,71 @@
     "eov-express5": "pass"
   },
   "routing/wildcard-validates-query": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.defaults": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.defaults_2": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.explicit": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.invalid": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.object": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.optional": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.pagesort-id": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.pagesort-name": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.pedestrian": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.scalar": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.state": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.state-repeat": {
+    "core": "fail",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "serialized.tags": {
     "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"

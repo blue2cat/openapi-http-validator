@@ -1,4 +1,5 @@
 import { petstoreCases } from './documents/petstore.ts';
+import { parameterCases } from './parameters.ts';
 import { expressRoutingCases } from './routing/express.ts';
 import { ignorePathCases } from './routing/ignore-paths.ts';
 import { methodCases } from './routing/methods.ts';
@@ -11,6 +12,7 @@ import type { Case } from './types.ts';
 
 export const cases: readonly Case[] = [
   ...petstoreCases,
+  ...parameterCases,
   ...pathParamCases,
   ...precedenceCases,
   ...serverCases,

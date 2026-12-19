@@ -13,6 +13,8 @@ export interface Case {
   readonly spec: string;
   /** In this project's names; the EOV runners translate them. */
   readonly options?: ValidatorOptions;
+  /** First validate the same request with this Content-Type on the same validator. */
+  readonly priorContentType?: string;
   readonly request: CaseRequest;
   /** What the handler sends after a valid request. Default: status 200, no body. */
   readonly respond?: CaseResponse;
