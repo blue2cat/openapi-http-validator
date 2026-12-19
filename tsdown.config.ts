@@ -9,6 +9,8 @@ export default defineConfig({
   },
   format: ['esm', 'cjs'],
   platform: 'neutral',
+  // Neutral builds don't recognize Node builtins.
+  deps: { neverBundle: [/^node:/] },
   target: 'es2022',
   fixedExtension: true,
   tsconfig: 'tsconfig.lib.json',
