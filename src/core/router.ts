@@ -30,33 +30,41 @@ export function compileRouter<T>(
     strictTrailingSlash = false,
     ignoreUndocumented = false,
   } = options;
+
   const ignored = compileIgnore(options.ignorePaths);
   const mounts = compileMounts(operations, options);
+
   return function matchOperation(method, path) {
     if (ignored?.(path)) {
       return { kind: 'skipped', reason: 'ignored' };
     }
+
     const normalized = caseSensitivePaths ? path : path.toLowerCase();
     const bases = matchMounts(mounts, normalized);
     if (!bases.length) {
       return { kind: 'skipped', reason: 'unmanaged' };
     }
+
     if (!path.startsWith('/')) {
       return invalid(400, 'malformed_uri', 'Expected an absolute path');
     }
+
     try {
       decodeURIComponent(path);
     } catch {
       return invalid(400, 'malformed_uri', 'Malformed path encoding');
     }
+
     for (const { routes, length } of bases) {
       const relative = path.slice(length);
       if (strictTrailingSlash && !relative) {
         continue;
       }
+
       const suffix = normalizeSlash(relative, strictTrailingSlash);
       const raw = suffix.slice(1).split('/');
       const segments = caseSensitivePaths ? raw : raw.map((segment) => segment.toLowerCase());
+
       const candidate = matchRoute(routes, segments, raw);
       if (candidate) {
         return selectMethod(
@@ -67,9 +75,11 @@ export function compileRouter<T>(
         );
       }
     }
+
     if (ignoreUndocumented) {
       return { kind: 'skipped', reason: 'undocumented' };
     }
+
     return invalid(404, 'not_found', 'Unknown path');
   };
 }
@@ -78,7 +88,10 @@ function compileIgnore(ignore: ValidatorOptions['ignorePaths']) {
   if (!(ignore instanceof RegExp)) {
     return ignore;
   }
+
+  // Global and sticky patterns advance lastIndex. Reset our own copy for each request.
   const pattern = new RegExp(ignore.source, ignore.flags);
+
   return (path: string) => {
     pattern.lastIndex = 0;
     return pattern.test(path);
@@ -95,14 +108,18 @@ function compileMounts<T>(operations: Operations<T>, options: ValidatorOptions):
     if (existing) {
       return existing;
     }
+
     const base = compileBasePath(server, location, caseSensitivePaths);
     const key = JSON.stringify(base);
+
     let mount = mounts.get(key);
     if (!mount) {
       mount = { base, routes: createRoutes() };
       mounts.set(key, mount);
     }
+
     servers.set(server, mount);
+
     return mount;
   }
 
@@ -110,6 +127,7 @@ function compileMounts<T>(operations: Operations<T>, options: ValidatorOptions):
     const pointer = appendPointer('/paths', entry.operation.path);
     const location = formatLocation({ url: operations.rootUrl, pointer });
     const path = normalizeSlash(entry.operation.path, strictTrailingSlash);
+
     for (const server of entry.servers) {
       const mount = resolveMount(server, location);
       addRoute(mount.routes, entry, {
@@ -120,6 +138,7 @@ function compileMounts<T>(operations: Operations<T>, options: ValidatorOptions):
       });
     }
   }
+
   return [...mounts.values()];
 }
 
@@ -154,6 +173,7 @@ function selectMethod<T>(
     if (ignoreUndocumented) {
       return { kind: 'skipped', reason: 'undocumented' };
     }
+
     const methods = [...endpoint.methods.keys()];
     const headers = { Allow: methods.join(', ') };
     const issue = {
@@ -162,9 +182,12 @@ function selectMethod<T>(
       code: 'method_not_allowed',
       message: 'Undocumented method',
     } as const;
+
     return { kind: 'invalid', error: new ValidationError(405, [issue], { headers }) };
   }
+
   const pairs = endpoint.names.map((name, index) => [name, captures[index] ?? ''] as const);
+
   return { kind: 'matched', compiled, basePath, rawParams: Object.fromEntries(pairs) };
 }
 
