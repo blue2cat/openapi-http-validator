@@ -95,6 +95,24 @@ it('uses enum and default values within a server segment and respects boundaries
   expect(match('GET', '/api/v1:bookshelf/')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
 });
 
+it('drops a trailing slash that a server variable value leaves on the base', async () => {
+  const servers = [
+    { url: '/api/{stage}', variables: { stage: { enum: ['', 'beta'], default: '' } } },
+    { url: '/{version}', variables: { version: { default: 'v1/' } } },
+  ];
+  const match = await router({ '/': { get }, '/pets': { get } }, {}, servers);
+
+  expect(match('GET', '/api/pets')).toMatchObject({ kind: 'matched', basePath: '/api' });
+  expect(match('GET', '/api')).toMatchObject({
+    kind: 'matched',
+    basePath: '/api',
+    compiled: { prepared: '/' },
+  });
+  expect(match('GET', '/api/beta/pets')).toMatchObject({ basePath: '/api/beta' });
+  expect(match('GET', '/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/v1' });
+  expect(match('GET', '/apix/pets')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
+});
+
 it('tries longer effective servers first and falls back on a miss', async () => {
   const paths = {
     '/v1/pets': { get },
@@ -141,6 +159,24 @@ it('distinguishes malformed and missing paths inside managed bases', async () =>
     error: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
   });
   expect(match('GET', '/other/%')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
+});
+
+it.each([
+  'http://example.org/v1/admin',
+  '*',
+  '/v1\\admin',
+  '/v1/admin#/public',
+  '/v1/admin?/public',
+  '/v1/admin\t',
+  '/v1/caf\u00e9',
+])('rejects %j before ignoring or skipping it', async (path) => {
+  const paths = { '/admin': { get }, '/{page}': { get } };
+  const options = { ignorePaths: /\/public$/, ignoreUndocumented: true };
+  const match = await router(paths, options, [{ url: '/v1' }]);
+
+  expect(match('GET', path)).toMatchObject({
+    error: { status: 400, issues: [{ in: 'path', path: '', code: 'malformed_uri' }] },
+  });
 });
 
 it('isolates stateful ignore patterns and skips undocumented paths and methods', async () => {

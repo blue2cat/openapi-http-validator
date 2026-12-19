@@ -35,6 +35,11 @@ export function compileRouter<T>(
   const mounts = compileMounts(operations, options);
 
   return function matchOperation(method, path) {
+    // Reject before skipping: a framework may still route such a path to a documented handler.
+    if (!isEncodedPath(path)) {
+      return invalid(400, 'malformed_uri', 'Expected a percent-encoded absolute path');
+    }
+
     if (ignored?.(path)) {
       return { kind: 'skipped', reason: 'ignored' };
     }
@@ -43,10 +48,6 @@ export function compileRouter<T>(
     const bases = matchMounts(mounts, normalized);
     if (!bases.length) {
       return { kind: 'skipped', reason: 'unmanaged' };
-    }
-
-    if (!path.startsWith('/')) {
-      return invalid(400, 'malformed_uri', 'Expected an absolute path');
     }
 
     try {
@@ -82,6 +83,16 @@ export function compileRouter<T>(
 
     return invalid(404, 'not_found', 'Unknown path');
   };
+}
+
+// Framework URL parsers treat #, ? and \ as delimiters and strip whitespace, so they
+// would route a different path than this one. ASCII also keeps toLowerCase from
+// changing offsets.
+const printablePath = /^\/[\x21-\x7E]*$/;
+const urlDelimiter = /[#?\\]/;
+
+function isEncodedPath(path: string): boolean {
+  return printablePath.test(path) && !urlDelimiter.test(path);
 }
 
 function compileIgnore(ignore: ValidatorOptions['ignorePaths']) {

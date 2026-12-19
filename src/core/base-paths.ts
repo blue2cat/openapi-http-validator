@@ -8,8 +8,7 @@ const queryOrFragment = /[?#].*$/;
 
 function parseServerPath(url: string): string {
   const withoutAuthority = url.replace(serverAuthority, '');
-  const path = withoutAuthority.replace(queryOrFragment, '');
-  return path.endsWith('/') ? path.slice(0, -1) : path;
+  return withoutAuthority.replace(queryOrFragment, '');
 }
 
 export type BasePath = string | readonly (readonly string[])[];
@@ -85,7 +84,8 @@ export function compileBasePath(
 
   if (parts.every((values) => values.length === 1)) {
     const literals = parts.map((values) => values[0]);
-    return literals.join('');
+    const literal = literals.join('');
+    return literal.endsWith('/') ? literal.slice(0, -1) : literal;
   }
 
   return parts;
@@ -99,12 +99,15 @@ export function matchBasePaths(parts: BasePath, path: string): number[] {
     return boundary && path.startsWith(literal) ? [literal.length] : [];
   }
 
+  // An empty or slash-terminated variable value can end a base in /. Matching
+  // the path plus / lets such a base own the path without that slash.
+  const target = path + '/';
   let offsets = new Set([0]);
   for (const values of parts) {
     const next = new Set<number>();
     for (const offset of offsets) {
       for (const value of values) {
-        if (path.startsWith(value, offset)) {
+        if (target.startsWith(value, offset)) {
           next.add(offset + value.length);
         }
       }
@@ -116,13 +119,15 @@ export function matchBasePaths(parts: BasePath, path: string): number[] {
     }
   }
 
-  const matches: number[] = [];
+  const lengths = new Set<number>();
 
   for (const offset of offsets) {
-    if (path.length === offset || path[offset] === '/') {
-      matches.push(offset);
+    if (target[offset - 1] === '/') {
+      lengths.add(offset - 1);
+    } else if (target[offset] === '/') {
+      lengths.add(offset);
     }
   }
 
-  return matches;
+  return [...lengths];
 }
