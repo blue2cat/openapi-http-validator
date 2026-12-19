@@ -35,6 +35,8 @@ export interface ExpressSetup {
   readonly loadFailure?: boolean;
   readonly fallThrough?: boolean;
   readonly objectSpec?: boolean;
+  readonly callbackIssue?: ExpectedIssue;
+  readonly onResponseError?: 'unexpected' | 'continue' | 'throw';
   /** Puts the validator and the handler in a `Router` mounted at this path. */
   readonly mount?: string;
   /** Nests the handler in `Router`s: mount paths, outermost first, then its route path. */
@@ -64,6 +66,7 @@ export interface CaseRequest {
 }
 
 export interface CaseResponse {
+  readonly jsonEmpty?: boolean;
   readonly status?: number;
   readonly headers?: Readonly<Record<string, string>>;
   /** Text strings with a text media type use `res.send()`. Other bodies use `res.json()`. */

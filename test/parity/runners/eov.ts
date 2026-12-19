@@ -42,6 +42,9 @@ export function eovRunner(express: typeof express5): Runner {
     let validated: Outcome['validated'];
     let route: Outcome['route'];
     let error: unknown;
+    let callbackError: unknown;
+    let callbackBody: unknown;
+    let callbackQuery: unknown;
     const setup = c.express ?? {};
 
     const app = express();
@@ -86,7 +89,8 @@ export function eovRunner(express: typeof express5): Runner {
       }
       const respond = c.respond ?? {};
       res.status(respond.status ?? 200).set(respond.headers ?? {});
-      if (respond.body === undefined) res.end();
+      if (respond.jsonEmpty) res.json();
+      else if (respond.body === undefined) res.end();
       else if (
         typeof respond.body === 'string' &&
         respond.headers?.['content-type']?.startsWith('text/')
@@ -111,6 +115,16 @@ export function eovRunner(express: typeof express5): Runner {
         apiSpec: (document ?? fileURLToPath(fixtureUrl(c.spec))) as EovOptions['apiSpec'],
         ...toEovOptions(c.options, c.eovDiscriminator),
         ...(setup.useRequestUrl !== undefined && { useRequestUrl: setup.useRequestUrl }),
+        ...(setup.onResponseError && {
+          validateResponses: {
+            onError(err, body, req) {
+              callbackBody = body;
+              callbackQuery = req.query;
+              callbackError = err;
+              if (setup.onResponseError === 'throw') throw err;
+            },
+          },
+        }),
       }),
       nest(express, setup.handlerAt ?? [], handler),
     ];
@@ -134,7 +148,20 @@ export function eovRunner(express: typeof express5): Runner {
       error = undefined;
     }
     const res = await send();
+    if (
+      setup.onResponseError &&
+      Boolean(callbackError) !== (setup.onResponseError !== 'unexpected')
+    )
+      throw new Error('Expected response error callback');
     if (setup.objectSpec) deepStrictEqual(document, before);
+    if (setup.callbackIssue) {
+      deepStrictEqual(translateEovError(callbackError), [setup.callbackIssue]);
+      deepStrictEqual(callbackBody, c.respond?.body);
+      deepStrictEqual(
+        { ...(isRecord(callbackQuery) ? callbackQuery : {}) },
+        c.expect.validated?.query,
+      );
+    }
     if (setup.loadFailure && (!(error instanceof Error) || validated))
       throw new Error('Expected a spec load error');
     const headers: unknown = res.headers;
