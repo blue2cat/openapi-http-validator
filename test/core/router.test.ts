@@ -95,6 +95,24 @@ it('uses enum and default values within a server segment and respects boundaries
   expect(match('GET', '/api/v1:bookshelf/')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
 });
 
+it('drops a trailing slash that a server variable value leaves on the base', async () => {
+  const servers = [
+    { url: '/api/{stage}', variables: { stage: { enum: ['', 'beta'], default: '' } } },
+    { url: '/{version}', variables: { version: { default: 'v1/' } } },
+  ];
+  const match = await router({ '/': { get }, '/pets': { get } }, {}, servers);
+
+  expect(match('GET', '/api/pets')).toMatchObject({ kind: 'matched', basePath: '/api' });
+  expect(match('GET', '/api')).toMatchObject({
+    kind: 'matched',
+    basePath: '/api',
+    compiled: { prepared: '/' },
+  });
+  expect(match('GET', '/api/beta/pets')).toMatchObject({ basePath: '/api/beta' });
+  expect(match('GET', '/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/v1' });
+  expect(match('GET', '/apix/pets')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
+});
+
 it('tries longer effective servers first and falls back on a miss', async () => {
   const paths = {
     '/v1/pets': { get },
