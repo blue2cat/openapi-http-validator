@@ -1,12 +1,12 @@
 // Plain Node only: CI runs this on versions the dev tools don't support.
 'use strict';
 const assert = require('node:assert/strict');
-const pkg = require('oapi-validator');
+const pkg = require('openapi-http-validator');
 
 assert.equal(typeof pkg.ValidationError, 'function');
 assert.equal(typeof pkg.isValidationError, 'function');
 assert.ok(pkg.isValidationError(new pkg.ValidationError(400, [])));
-for (const subpath of ['express', 'fetch', 'hono']) require(`oapi-validator/${subpath}`);
+for (const subpath of ['express', 'fetch', 'hono']) require(`openapi-http-validator/${subpath}`);
 
 assert.equal(typeof pkg.createValidator, 'function');
 pkg.createValidator({ openapi: '3.1.0' }).then(

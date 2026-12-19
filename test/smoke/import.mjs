@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 
-import { ValidationError, createValidator, isValidationError } from 'oapi-validator';
-import * as express from 'oapi-validator/express';
-import * as fetchAdapter from 'oapi-validator/fetch';
-import * as hono from 'oapi-validator/hono';
+import { ValidationError, createValidator, isValidationError } from 'openapi-http-validator';
+import * as express from 'openapi-http-validator/express';
+import * as fetchAdapter from 'openapi-http-validator/fetch';
+import * as hono from 'openapi-http-validator/hono';
 
 assert.equal(typeof ValidationError, 'function');
 assert.ok(isValidationError(new ValidationError(400, [])));

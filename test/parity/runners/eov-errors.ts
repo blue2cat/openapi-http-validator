@@ -45,6 +45,15 @@ function translateItem(status: unknown, item: unknown): ExpectedIssue {
   if (status === 415 && matches(item, /^unsupported media type /)) {
     return { in: 'header', path: '/content-type', code: 'unsupported_media_type' };
   }
+  if (status === 400 && typeof path === 'string' && path.startsWith('/query/')) {
+    const name = path.slice('/query/'.length).replaceAll('~', '~0').replaceAll('/', '~1');
+    const issue = { in: 'query', path: '/' + name } as const;
+    if (matches(item, /^Unknown query parameter /)) return { ...issue, code: 'unknown_parameter' };
+    if (matches(item, /^Empty value found for query parameter /))
+      return { ...issue, code: 'empty_value' };
+    if (matches(item, /^Parameter .* must be url encoded/))
+      return { ...issue, code: 'reserved_character' };
+  }
   if (status === 404) return { in: 'path', path: '', code: 'not_found' };
   if (status === 405) return { in: 'method', path: '', code: 'method_not_allowed' };
   throw untranslatable(status, item);

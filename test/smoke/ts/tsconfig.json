@@ -12,8 +12,8 @@
     "noEmit": true,
     "skipLibCheck": false,
     "paths": {
-      "oapi-validator": ["../../../dist/index.d.cts"],
-      "oapi-validator/*": ["../../../dist/*.d.cts"]
+      "openapi-http-validator": ["../../../dist/index.d.cts"],
+      "openapi-http-validator/*": ["../../../dist/*.d.cts"]
     }
   },
   "files": ["consumer.ts", "../../../dist/index.d.mts"]

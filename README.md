@@ -1,12 +1,11 @@
-# oapi-validator
+# openapi-http-validator
 
 Spec-first OpenAPI request and response validation for Express, Hono, Bun,
 Deno, Cloudflare Workers and other Fetch-based runtimes. Intended as a
 successor to [express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
 that accepts its main options.
 
-> **Status:** early scaffold. Nothing validates yet, and the package name is a
-> placeholder.
+> **Status:** early scaffold. Nothing validates yet.
 
 ## Compatibility targets
 
