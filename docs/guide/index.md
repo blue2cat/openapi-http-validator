@@ -10,18 +10,18 @@ It's meant to replace
 and to accept its main options.
 
 ::: warning Status
-The core and Express adapter support a subset of JSON APIs.
+The core and adapters support a subset of JSON APIs.
 Read the [current limits](#current-limits) before using it.
 :::
 
 ## Entry points
 
-| Import                           | Contents                                                       |
-| -------------------------------- | -------------------------------------------------------------- |
-| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types      |
-| `openapi-http-validator/express` | Express adapter                                                |
-| `openapi-http-validator/fetch`   | Fetch adapter <Badge type="info" text="Not implemented yet" /> |
-| `openapi-http-validator/hono`    | Hono adapter <Badge type="info" text="Not implemented yet" />  |
+| Import                           | Contents                                                  |
+| -------------------------------- | --------------------------------------------------------- |
+| `openapi-http-validator`         | `createValidator`, `ValidationError` and the public types |
+| `openapi-http-validator/express` | Express adapter                                           |
+| `openapi-http-validator/fetch`   | Fetch adapter                                             |
+| `openapi-http-validator/hono`    | Hono adapter                                              |
 
 ## Compatibility
 
@@ -187,3 +187,37 @@ Set `writeBack: true` to replace `req.body`, `req.query` and current path
 parameters. Express can replace `req.params` again when entering another router.
 Response checking covers `res.json()`. On validation failure the adapter clears
 pending cookies before forwarding the error to `next`.
+
+### Fetch
+
+```ts
+import { createMiddleware } from 'openapi-http-validator/fetch';
+
+const validate = await createMiddleware(spec, options);
+const handle = (request: Request) =>
+  validate(request, (values) => Response.json(values?.body, { status: 201 }));
+```
+
+The handler receives validated values or `undefined` for skipped or unchecked
+requests. Use `values.body` because the request stream is consumed once.
+An already consumed or locked body yields 400 with `body_consumed`.
+Oversized bodies yield 413. Fetch and Hono return JSON validation errors
+with an `issues` array containing `in`, `path` and `code`. They preserve
+error headers such as `Allow`. Response validation buffers the response and
+sends the transformed JSON to the client.
+
+### Hono
+
+```ts
+import { Hono } from 'hono';
+import { createMiddleware, type Variables } from 'openapi-http-validator/hono';
+
+const app = new Hono<{ Variables: Variables }>();
+app.use(await createMiddleware(spec, options));
+app.post('/pets/:id', (c) => c.json(c.get('openapi')?.body, 201));
+```
+
+Hono shares the Fetch behavior and reuses cached request data. Read the
+validated copy from `c.get('openapi')`. Hono's `c.req.json()` still reads the
+original JSON from cache. If response validation fails, headers from the rejected
+response, including cookies, are dropped.

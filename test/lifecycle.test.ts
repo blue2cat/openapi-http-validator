@@ -1,9 +1,12 @@
 import express from 'express';
 import express4 from 'express4';
+import { Hono } from 'hono';
 import request from 'supertest';
 import { it, expect, vi } from 'vitest';
 
 import { middleware } from '../src/express.ts';
+import { createMiddleware as createFetch } from '../src/fetch.ts';
+import { createMiddleware as createHono, type Variables } from '../src/hono.ts';
 import { createValidator, type ValidatorOptions, type ValidationError } from '../src/index.ts';
 
 const pet = {
@@ -45,6 +48,19 @@ const json = 'application/json';
 const data = '{"name":"Pip"}';
 const output = { name: 'Pip', secret: true };
 const validator = await createValidator(spec, options);
+const fetchMiddleware = await createFetch(spec, options);
+const hono = new Hono<{ Variables: Variables }>();
+hono.use(await createHono(spec, options));
+hono.post('*', async (context) => {
+  checkValues(context.get('openapi'));
+  const cached: unknown = await context.req.json();
+  checkCached(cached);
+  return context.json(output, 201);
+});
+
+function checkCached(cached: unknown) {
+  expect(cached).toEqual({ name: 'Pip' });
+}
 function checkValues(values: unknown) {
   expect(values).toMatchObject({ path: { id: 2 }, query: { count: 3 }, body: { name: 'Pip' } });
 }
@@ -88,6 +104,8 @@ it.for([
   'agrees across adapters for %j',
   async ([path, body, type, token, status, location, pointer, code]) => {
     const headers = { 'content-type': type, ...(token ? { authorization: token } : {}) };
+    const init = { method: 'POST', headers, ...(body === undefined ? {} : { body }) };
+    const input = new Request('http://localhost' + path, init);
     const results: { status: number; body: unknown }[] = [];
     const result = await validator.validateRequest(
       { method: 'POST', path: path.split('?')[0] ?? '', query: path.split('?')[1] ?? '', headers },
@@ -101,13 +119,21 @@ it.for([
 
       results.push({ status: 201, body: response.kind === 'valid' ? response.body : undefined });
     }
+    const fetched = await fetchMiddleware(input, (values) => {
+      checkValues(values);
+      return Response.json(output, { status: 201 });
+    });
+    expect(input.bodyUsed).toBe(body !== undefined && status !== 401 && status !== 415);
+    const served = await hono.request(path, init);
+    results.push({ status: fetched.status, body: await fetched.json() });
+    results.push({ status: served.status, body: await served.json() });
     const requests = [app4, app5].map((app) => request(app).post(path).set(headers).send(body));
     const responses = await Promise.all(requests);
     results.push(...responses);
 
     const expected =
       status === 201 ? { name: 'Pip' } : { issues: [{ in: location, path: pointer, code }] };
-    expect(results).toHaveLength(3);
+    expect(results).toHaveLength(5);
     for (const response of results) {
       expect(response.status).toBe(status);
       expect(response.body).toMatchObject(expected);
@@ -116,6 +142,21 @@ it.for([
     expect(output.secret).toBe(true);
   },
 );
+
+it('rejects consumed and oversized Fetch bodies before the handler', async () => {
+  const limited = await createFetch(spec, { maxBodyBytes: 3 });
+  const input = new Request('http://localhost' + url, {
+    method: 'POST',
+    body: data,
+    headers: { 'content-type': json },
+  });
+  const handler = vi.fn<() => Response>(() => new Response());
+  const large = await limited(input, handler);
+  const consumed = await limited(input, handler);
+  expect(large.status).toBe(413);
+  expect(consumed.status).toBe(400);
+  expect(handler).not.toHaveBeenCalled();
+});
 
 it('propagates the same eager startup failure through ready and next', async () => {
   const broken = middleware({ apiSpec: spec, security: { handlers: {} } });
@@ -161,6 +202,57 @@ it('forwards an invalid Express response once and lets the error handler send JS
   const result = await request(app).post(url).send({ name: 'Pip' }).expect(500);
   expect(result.headers['set-cookie']).toBeUndefined();
   expect(result.body).toMatchObject({
+    issues: [{ in: 'response', path: '/name', code: 'required' }],
+  });
+});
+
+it('uses the Hono cache when earlier middleware has already read JSON', async () => {
+  const app = new Hono<{ Variables: Variables }>();
+  app.use(async (context, next) => {
+    await context.req.json();
+    await next();
+  });
+  app.use(await createHono(spec, options));
+  app.post('*', (context) => context.json(context.get('openapi')?.body, 201));
+  const result = await app.request(url, {
+    method: 'POST',
+    headers: { 'content-type': json },
+    body: data,
+  });
+  expect(result.status).toBe(201);
+  await expect(result.json()).resolves.toEqual({ name: 'Pip' });
+});
+
+it('replaces invalid Fetch response bodies with stable issues', async () => {
+  const input = new Request('http://localhost' + url, {
+    method: 'POST',
+    headers: { 'content-type': json },
+    body: data,
+  });
+  const result = await fetchMiddleware(input, () => Response.json({}, { status: 201 }));
+  expect(result.status).toBe(500);
+  await expect(result.json()).resolves.toEqual({
+    issues: [{ in: 'response', path: '/name', code: 'required' }],
+  });
+});
+
+it('keeps Hono response errors separate from the original representation', async () => {
+  const app = new Hono<{ Variables: Variables }>();
+  app.use(await createHono(spec, options));
+  app.post('*', (context) => {
+    context.header('ETag', '"invalid"');
+    context.header('Set-Cookie', 'session=invalid');
+    return context.json({}, 201);
+  });
+  const response = await app.request(url, {
+    method: 'POST',
+    headers: { 'content-type': json },
+    body: data,
+  });
+  expect(response.status).toBe(500);
+  expect(response.headers.has('etag')).toBe(false);
+  expect(response.headers.has('set-cookie')).toBe(false);
+  await expect(response.json()).resolves.toEqual({
     issues: [{ in: 'response', path: '/name', code: 'required' }],
   });
 });
@@ -231,10 +323,20 @@ it('sends the declared JSON type when a handler omits Content-Type', async () =>
     res.set('ETag', '"old"').status(201).json(output);
   });
   app.use(fail);
+  const run = await createFetch(apiSpec, options);
+  const input = new Request('http://localhost' + url, {
+    method: 'POST',
+    headers: { 'content-type': json },
+    body: data,
+  });
+  const bytes = new TextEncoder().encode(data);
 
   const sent = await request(app).post(url).type(json).send(data).expect(201);
+  const fetched = await run(input, () => new Response(bytes, { status: 201 }));
 
   expect(sent.type).toBe(type);
   expect(sent.headers.etag).not.toBe('"old"');
   expect(sent.body).toEqual({ name: 'Pip' });
+  expect(fetched.headers.get('content-type')).toBe(type);
+  await expect(fetched.json()).resolves.toEqual({ name: 'Pip' });
 });
