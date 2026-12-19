@@ -149,6 +149,31 @@ describe('createValidator', () => {
     expect(result.kind).toBe('valid');
   });
 
+  it('keeps validating against the document as it was at startup', async () => {
+    const kind = { const: { id: 1 } };
+    const size = { enum: [{ id: 1 }] };
+    const schema = { type: 'object', properties: { kind, size } };
+    const source = withContent({ 'application/json': { schema } });
+    const validator = await createValidator(source, { requests: { allErrors: true } });
+    kind.const.id = 2;
+    size.enum[0] = { id: 2 };
+
+    const result = await validator.validateRequest({
+      ...request,
+      body: { kind: { id: 2 }, size: { id: 2 } },
+    });
+
+    expect(result).toMatchObject({
+      kind: 'invalid',
+      error: {
+        issues: [
+          { in: 'body', path: '/kind', code: 'const' },
+          { in: 'body', path: '/size', code: 'enum' },
+        ],
+      },
+    });
+  });
+
   it('rejects wildcard and duplicate JSON media declarations at startup', async () => {
     const wildcard = withContent({ 'application/*+json': {} });
     const duplicate = withContent({ 'application/json': {}, 'Application/JSON': {} });

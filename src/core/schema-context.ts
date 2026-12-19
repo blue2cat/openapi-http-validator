@@ -74,12 +74,14 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   return context;
 }
 
+// Validators read object values such as `const` from the schema at request
+// time, so later changes to the caller's document must not reach them.
 function readSchema({ url, pointer, value }: Located): Schema {
   if (
     typeof value === 'boolean' ||
     (typeof value === 'object' && value !== null && !Array.isArray(value))
   ) {
-    return value;
+    return structuredClone(value);
   }
   throw new Error(`Invalid schema at ${url}#${pointer}`);
 }
