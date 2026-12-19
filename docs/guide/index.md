@@ -10,7 +10,7 @@ It's meant to replace
 and to accept its main options.
 
 ::: warning Status
-The core supports routing, simple path parameters and parsed JSON bodies.
+The core supports a subset of JSON APIs.
 Read the [current limits](#current-limits) before using it.
 :::
 
@@ -80,7 +80,7 @@ if (result.kind === 'valid') {
 }
 ```
 
-Pass the percent-encoded path separately from the query string. The body
+Pass the percent-encoded path separately from the query string. By default the body
 must already be parsed. Omission or `undefined` means absent, while `null`
 is a JSON value. A present body needs a declared JSON media type in
 `Content-Type`. Validated values are a fresh copy with lower-case header
@@ -105,10 +105,13 @@ Unknown options, including EOV's `serDes`, and invalid values reject with
 a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
-- Request validation supports simple scalar path parameters and JSON media
+- Request validation supports simple scalar path parameters, form query parameters and JSON media
   types including concrete `+json` types. Other parameter locations, parameter
   content, other path styles, wildcard media types and non-JSON media types reject
   at startup. Media type names must be unique regardless of case.
+  For form arrays with the default `explode: true`, repeat the name
+  (`?ids=2&ids=3`). A single `?ids=2` also produces an array. Comma-separated
+  arrays and object serialization are unsupported.
   Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.
@@ -119,3 +122,10 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 - Security handlers, custom formats, dynamic references in request validation
   and response validation are unsupported. Enabling them rejects at startup.
   Calling `validateResponse` throws.
+
+## Deferred body reading
+
+To defer parsing a present body, omit `body` and pass a second argument to
+`validateRequest` with an async `readBody` function. It returns the parsed
+value. Routing and media checks run before the function is called.
+A JSON syntax error produces `malformed_json`. Omit the reader for absent bodies.

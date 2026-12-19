@@ -45,7 +45,7 @@ features:
 ---
 
 ::: warning Early development
-The core validates simple path parameters and parsed JSON bodies.
+The core validates simple path and form query parameters and JSON request bodies.
 See the [current limits](/guide/#current-limits) before using it.
 The Express, Fetch and Hono entry points are empty.
 :::

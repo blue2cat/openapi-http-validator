@@ -6,6 +6,7 @@ import { compileRequests } from './requests.ts';
 import { compileRouter } from './router.ts';
 import { loadSource } from './source.ts';
 import type { OpenApiDocument, Validator, ValidatorOptions } from './types.ts';
+import { checkSchema } from './validation.ts';
 
 /** Checks an OpenAPI document and compiles its routes and request validators at startup. */
 export async function createValidator(
@@ -59,7 +60,7 @@ export async function createValidator(
       };
     },
 
-    async validateRequest(request) {
+    async validateRequest(request, call) {
       const result = matchOperation(request.method, request.path);
       if (result.kind === 'skipped') {
         return result;
@@ -74,7 +75,7 @@ export async function createValidator(
         return { kind: 'unchecked', operation, basePath };
       }
 
-      return prepared(request, pathParams, basePath);
+      return prepared(request, pathParams, basePath, call?.readBody);
     },
 
     validateResponse() {
@@ -84,6 +85,11 @@ export async function createValidator(
 }
 
 function prepareOperations(documents: Documents, options: ValidatorOptions) {
+  if (options.requests !== false) {
+    for (const entry of documents.schemaEntries) {
+      checkSchema(entry);
+    }
+  }
   const prepare = options.requests === false ? undefined : compileRequests(documents, options);
   return compileOperations(documents, (declarations) => {
     if (
