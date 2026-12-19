@@ -16,6 +16,7 @@ import {
   type Version,
 } from './documents.ts';
 import { appendPointer, evaluatePointer } from './json-pointer.ts';
+import { normalizeSchema } from './normalize-schema.ts';
 import document30 from './schemas/3.0-schema-2024-10-18.json' with { type: 'json' };
 import vocabulary from './schemas/3.1-meta-2024-11-10.json' with { type: 'json' };
 import document31 from './schemas/3.1-schema-2026-11-05.json' with { type: 'json' };
@@ -27,9 +28,11 @@ interface SourceOptions extends DocumentOptions {
   readonly validateSpec?: boolean;
 }
 
-export function loadSource(spec: unknown, options: SourceOptions = {}): Promise<Documents> {
+export async function loadSource(spec: unknown, options: SourceOptions = {}): Promise<Documents> {
   const checks = createChecks(options.validateSpec ?? true);
-  return loadDocuments(spec, options, checks);
+  const documents = await loadDocuments(spec, options, checks);
+  const schemaEntries = documents.schemaEntries.map(normalizeSchema);
+  return { ...documents, schemaEntries };
 }
 
 type CompiledChecks = ReturnType<typeof compileChecks>;
