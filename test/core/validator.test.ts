@@ -233,6 +233,7 @@ describe('createValidator', () => {
     { wildcardPaths: 'yes' },
     { validateFormats: 'strict' },
     { responses: null },
+    { responses: { allErrors: 1 } },
     { security: { handlers: { token: false } } },
     { security: 'false' },
     { requests: null },
@@ -265,7 +266,6 @@ describe('createValidator', () => {
       code: 'invalid_document',
     });
 
-    await expect(createValidator(spec, { responses: true })).rejects.toThrow(TypeError);
     await expect(createValidator(spec, { formats: {} })).rejects.toThrow(TypeError);
   });
 });

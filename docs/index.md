@@ -45,7 +45,7 @@ features:
 ---
 
 ::: warning Early development
-The core validates JSON requests and checks bearer tokens and header API keys.
+The core validates JSON requests and responses and checks header credentials.
 See the [current limits](/guide/#current-limits) before using it.
 The Express, Fetch and Hono entry points are empty.
 :::

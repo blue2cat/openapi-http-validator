@@ -34,12 +34,13 @@ const options = {
   security: {
     handlers: { token: ({ request: input }) => input.headers?.authorization === 'Bearer good' },
   },
+  responses: { removeAdditional: true },
 } satisfies ValidatorOptions;
 const url = '/pets/%32?count=3';
 const json = 'application/json';
 const data = '{"name":"Pip"}';
+const output = { name: 'Pip', secret: true };
 const validator = await createValidator(spec, options);
-
 function checkValues(values: unknown) {
   expect(values).toMatchObject({ path: { id: 2 }, query: { count: 3 }, body: { name: 'Pip' } });
 }
@@ -59,26 +60,50 @@ it.for([
   'validates the core exchange for %j',
   async ([path, body, type, token, status, location, pointer, code]) => {
     const headers = { 'content-type': type, ...(token ? { authorization: token } : {}) };
-    const [pathname = '', query = ''] = path.split('?');
-
+    const results: { status: number; body: unknown }[] = [];
     const result = await validator.validateRequest(
-      { method: 'POST', path: pathname, query, headers },
+      { method: 'POST', path: path.split('?')[0] ?? '', query: path.split('?')[1] ?? '', headers },
       body === undefined ? {} : { readBody: async () => JSON.parse(body) as unknown },
     );
-
-    if (status === 201) {
-      if (result.kind !== 'valid') {
-        throw new Error('Expected a valid request');
-      }
+    if (result.kind === 'invalid') {
+      results.push({ status: result.error.status, body: result.error });
+    } else if (result.kind === 'valid') {
       checkValues(result.values);
-      return;
+      const response = validator.validateResponse(result.operation, { status: 201, body: output });
+
+      results.push({ status: 201, body: response.kind === 'valid' ? response.body : undefined });
     }
-    expect(result).toMatchObject({
-      kind: 'invalid',
-      error: { status, issues: [{ in: location, path: pointer, code }] },
-    });
+    const expected =
+      status === 201 ? { name: 'Pip' } : { issues: [{ in: location, path: pointer, code }] };
+    expect(results).toHaveLength(1);
+    for (const response of results) {
+      expect(response.status).toBe(status);
+      expect(response.body).toMatchObject(expected);
+      expect(response.body).not.toHaveProperty('secret');
+    }
+    expect(output.secret).toBe(true);
   },
 );
+
+it('checks a parsed request and rejects an operation from another validator', async () => {
+  const input = {
+    method: 'POST',
+    path: '/pets/2',
+    query: 'count=3',
+    headers: { 'content-type': json },
+    body: { name: 'Pip' },
+  };
+  const result = await validator.validateRequest(input);
+  if (result.kind !== 'valid') {
+    throw new Error('Expected a valid request');
+  }
+  checkValues(result.values);
+  expect(result.values.body).not.toBe(input.body);
+  const other = await createValidator(spec, options);
+  expect(() => other.validateResponse(result.operation, { status: 201, body: output })).toThrow(
+    TypeError,
+  );
+});
 
 it('honors a handler rejection before reading the body', async () => {
   const context = {};

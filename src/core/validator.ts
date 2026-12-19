@@ -3,6 +3,7 @@ import { ValidationError } from './errors.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
+import { compileResponses } from './responses.ts';
 import { compileRouter } from './router.ts';
 import { compileSecurity } from './security.ts';
 import { loadSource } from './source.ts';
@@ -83,22 +84,28 @@ export async function createValidator(
       return prepared.request(request, pathParams, basePath, call?.readBody);
     },
 
-    validateResponse() {
+    validateResponse(operation, response) {
+      const { prepared } = operations.resolveOperation(operation);
+      if (prepared.response) {
+        return prepared.response(response);
+      }
       throw new TypeError('Response validation is disabled');
     },
   };
 }
 
 function prepareOperations(documents: Documents, options: ValidatorOptions) {
-  if (options.requests !== false) {
+  if (options.requests !== false || options.responses) {
     for (const entry of documents.schemaEntries) {
       checkSchema(entry);
     }
   }
   const request = options.requests === false ? undefined : compileRequests(documents, options);
+  const response = options.responses ? compileResponses(documents, options) : undefined;
   return compileOperations(documents, (declarations) => ({
     authenticate: compileSecurity(declarations, options),
     request: request?.(declarations),
+    response: response?.(declarations),
   }));
 }
 
