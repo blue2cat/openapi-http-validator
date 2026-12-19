@@ -30,6 +30,8 @@ Node 22.12+.
 | `pnpm check:package` | Check the packed package's exports and types (publint, attw)   |
 | `pnpm check:old-ts`  | Compile a consumer against the built types with TypeScript 5.0 |
 | `pnpm smoke`         | Load the built package from CJS and ESM, as consumers would    |
+| `pnpm docs:dev`      | Serve the documentation site with live reload (VitePress)      |
+| `pnpm docs:build`    | Build the documentation site; fails on dead links              |
 | `pnpm verify`        | All of the above, in CI order                                  |
 
 The script is called `verify` because `pnpm ci` is pnpm's own clean-install
@@ -42,6 +44,7 @@ src/core/     framework-independent validation
 src/*.ts      entry points: index, express, fetch, hono
 test/         unit tests (vitest)
 test/smoke/   checks against the built package
+docs/         documentation site (VitePress)
 ```
 
 ## Releases

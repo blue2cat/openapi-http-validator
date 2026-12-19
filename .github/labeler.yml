@@ -40,4 +40,4 @@ tooling:
 
 documentation:
   - changed-files:
-      - any-glob-to-any-file: ['**/*.md']
+      - any-glob-to-any-file: ['**/*.md', 'docs/**']

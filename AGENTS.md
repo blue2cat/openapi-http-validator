@@ -16,16 +16,18 @@ empty placeholders.
 
 The dev tools need Node 22.18+ and pnpm.
 
-| Command                | Use                                                                                                             |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify`          | Run before every commit: format check, lint, typecheck, tests, build, package checks, TS 5.0 check, smoke tests |
-| `pnpm test`            | vitest                                                                                                          |
-| `pnpm lint`            | oxlint with type information                                                                                    |
-| `pnpm format`          | oxfmt; rewrites files                                                                                           |
-| `pnpm typecheck`       | TypeScript 7 against both tsconfigs                                                                             |
-| `pnpm build`           | tsdown: ESM, CJS and `.d.ts` into `dist/`                                                                       |
-| `pnpm parity:update`   | Rerun the parity cases and rewrite `test/parity/ledger.json` from the results                                   |
-| `pnpm parity:coverage` | List the EOV tests that no case ports yet. Fails until porting is done                                          |
+| Command                | Use                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm verify`          | Run before every commit: format check, lint, typecheck, tests, build, package checks, TS 5.0 check, smoke tests, docs build |
+| `pnpm test`            | vitest                                                                                                                      |
+| `pnpm lint`            | oxlint with type information                                                                                                |
+| `pnpm format`          | oxfmt; rewrites files                                                                                                       |
+| `pnpm typecheck`       | TypeScript 7 against both tsconfigs                                                                                         |
+| `pnpm build`           | tsdown: ESM, CJS and `.d.ts` into `dist/`                                                                                   |
+| `pnpm parity:update`   | Rerun the parity cases and rewrite `test/parity/ledger.json` from the results                                               |
+| `pnpm parity:coverage` | List the EOV tests that no case ports yet. Fails until porting is done                                                      |
+| `pnpm docs:dev`        | Serve the VitePress site in `docs/` with live reload                                                                        |
+| `pnpm docs:build`      | Build the site. Fails on dead links                                                                                         |
 
 `pnpm ci` is pnpm's own clean-install command, not a project script. Don't run
 it to check the code.
@@ -142,6 +144,12 @@ Backwards compatibility is a priority.
 - oxfmt is beta and pinned to an exact version. An upgrade can reformat files.
 - Disable a lint rule only inline, with a reason:
   `/* oxlint-disable rule-name -- reason */`.
+- `docs/` is a pnpm workspace package, so the site's dependencies stay out of
+  the library's. VitePress only reads its config from
+  `docs/.vitepress/config.ts`, so that file is exempt from the naming rule.
+- pnpm fails an install when a new dependency has an install script nobody has
+  approved or denied. Record the choice under `allowBuilds` in
+  `pnpm-workspace.yaml` with `pnpm approve-builds`, and ask before allowing one.
 
 ## Tests
 
@@ -164,6 +172,6 @@ Backwards compatibility is a priority.
 
 ## Local notes
 
-`docs/` is gitignored and holds the maintainer's planning notes. Read
-`docs/README.md` if it exists. Don't commit anything there or link to it from
-tracked files.
+`build_docs/` is gitignored and holds the maintainer's planning notes. Read
+`build_docs/README.md` if it exists. Don't commit anything there or link to it
+from tracked files.
