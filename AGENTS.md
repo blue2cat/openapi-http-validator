@@ -63,6 +63,9 @@ Most of these come from problems found in EOV. Ask before breaking one.
   defaults into the caller's object.
 - Compile every validator at startup. Nothing compiles while handling a
   request.
+- Follow the [OpenAPI version boundaries](CONTRIBUTING.md#openapi-versions).
+  Resolve version differences at startup. Keep request and response
+  validation independent of the source version.
 - Key caches on what the spec declares, such as the operation and its declared
   media types. Never key on request data: EOV builds its keys from the
   request's `Content-Type` header, which probably lets a client grow the cache
