@@ -16,12 +16,8 @@ updates:
     groups:
       npm:
         patterns: ['*']
-        # Pinned prereleases get their own PRs: an oxfmt upgrade can reformat
-        # files, and a VitePress alpha can break the docs site.
         exclude-patterns: ['oxfmt', 'vitepress']
     ignore:
-      # Stays on ^22 so APIs newer than the minimum runtime fail the typecheck.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
-      # Exists to compile a consumer with TypeScript 5.0 (`check:old-ts`).
       - dependency-name: 'typescript-5.0'
