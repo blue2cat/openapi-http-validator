@@ -223,6 +223,7 @@ function toEovOptions(
     requests,
     responses,
     security,
+    serDes,
     ignorePaths,
     ignoreUndocumented,
     wildcardPaths,
@@ -239,6 +240,7 @@ function toEovOptions(
   } else if (validateFormats !== undefined) {
     result.validateFormats = validateFormats;
   }
+  if (serDes) result.serDes = serDes.map((entry) => Object.assign({}, entry));
   if (formats) result.formats = { ...formats };
   if (requests !== undefined) {
     result.validateRequests =
