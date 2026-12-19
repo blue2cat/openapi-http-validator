@@ -45,6 +45,7 @@ features:
 ---
 
 ::: warning Early development
-Nothing validates yet. `createValidator` always rejects, and the Express,
-Fetch and Hono entry points are empty. These pages grow as features land.
+The core validates simple path parameters and parsed JSON bodies.
+See the [current limits](/guide/#current-limits) before using it.
+The Express, Fetch and Hono entry points are empty.
 :::

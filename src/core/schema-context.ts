@@ -1,9 +1,13 @@
+import addFormats from 'ajv-formats';
 import { Ajv2020, type Options, type Schema, type ValidateFunction } from 'ajv/dist/2020.js';
-import uri from 'fast-uri';
 
-import type { Documents, Located } from '../../src/core/documents.ts';
+import { type Documents, type Located, formatLocation } from './documents.ts';
+import { encodePointerFragment } from './json-pointer.ts';
 
-type Policy = Pick<Options, 'coerceTypes' | 'useDefaults' | 'removeAdditional' | 'allErrors'>;
+type Policy = Pick<
+  Options,
+  'coerceTypes' | 'useDefaults' | 'removeAdditional' | 'allErrors' | 'validateFormats'
+> & { mode?: 'fast' | 'full' };
 
 export function compileContext(documents: Documents, policy: Policy = {}): Ajv2020 {
   // Partial files can have keys like "id" or "type" that Ajv would
@@ -34,18 +38,33 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
     resources.set(url, { $defs: schemas });
   }
 
+  const { mode = 'fast', ...settings } = policy;
   const context = new Ajv2020({
     strict: false,
     validateFormats: false,
-    ...policy,
-    uriResolver: {
-      ...uri,
-      resolve(base, ref) {
-        const resolved = uri.resolve(base, ref);
-        return redirects.get(resolved) ?? resolved;
-      },
-    },
+    ownProperties: true,
+    strictNumbers: true,
+    messages: false,
+    logger: false,
+    ...settings,
   });
+  if (policy.validateFormats) {
+    addFormats(context, { mode });
+  }
+  const uri = context.opts.uriResolver;
+  context.opts.uriResolver = {
+    ...uri,
+    resolve(base, ref) {
+      const resolved = uri.resolve(base, ref);
+      const index = resolved.indexOf('#/');
+      if (index < 0) {
+        return redirects.get(resolved) ?? resolved;
+      }
+      const pointer = decodeURIComponent(resolved.slice(index + 1));
+      const key = resolved.slice(0, index + 1) + encodePointerFragment(pointer);
+      return redirects.get(key) ?? resolved;
+    },
+  };
   for (const [url, resource] of resources) {
     context.addSchema(resource, url);
   }
@@ -67,9 +86,9 @@ function addEntry(
   redirects: Map<string, string>,
   entry: Located,
 ): void {
-  const { url, pointer } = entry;
-  const fragment = encodeURI(pointer).replaceAll('#', '%23');
-  const source = url + '#' + fragment;
+  const { url } = entry;
+  const source = formatLocation(entry);
+  const fragment = source.slice(url.length + 1);
 
   // A reference may enter a subschema already included by its parent.
   let end = fragment.lastIndexOf('/');

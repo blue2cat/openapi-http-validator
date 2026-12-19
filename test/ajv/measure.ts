@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { loadDocuments } from '../../src/core/documents.ts';
-import { compileContext, compileValue } from './context.ts';
+import { compileContext, compileValue } from '../../src/core/schema-context.ts';
 
 const baseUrl = 'https://example.org/api';
 const component = baseUrl + '#/components/schemas/';

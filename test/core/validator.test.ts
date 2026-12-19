@@ -1,13 +1,218 @@
-import { describe, expect, it } from 'vitest';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createValidator } from '../../src/index.ts';
 
-describe('createValidator (stub)', () => {
-  it('returns a promise that rejects, rather than throwing', async () => {
-    let result: Promise<unknown> | undefined;
-    expect(() => {
-      result = createValidator({ openapi: '3.1.0', info: { title: 't', version: '1' } });
-    }).not.toThrow();
-    await expect(result).rejects.toThrow('not implemented');
+const operation = {
+  operationId: 'savePet',
+  parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 } }],
+  requestBody: {
+    required: true,
+    content: { 'application/json': { schema: { $ref: '#/components/schemas/Pet' } } },
+  },
+  responses: { 201: { description: 'Created' } },
+};
+const spec = {
+  openapi: '3.1.0',
+  info: { title: 'Pets', version: '1' },
+  servers: [{ url: '/v1' }],
+  paths: { '/pets/{id}': { post: operation } },
+  components: {
+    schemas: {
+      Pet: {
+        type: 'object',
+        required: ['name'],
+        properties: { name: { type: 'string' }, count: { type: 'integer', default: 1 } },
+      },
+    },
+  },
+};
+const request = {
+  method: 'post',
+  path: '/v1/pets/%32',
+  headers: { 'Content-Type': 'Application/JSON; charset=utf-8' },
+  body: Object.freeze({ name: 'Pip' }),
+};
+
+describe('createValidator', () => {
+  it('reuses compiled checks and operation metadata while returning independent copies', async () => {
+    using compile = vi.spyOn(Ajv2020.prototype, 'compile');
+    const validator = await createValidator(spec);
+    const count = compile.mock.calls.length;
+    expect(count).toBeGreaterThan(0);
+    const match = validator.match(request.method, request.path);
+    expect(match).toMatchObject({ kind: 'matched', pathParams: { id: '2' }, basePath: '/v1' });
+    if (match.kind !== 'matched') {
+      throw new Error('Expected a match');
+    }
+
+    const pending = Array.from({ length: 3 }, () => validator.validateRequest(request));
+    const results = await Promise.all(pending);
+    for (const result of results) {
+      if (result.kind !== 'valid') {
+        throw new Error('Expected a valid request');
+      }
+      expect(result.operation).toBe(match.operation);
+      expect(result.operation.operationId).toBe('savePet');
+      expect(result.values.path).toEqual({ id: 2 });
+      expect(result.values.body).toEqual({ name: 'Pip', count: 1 });
+      expect(result.values.body).not.toBe(request.body);
+      expect(result.values.headers).toEqual({ 'content-type': 'Application/JSON; charset=utf-8' });
+    }
+    expect(compile).toHaveBeenCalledTimes(count);
+    expect(() => validator.validateResponse(match.operation, { status: 201 })).toThrow(TypeError);
+  });
+
+  it('isolates concurrent validators with different body coercion settings', async () => {
+    const [strict, coercing] = await Promise.all([
+      createValidator(spec),
+      createValidator(spec, { requests: { coerceBody: true } }),
+    ]);
+    const input = { ...request, body: { name: 'Pip', count: '3' } };
+    const [invalid, valid] = await Promise.all([
+      strict.validateRequest(input),
+      coercing.validateRequest(input),
+    ]);
+
+    expect(invalid).toMatchObject({
+      kind: 'invalid',
+      operation: { operationId: 'savePet' },
+      error: { status: 400, issues: [{ in: 'body', path: '/count', code: 'type' }] },
+    });
+    expect(valid).toMatchObject({ kind: 'valid', values: { body: { count: 3 } } });
+    expect(input.body.count).toBe('3');
+  });
+
+  it('reports routing, path, media and body errors with public pointers', async () => {
+    const validator = await createValidator(spec);
+    const cases = [
+      [{ path: '/v1/pets/%' }, 400, 'path', '', 'malformed_uri'],
+      [{ path: '/v1/missing' }, 404, 'path', '', 'not_found'],
+      [{ method: 'get' }, 405, 'method', '', 'method_not_allowed'],
+      [{ path: '/v1/pets/0' }, 400, 'path', '/id', 'minimum'],
+      [{ headers: {} }, 415, 'header', '/content-type', 'unsupported_media_type'],
+      [{ body: undefined }, 400, 'body', '', 'required'],
+      [{ body: null }, 400, 'body', '', 'type'],
+      [{ body: {} }, 400, 'body', '/name', 'required'],
+      [{ query: 'a%2Fb=2' }, 400, 'query', '/a~1b', 'unknown_parameter'],
+    ] as const;
+    const checks = cases.map(async ([changes, status, location, path, code]) => {
+      const result = await validator.validateRequest({ ...request, ...changes });
+      expect(result).toMatchObject({
+        kind: 'invalid',
+        error: { status, issues: [{ in: location, path, code }] },
+      });
+    });
+    await Promise.all(checks);
+    expect(validator.match('GET', request.path)).toEqual({
+      kind: 'method_not_allowed',
+      allow: ['POST'],
+    });
+    expect(validator.match('POST', '/v1/missing')).toEqual({ kind: 'not_found' });
+    expect(validator.match('POST', '/v1/%')).toMatchObject({ kind: 'malformed_path' });
+  });
+
+  it('keeps routing active when request validation is disabled', async () => {
+    const validator = await createValidator(spec, { requests: false, ignoreUndocumented: true });
+    const result = await validator.validateRequest({ method: 'POST', path: '/v1/pets/x' });
+    expect(result).toMatchObject({ kind: 'unchecked', basePath: '/v1' });
+    expect(validator.match('GET', request.path)).toEqual({
+      kind: 'skipped',
+      reason: 'undocumented',
+    });
+  });
+
+  it('loads external 3.0 schemas once and applies nullable to parsed JSON', async () => {
+    const readDocument = vi.fn<(url: string) => Promise<unknown>>(async () => ({
+      type: 'string',
+      nullable: true,
+    }));
+    const source = {
+      ...spec,
+      openapi: '3.0.4',
+      components: { schemas: { Pet: { $ref: './pet.json' } } },
+    };
+    const validator = await createValidator(source, {
+      baseUrl: 'file:///api/openapi.yaml',
+      readDocument,
+    });
+
+    const valid = await validator.validateRequest({ ...request, body: null });
+    const invalid = await validator.validateRequest(request);
+
+    expect(valid).toMatchObject({ kind: 'valid', values: { body: null } });
+    expect(invalid).toMatchObject({
+      kind: 'invalid',
+      error: { issues: [{ in: 'body', path: '', code: 'type' }] },
+    });
+    expect(readDocument.mock.calls).toEqual([['file:///api/pet.json']]);
+  });
+
+  it('rejects protected operations even when parameter and body checks are off', async () => {
+    const secured = {
+      ...spec,
+      security: [{ token: [] }],
+      components: {
+        ...spec.components,
+        securitySchemes: { token: { type: 'http', scheme: 'bearer' } },
+      },
+    };
+
+    await expect(createValidator(secured, { requests: false })).rejects.toThrow(TypeError);
+    const validator = await createValidator(secured, { security: false });
+    const result = await validator.validateRequest(request);
+    expect(result.kind).toBe('valid');
+  });
+
+  it.for<unknown>([
+    null,
+    [],
+    'invalid',
+    { serDes: [] },
+    { inheritMaps: true },
+    { constructor: false },
+    { validateSpec: 0 },
+    { baseUrl: 1 },
+    { readDocument: 'file' },
+    { ignorePaths: '/pets' },
+    { ignoreUndocumented: 'false' },
+    { caseSensitivePaths: 1 },
+    { strictTrailingSlash: null },
+    { wildcardPaths: 'yes' },
+    { validateFormats: 'strict' },
+    { responses: null },
+    { security: 'false' },
+    { requests: null },
+    { requests: [] },
+    { requests: { coerceBody: 'invalid' } },
+    { requests: { removeAdditional: 'invalid' } },
+    { requests: { allErrors: 1 } },
+    { requests: { allowUnknownQueryParameters: 'false' } },
+    { requests: { coerceTypes: true } },
+  ])(
+    'rejects invalid JavaScript options before loading the document (%j)',
+    async (options: unknown) => {
+      // @ts-expect-error JavaScript callers can bypass the public option types.
+      const result = createValidator({ openapi: 'invalid' }, options);
+      await expect(result).rejects.toThrow(TypeError);
+    },
+  );
+
+  it('accepts supported non-boolean request settings without mutating options', async () => {
+    const requests = Object.freeze({ coerceBody: 'array', removeAdditional: 'failing' });
+    const options = Object.freeze({ requests, validateFormats: 'full', responses: false });
+    const validator = await createValidator(spec, options);
+    const result = await validator.validateRequest({ ...request, body: { name: ['Pip'] } });
+
+    expect(result).toMatchObject({ kind: 'valid', values: { body: { name: 'Pip' } } });
+  });
+
+  it('rejects invalid documents and unsupported options at startup', async () => {
+    await expect(createValidator({ openapi: '3.1.0' })).rejects.toMatchObject({
+      code: 'invalid_document',
+    });
+    await expect(createValidator(spec, { responses: true })).rejects.toThrow(TypeError);
+    await expect(createValidator(spec, { security: { handlers: {} } })).rejects.toThrow(TypeError);
+    await expect(createValidator(spec, { formats: {} })).rejects.toThrow(TypeError);
   });
 });

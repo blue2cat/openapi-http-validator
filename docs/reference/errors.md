@@ -4,10 +4,9 @@ A request or response that doesn't match the document is reported as a
 `ValidationError`. The validator returns it in a result with
 `kind: 'invalid'`.
 
-::: info
-The core doesn't produce these errors yet. This page describes the error type
-the package exports.
-:::
+When routing fails, the result has no operation. A failure after routing
+includes the matched operation. For a 405, `error.headers.Allow` lists the
+documented methods.
 
 ## `ValidationError`
 
@@ -62,6 +61,7 @@ such as `type` or `required`. Other failures use these codes:
 
 | Code                     | Meaning                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------- |
+| `malformed_uri`          | The request path is malformed or incorrectly encoded                               |
 | `not_found`              | No documented path matches the request                                             |
 | `method_not_allowed`     | The path doesn't document the request's method                                     |
 | `unsupported_media_type` | The operation doesn't declare the request body's media type                        |

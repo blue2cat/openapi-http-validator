@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { loadDocuments } from '../../src/core/documents.ts';
-import { compileContext, compileValue } from './context.ts';
+import { compileContext, compileValue } from '../../src/core/schema-context.ts';
 
 const baseUrl = 'https://example.org/api.json';
 const component = `${baseUrl}#/components/schemas/`;

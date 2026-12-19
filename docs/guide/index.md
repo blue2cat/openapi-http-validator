@@ -10,8 +10,8 @@ It's meant to replace
 and to accept its main options.
 
 ::: warning Status
-Nothing validates yet: `createValidator` always rejects, and the adapter entry
-points are empty.
+The core supports routing, simple path parameters and parsed JSON bodies.
+Read the [current limits](#current-limits) before using it.
 :::
 
 ## Entry points
@@ -30,17 +30,87 @@ points are empty.
 - TypeScript 5.0 and later, including `moduleResolution: "node"`
 - Express 4 and 5
 
-## TypeScript contracts
+## Validate a request
 
-The exported types describe the validation interface while the factory
-remains a stub. `HttpRequest.body` holds parsed input. An omitted or
-`undefined` body is absent, and `null` is a JSON value. The core options
-exclude EOV's `serDes` conversions.
+Call `createValidator` once at startup. It checks the document, resolves
+references and compiles the routes and request schemas. Pass a document
+object. For external references, supply a `baseUrl` and a `readDocument`
+function that restricts which locations the document can access.
 
-- `RouteMatch` distinguishes `malformed_path` from `not_found`.
-- `RequestResult` includes `unchecked` for disabled parameter and body
-  checks. It carries an operation without validated values. The security
-  option is independent. Its default covers credential presence only.
-  Authentication requires handlers.
-- A successful `ResponseResult` includes headers with lower-case names
-  alongside the body.
+```ts
+import { createValidator } from 'openapi-http-validator';
+
+const validator = await createValidator({
+  openapi: '3.1.0',
+  info: { title: 'Pets', version: '1' },
+  paths: {
+    '/pets/{id}': {
+      post: {
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'integer' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name'],
+                properties: { name: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Created' } },
+      },
+    },
+  },
+});
+
+const result = await validator.validateRequest({
+  method: 'POST',
+  path: '/pets/42',
+  headers: { 'Content-Type': 'application/json' },
+  body: { name: 'Pip' },
+});
+
+if (result.kind === 'valid') {
+  console.log(result.operation.path); // /pets/{id}
+  console.log(result.values.path.id); // 42 (number)
+} else if (result.kind === 'invalid') {
+  console.log(result.error.status, result.error.issues[0]?.code);
+}
+```
+
+Pass the percent-encoded path separately from the query string. The body
+must already be parsed. Omission or `undefined` means absent, while `null`
+is a JSON value. A present body needs a declared JSON media type in
+`Content-Type`. Validated values are a fresh copy with lower-case header
+names. Path parameters are converted to their declared types. Body
+coercion is off unless you enable `requests.coerceBody`.
+
+Use `validator.match(method, path)` for routing alone. A match includes the
+operation, server base path and decoded path parameters as strings.
+Other results distinguish malformed paths, missing paths, undocumented
+methods and skipped requests. Both methods report `skipped` for paths
+outside the server bases, ignored paths and undocumented routes when
+`ignoreUndocumented` is enabled.
+
+## Current limits
+
+The factory checks option names and values before reading the document.
+Unknown options, including EOV's `serDes`, and invalid values reject with
+a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
+`false` or `'array'`.
+
+- Request validation supports simple scalar path parameters and JSON media
+  types including concrete `+json` types. Other parameter locations, parameter
+  content, other path styles and non-JSON media declarations reject at startup.
+  Undeclared query parameters fail unless allowed with
+  `requests.allowUnknownQueryParameters` or the operation extension
+  `x-eov-allow-unknown-query-parameters`.
+- With `requests: false`, a matched request returns `unchecked` with its
+  operation and base path. Routing still runs.
+- The factory rejects security requirements unless you explicitly disable
+  security with `security: false`. That setting bypasses all credential checks.
+- Security handlers, custom formats, dynamic references in request validation
+  and response validation are unsupported. Enabling them rejects at startup.
+  Calling `validateResponse` throws.

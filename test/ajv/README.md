@@ -2,13 +2,13 @@
 
 Run `pnpm test test/ajv` for the behavior checks and `pnpm measure:ajv` to build
 and run the probe in ESM and CJS. Both builds import Ajv as an external
-dependency. The experiment stays outside the published package.
+dependency. The probe exercises the same schema registration code as the core. Only the tests and measurement script stay outside the published package.
 
 ## Scope
 
 The tested dialect is JSON Schema draft 2020-12 in OpenAPI 3.1 documents
 and external schemas. Unknown keywords are tolerated and formats are
-disabled. The probe does not implement OpenAPI-specific vocabularies,
+disabled in the probe. The probe does not implement OpenAPI-specific vocabularies,
 custom dialects, older drafts or OpenAPI 3.0 conversion.
 
 - Discovery supplies schema entry points and resolves enough references to

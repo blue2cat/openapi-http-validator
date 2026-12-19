@@ -14,7 +14,7 @@ type Match<T> =
       rawParams: Readonly<Record<string, string>>;
     }
   | { kind: 'skipped'; reason: SkipReason }
-  | { kind: 'invalid'; error: ValidationError };
+  | { kind: 'invalid'; error: ValidationError; allow?: readonly string[] };
 
 interface Mount<T> {
   base: BasePath;
@@ -194,7 +194,11 @@ function selectMethod<T>(
       message: 'Undocumented method',
     } as const;
 
-    return { kind: 'invalid', error: new ValidationError(405, [issue], { headers }) };
+    return {
+      kind: 'invalid',
+      allow: methods,
+      error: new ValidationError(405, [issue], { headers }),
+    };
   }
 
   const pairs = endpoint.names.map((name, index) => [name, captures[index] ?? ''] as const);

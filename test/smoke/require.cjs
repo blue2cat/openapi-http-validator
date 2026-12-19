@@ -10,10 +10,13 @@ assert.ok(pkg.isValidationError(new pkg.ValidationError(400, [])));
 for (const subpath of ['express', 'fetch', 'hono']) require(`openapi-http-validator/${subpath}`);
 
 assert.equal(typeof pkg.createValidator, 'function');
-pkg.createValidator({ openapi: '3.1.0' }).then(
-  () => assert.fail('the stub should reject'),
-  (err) => {
-    assert.match(err.message, /not implemented/);
+void pkg
+  .createValidator({
+    openapi: '3.1.0',
+    info: { title: 'Smoke', version: '1' },
+    paths: { '/ping': { get: { responses: { 200: { description: 'OK' } } } } },
+  })
+  .then((validator) => {
+    assert.equal(validator.match('GET', '/ping').kind, 'matched');
     console.log(`require: ok (Node ${process.version})`);
-  },
-);
+  });
