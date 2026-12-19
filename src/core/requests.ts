@@ -5,6 +5,7 @@ import {
   DocumentError,
   type Documents,
   formatLocation,
+  isList,
   isRecord,
   type Located,
   type SchemaEntry,
@@ -27,8 +28,10 @@ export function compileRequests(
   documents: Documents,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
+  const schemas = new Map<string, Located>();
   for (const entry of documents.schemaEntries) {
     checkSchema(entry);
+    schemas.set(formatLocation(entry), entry);
   }
   const settings = typeof options.requests === 'object' ? options.requests : {};
   const policy = {
@@ -52,6 +55,9 @@ export function compileRequests(
       }
       if (definition.style !== undefined && definition.style !== 'simple') {
         throw new TypeError('Only simple path parameters are supported');
+      }
+      if (hasStructuredType(schemas, schema, new Set())) {
+        throw new TypeError('Only scalar path parameters are supported');
       }
       const validate = compileParameter(schema);
       pathChecks.set(definition.name, validate);
@@ -99,6 +105,67 @@ function checkSchema(at: Located): void {
   for (const child of childSchemas(at)) {
     checkSchema(child);
   }
+}
+
+const structuredTypes: ReadonlySet<unknown> = new Set(['array', 'object']);
+const compositions = ['allOf', 'anyOf', 'oneOf'];
+
+// Simple-style arrays and objects need parsing that isn't implemented yet.
+function hasStructuredType(
+  schemas: ReadonlyMap<string, Located>,
+  at: Located,
+  visited: Set<string>,
+): boolean {
+  const location = formatLocation(at);
+  if (!isRecord(at.value) || visited.has(location)) {
+    return false;
+  }
+  visited.add(location);
+
+  const declared = at.value.type;
+  const types = isList(declared) ? declared : [declared];
+  if (types.some((type) => structuredTypes.has(type))) {
+    return true;
+  }
+
+  const target = resolvePointerReference(schemas, at);
+  if (target !== undefined && hasStructuredType(schemas, target, visited)) {
+    return true;
+  }
+
+  for (const keyword of compositions) {
+    const branches = at.value[keyword];
+    if (!isList(branches)) {
+      continue;
+    }
+
+    const keywordPointer = appendPointer(at.pointer, keyword);
+    for (const [index, value] of branches.entries()) {
+      const branch = { url: at.url, pointer: appendPointer(keywordPointer, index), value };
+      if (hasStructuredType(schemas, branch, visited)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+// Anchors and references relative to an embedded `$id` are left to the compiler.
+function resolvePointerReference(
+  schemas: ReadonlyMap<string, Located>,
+  at: Located,
+): Located | undefined {
+  const ref = isRecord(at.value) ? at.value.$ref : undefined;
+  if (typeof ref !== 'string' || !URL.canParse(ref, at.url)) {
+    return undefined;
+  }
+
+  const target = new URL(ref, at.url);
+  const pointer = decodeURIComponent(target.hash.slice(1));
+  target.hash = '';
+  const location = formatLocation({ url: target.href, pointer });
+  return schemas.get(location);
 }
 
 function createCompiler(documents: Documents, policy: Parameters<typeof compileContext>[1]) {

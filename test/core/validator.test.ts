@@ -156,6 +156,37 @@ describe('createValidator', () => {
     await expect(createValidator(duplicate)).rejects.toThrow(TypeError);
   });
 
+  it.for<unknown>([
+    { type: 'array', items: { type: 'integer' } },
+    { type: ['integer', 'object'] },
+    { $ref: '#/components/schemas/Ids' },
+    { allOf: [{ minLength: 1 }, { $ref: '#/components/schemas/Ids' }] },
+  ])('rejects array and object path parameters at startup (%j)', async (schema) => {
+    const parameters = [{ name: 'id', in: 'path', required: true, schema }];
+    const post = { ...operation, parameters };
+    const schemas = {
+      ...spec.components.schemas,
+      Ids: { type: 'array', items: { type: 'integer' } },
+    };
+    const source = { ...spec, paths: { '/pets/{id}': { post } }, components: { schemas } };
+
+    await expect(createValidator(source)).rejects.toThrow(TypeError);
+  });
+
+  it('accepts a path parameter that refers to a scalar schema', async () => {
+    const parameters = [
+      { name: 'id', in: 'path', required: true, schema: { $ref: '#/components/schemas/Id' } },
+    ];
+    const post = { ...operation, parameters };
+    const schemas = { ...spec.components.schemas, Id: { type: 'integer' } };
+    const source = { ...spec, paths: { '/pets/{id}': { post } }, components: { schemas } };
+    const validator = await createValidator(source);
+
+    const result = await validator.validateRequest(request);
+
+    expect(result).toMatchObject({ kind: 'valid', values: { path: { id: 2 } } });
+  });
+
   it('keeps routing active when request validation is disabled', async () => {
     const validator = await createValidator(spec, { requests: false, ignoreUndocumented: true });
     const result = await validator.validateRequest({ method: 'POST', path: '/v1/pets/x' });
