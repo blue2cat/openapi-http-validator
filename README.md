@@ -5,7 +5,7 @@ Deno, Cloudflare Workers and other Fetch-based runtimes. Intended as a
 successor to [express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
 that accepts its main options.
 
-> **Status:** The core routes requests and validates simple path parameters and parsed JSON bodies. Adapters, security and response validation are still in development.
+> **Status:** The core validates simple path and form query parameters and JSON request bodies.
 
 ## Compatibility targets
 

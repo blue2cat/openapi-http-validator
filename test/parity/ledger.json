@@ -245,7 +245,7 @@
     "eov-express5": "pass"
   },
   "body.boolean-string": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -325,7 +325,7 @@
     "eov-express5": "pass"
   },
   "body.keep-boolean": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -345,7 +345,7 @@
     "eov-express5": "pass"
   },
   "body.null-age": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -410,12 +410,12 @@
     "eov-express5": "pass"
   },
   "body.string-age": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.string-boolean": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -430,7 +430,7 @@
     "eov-express5": "pass"
   },
   "body.typed-pet": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -845,7 +845,7 @@
     "eov-express5": "pass"
   },
   "documents/petstore-accepts-documented-get": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -975,12 +975,12 @@
     "eov-express5": "pass"
   },
   "query/allow-unknown": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/allow-unknown-known": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1015,12 +1015,12 @@
     "eov-express5": "pass"
   },
   "query/empty-name": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/empty-name-single-tag": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1040,27 +1040,27 @@
     "eov-express5": "pass"
   },
   "query/known": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/none-declared": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/none-sent": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/operation-allows": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/operation-disallows": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1075,12 +1075,12 @@
     "eov-express5": "pass"
   },
   "query/reserved-allowed": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/unknown": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1320,17 +1320,17 @@
     "eov-express5": "pass"
   },
   "routing/ignore-paths-function-sees-whole-path": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-function-skips-method-check": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-function-skips-validation": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1340,27 +1340,27 @@
     "eov-express5": "pass"
   },
   "routing/ignore-paths-function-validates-path-params": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-function-validates-query": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-regexp-sees-whole-path": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-regexp-skips-method-check": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-regexp-skips-validation": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1370,12 +1370,12 @@
     "eov-express5": "pass"
   },
   "routing/ignore-paths-regexp-validates-path-params": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/ignore-paths-regexp-validates-query": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1435,7 +1435,7 @@
     "eov-express5": "pass"
   },
   "routing/no-servers-means-root-base-path": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1470,12 +1470,12 @@
     "eov-express5": "pass"
   },
   "routing/server-variable-in-one-segment-outside-enum-unmanaged": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/server-variable-segment-outside-enum-unmanaged": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1485,7 +1485,7 @@
     "eov-express5": "pass"
   },
   "routing/server-variables-as-segments": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1495,7 +1495,7 @@
     "eov-express5": "pass"
   },
   "routing/server-variables-in-one-segment": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1515,7 +1515,7 @@
     "eov-express5": "pass"
   },
   "routing/template-beside-wildcards": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1550,22 +1550,22 @@
     "eov-express5": "pass"
   },
   "routing/wildcard-after-template": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/wildcard-after-template-and-literal": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/wildcard-empty-after-slash": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/wildcard-matches-slashes": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1575,22 +1575,22 @@
     "eov-express5": "pass"
   },
   "routing/wildcard-needs-a-segment": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/wildcard-root-is-its-own-path": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/wildcard-star-suffix-with-query": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/wildcard-validates-query": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
