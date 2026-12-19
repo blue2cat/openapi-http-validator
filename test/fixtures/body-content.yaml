@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info: { title: Media type selection, version: '1' }
+paths:
+  /plain:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: &json
+              schema: { type: object }
+            application/xml: &xml
+              schema: { type: string }
+  /charset:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json; charset=utf-8: *json
+            application/xml: *xml
+  /upload:
+    post:
+      parameters:
+        - { in: query, name: count, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json; version=1:
+            schema: { type: string, format: binary }
+      responses:
+        '200': { description: OK }

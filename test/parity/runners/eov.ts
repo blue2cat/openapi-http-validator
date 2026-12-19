@@ -71,6 +71,11 @@ export function eovRunner(express: typeof express5): Runner {
       const respond = c.respond ?? {};
       res.status(respond.status ?? 200).set(respond.headers ?? {});
       if (respond.body === undefined) res.end();
+      else if (
+        typeof respond.body === 'string' &&
+        respond.headers?.['content-type']?.startsWith('text/')
+      )
+        res.send(respond.body);
       else res.json(respond.body);
     };
     // Like Express's default error handler, which sends `err.headers`.
@@ -102,7 +107,7 @@ export function eovRunner(express: typeof express5): Runner {
     }
     const res = await send();
     const headers: unknown = res.headers;
-    const body: unknown = res.body;
+    const body: unknown = res.type?.startsWith('text/') ? res.text : res.body;
 
     return {
       status: res.status,
@@ -145,6 +150,7 @@ function nest(
 function toEovOptions(options: ValidatorOptions = {}): Omit<EovOptions, 'apiSpec'> {
   const {
     validateSpec,
+    formats,
     requests,
     responses,
     security,
@@ -158,6 +164,7 @@ function toEovOptions(options: ValidatorOptions = {}): Omit<EovOptions, 'apiSpec
   if (wildcardPaths === false) throw new Error('EOV always matches wildcard paths');
   return {
     validateApiSpec: validateSpec,
+    formats: formats && { ...formats },
     validateRequests: typeof requests === 'object' ? toEovRequestOptions(requests) : requests,
     validateResponses: typeof responses === 'object' ? toEovResponseOptions(responses) : responses,
     validateSecurity: typeof security === 'object' ? notMapped('security.handlers') : security,

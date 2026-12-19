@@ -60,7 +60,7 @@ export interface CaseRequest {
 export interface CaseResponse {
   readonly status?: number;
   readonly headers?: Readonly<Record<string, string>>;
-  /** Sent with `res.json()`. */
+  /** Text strings with a text media type use `res.send()`. Other bodies use `res.json()`. */
   readonly body?: unknown;
 }
 
