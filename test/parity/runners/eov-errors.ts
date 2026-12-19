@@ -38,6 +38,19 @@ function translateItem(status: unknown, item: unknown): ExpectedIssue {
         code: errorCode.replace(/\.openapi\.validation$/, ''),
       };
     }
+    // EOV validates a selected discriminator branch against the body directly.
+    if (status === 400 && errorCode === 'required.openapi.validation' && path.startsWith('/'))
+      return { in: 'body', path, code: 'required' };
+  }
+  const message = prop(item, 'message');
+  if (status === 400 && typeof message === 'string') {
+    const tag = /^'([^']+)' must be equal to one of the allowed values: /.exec(message)?.[1];
+    if (tag)
+      return {
+        in: 'body',
+        path: '/' + tag.replaceAll('~', '~0').replaceAll('/', '~1'),
+        code: 'discriminator',
+      };
   }
   if (status === 400 && matches(item, /^malformed uri/)) {
     return { in: 'path', path: '', code: 'malformed_uri' };

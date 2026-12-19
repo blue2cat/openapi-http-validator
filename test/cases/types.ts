@@ -15,6 +15,8 @@ export interface Case {
   readonly options?: ValidatorOptions;
   /** First validate the same request with this Content-Type on the same validator. */
   readonly priorContentType?: string;
+  /** Enable EOV’s opt-in discriminator validation for nested schemas. */
+  readonly eovDiscriminator?: boolean;
   readonly request: CaseRequest;
   /** What the handler sends after a valid request. Default: status 200, no body. */
   readonly respond?: CaseResponse;

@@ -10,10 +10,12 @@ import { precedenceCases } from './routing/precedence.ts';
 import { serverCases } from './routing/servers.ts';
 import { specialCharacterCases } from './routing/special-characters.ts';
 import { wildcardCases } from './routing/wildcards.ts';
+import { schemaCases } from './schemas.ts';
 import type { Case } from './types.ts';
 
 export const cases: readonly Case[] = [
   ...bodyCases,
+  ...schemaCases,
   ...petstoreCases,
   ...parameterCases,
   ...pathParamCases,
