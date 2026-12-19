@@ -9,6 +9,9 @@ export default defineConfig({
   },
   format: ['esm', 'cjs'],
   platform: 'neutral',
+  // The neutral platform doesn't know Node's builtins. The Node-only
+  // modules outside `src/core/` import them from the runtime.
+  deps: { neverBundle: [/^node:/] },
   target: 'es2022',
   fixedExtension: true,
   tsconfig: 'tsconfig.lib.json',
