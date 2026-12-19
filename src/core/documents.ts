@@ -496,15 +496,11 @@ function resolveReferenceTarget(references: References, from: Located): Located 
     references.onMissing(url, from);
     return undefined;
   }
-  if (!isPointer(fragment)) {
-    throw new DocumentError(
-      'invalid_reference',
-      formatLocation(from),
-      `${formatLocation(from)}: $ref '${ref}' must end in a JSON Pointer fragment`,
-    );
-  }
-  const value = evaluatePointer(references.documents.get(url), fragment);
-  if (value !== undefined) return { url, pointer: fragment, value };
+  // OpenAPI objects have no anchors, so `#components/parameters/id` can only
+  // mean a pointer with its `/` missing. EOV accepts it.
+  const pointer = isPointer(fragment) ? fragment : `/${fragment}`;
+  const value = evaluatePointer(references.documents.get(url), pointer);
+  if (value !== undefined) return { url, pointer, value };
   references.onUnresolved(unresolvedError(from, ref));
   return undefined;
 }

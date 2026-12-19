@@ -118,6 +118,17 @@ describe('loadDocuments', () => {
     );
   });
 
+  it('reads a Reference Object fragment without its leading slash as a pointer', async () => {
+    const root = spec({
+      paths: pathParameter('#components/parameters/id'),
+      components: { parameters: { id: { name: 'id', in: 'path' } } },
+    });
+    const documents = await loadDocuments(root, { baseUrl: base });
+    expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0').pointer).toBe(
+      '/components/parameters/id',
+    );
+  });
+
   it('follows a chain of references to the object at its end', async () => {
     const root = spec({
       paths: pathParameter('#/components/parameters/a'),
