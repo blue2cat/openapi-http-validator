@@ -890,11 +890,11 @@ function isList(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isReference(value: unknown): value is { readonly $ref: string } {
+export function isReference(value: unknown): value is { readonly $ref: string } {
   return isRecord(value) && typeof own(value, '$ref') === 'string';
 }
 

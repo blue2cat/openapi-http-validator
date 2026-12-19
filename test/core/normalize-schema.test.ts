@@ -43,6 +43,34 @@ describe('schema normalization', () => {
     }
   });
 
+  it('ignores inherited references without reading them', async () => {
+    const name = { type: 'string', nullable: true };
+    Object.setPrototypeOf(name, {
+      get $ref(): never {
+        throw new Error('Unexpected inherited reference lookup');
+      },
+    });
+    const source = spec({ Name: name });
+
+    const documents = await loadSource(source, { baseUrl, validateSpec: false });
+
+    expect(documents.schemaEntries[0]?.value).toEqual({ type: ['string', 'null'] });
+  });
+
+  it('uses the version of a referenced document for its nested schemas', async () => {
+    const source = spec({ Names: { $ref: 'legacy.json#/components/schemas/Names' } }, '3.1.0');
+    const legacy = spec({
+      Names: { type: 'array', items: { type: 'string', nullable: true } },
+    });
+
+    const documents = await loadSource(source, { baseUrl, readDocument: async () => legacy });
+    const context = compileContext(documents);
+    const validate = compileValue(context, component + 'Names');
+
+    expect(validate({ value: [null] })).toBe(true);
+    expect(validate({ value: [1] })).toBe(false);
+  });
+
   it('converts boolean bounds in an external 3.0 fragment at its original pointer', async () => {
     const source = spec({ Range: { $ref: 'ranges.json#/a~1b~0' } });
     const ranges = deepFreeze({
