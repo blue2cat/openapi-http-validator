@@ -143,6 +143,24 @@ it('distinguishes malformed and missing paths inside managed bases', async () =>
   expect(match('GET', '/other/%')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
 });
 
+it.each([
+  'http://example.org/v1/admin',
+  '*',
+  '/v1\\admin',
+  '/v1/admin#/public',
+  '/v1/admin?/public',
+  '/v1/admin\t',
+  '/v1/caf\u00e9',
+])('rejects %j before ignoring or skipping it', async (path) => {
+  const paths = { '/admin': { get }, '/{page}': { get } };
+  const options = { ignorePaths: /\/public$/, ignoreUndocumented: true };
+  const match = await router(paths, options, [{ url: '/v1' }]);
+
+  expect(match('GET', path)).toMatchObject({
+    error: { status: 400, issues: [{ in: 'path', path: '', code: 'malformed_uri' }] },
+  });
+});
+
 it('isolates stateful ignore patterns and skips undocumented paths and methods', async () => {
   const ignorePaths = /^\/skip/g;
   ignorePaths.lastIndex = 2;

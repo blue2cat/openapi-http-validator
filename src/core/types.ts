@@ -254,7 +254,10 @@ export interface ValidateRequestOptions {
 
 /** Validates requests and responses against one OpenAPI document. */
 export interface Validator {
-  /** Finds the operation for a method and path. Malformed percent escapes produce a 400 error. */
+  /**
+   * Finds the operation for a method and path. A path that isn't absolute and
+   * percent-encoded, or has malformed escapes, produces a 400 error.
+   */
   match(method: string, path: string): RouteMatch;
   /** Checks the route, then security, then parameters and body. Never modifies `request`. */
   validateRequest(request: HttpRequest, options?: ValidateRequestOptions): Promise<RequestResult>;
