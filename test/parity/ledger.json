@@ -2128,5 +2128,90 @@
     "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"
+  },
+  "uploads.body-ref": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.disabled-empty": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.disabled-fields": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.disabled-file": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.disabled-media": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.disabled-method": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.disabled-query": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.disabled-urlencoded": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.file-metadata": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.missing-file": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.missing-metadata": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.nested-ref": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.no-parsers": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.octet-stream": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.schema-ref": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.wrong-method": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
+  },
+  "uploads.wrong-type": {
+    "core": "n/a",
+    "eov-express4": "pass",
+    "eov-express5": "pass"
   }
 }
