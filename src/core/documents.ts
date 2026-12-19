@@ -13,7 +13,11 @@ export interface Located {
   readonly value: unknown;
 }
 
-/** Every document the spec reaches, each loaded once. They're the caller's objects: never modify one. */
+/**
+ * Every document the spec reaches, each loaded once. A document is either
+ * the caller's own object or a copy with map-level `$ref`s expanded, so it
+ * may be shared with the caller: never modify one.
+ */
 export interface Documents {
   /** `baseUrl` without its fragment, or {@link ROOT_URN} when there's none. */
   readonly rootUrl: string;
@@ -64,15 +68,22 @@ export async function loadDocuments(
 ): Promise<Documents> {
   const rootUrl = options.baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(options.baseUrl);
   const documents = new Map<string, unknown>([[rootUrl, spec]]);
-  // Each pass walks everything loaded so far; documents it reaches for the
-  // first time are read before the next pass.
+  const expansions = new Map<string, Expansion>();
+  // Each pass walks the documents as expanded so far. It may find documents
+  // to read, or maps to expand that a `$ref` points into, so repeat until a
+  // pass finds neither. Only then is a `$ref` that names nothing an error.
   for (;;) {
-    const walk = walkDocuments(documents, rootUrl);
+    const byUrl = applyExpansions(documents, expansions);
+    const walk = walkDocuments(byUrl, rootUrl);
+    for (const [location, expansion] of walk.expansions) expansions.set(location, expansion);
     const missing = new Map(walk.missing);
     for (const [url, from] of walk.missingForSchemas) {
       if (!walk.embeddedIds.has(url) && !missing.has(url)) missing.set(url, from);
     }
-    if (missing.size === 0) return { rootUrl, byUrl: documents };
+    if (missing.size === 0 && walk.expansions.size === 0) {
+      if (walk.unresolved[0]) throw walk.unresolved[0];
+      return { rootUrl, byUrl };
+    }
     /* oxlint-disable-next-line no-await-in-loop -- each pass needs the documents the last one found */
     await Promise.all(
       [...missing].map(async ([url, from]) => {
@@ -152,11 +163,13 @@ interface MapShape {
   readonly map: Shape;
   /** `x-` keys are extensions, not entries. */
   readonly extensions?: boolean;
+  /** A `$ref` here is a Reference Object, so the keys beside it are ignored. */
+  readonly referenceObject?: boolean;
 }
 
 type Shape = ObjectKind | 'schema' | { readonly list: Shape } | MapShape;
 
-const callback: MapShape = { map: 'pathItem', extensions: true };
+const callback: MapShape = { map: 'pathItem', extensions: true, referenceObject: true };
 const headers: MapShape = { map: 'header' };
 const content: MapShape = { map: 'mediaType' };
 const parameters: Shape = { list: 'parameter' };
@@ -249,6 +262,11 @@ interface References {
   readonly onUnresolved: (error: DocumentError) => void;
 }
 
+/** A map whose `$ref` was replaced with the entries it names. */
+interface Expansion extends Located {
+  readonly value: Readonly<Record<string, unknown>>;
+}
+
 interface Walk extends References {
   /** Documents to read next, each with the first place that refers to it. */
   readonly missing: Map<string, Located>;
@@ -256,23 +274,30 @@ interface Walk extends References {
   readonly missingForSchemas: Map<string, Located>;
   /** Schema `$id`s: schema `$ref`s to these aren't to documents. */
   readonly embeddedIds: Set<string>;
+  readonly unresolved: DocumentError[];
   readonly visited: Set<string>;
+  /** Maps whose `$ref` is being expanded, to catch cycles. */
+  readonly expanding: Set<string>;
+  /** New expansions, by location. */
+  readonly expansions: Map<string, Expansion>;
 }
 
 function walkDocuments(documents: ReadonlyMap<string, unknown>, rootUrl: string): Walk {
   const missing = new Map<string, Located>();
+  const unresolved: DocumentError[] = [];
   const walk: Walk = {
     documents,
     onMissing: (url, from) => {
       if (!missing.has(url)) missing.set(url, from);
     },
-    onUnresolved: (error) => {
-      throw error;
-    },
+    onUnresolved: (error) => unresolved.push(error),
     missing,
     missingForSchemas: new Map(),
     embeddedIds: new Set(),
+    unresolved,
     visited: new Set(),
+    expanding: new Set(),
+    expansions: new Map(),
   };
   walkObject(walk, { url: rootUrl, pointer: '', value: documents.get(rootUrl) }, 'document');
   return walk;
@@ -304,10 +329,59 @@ function walkObject(walk: Walk, at: Located, kind: ObjectKind): void {
 }
 
 function walkMap(walk: Walk, at: Located, shape: MapShape): void {
-  if (!isRecord(at.value)) return;
-  for (const key of Object.keys(at.value)) {
+  const map = expandMap(walk, at, shape);
+  if (map === undefined) return;
+  for (const key of Object.keys(map.value)) {
     if (shape.extensions && key.startsWith('x-')) continue;
-    walkShape(walk, child(at, key), shape.map);
+    walkShape(walk, child(map, key), shape.map);
+  }
+}
+
+/**
+ * Expands a `$ref` inside a map of named items, such as
+ * `components.schemas`, into one Reference Object per entry of the map it
+ * names; the map's own entries win. OpenAPI doesn't allow a `$ref` there,
+ * but json-schema-ref-parser, and so EOV, merges it. Absolute `$ref`s
+ * keep each entry resolving against its own document. A Callback Reference
+ * Object expands the same way, without the keys beside its `$ref`.
+ */
+function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefined {
+  if (!isRecord(at.value)) return undefined;
+  const ownEntries = at.value;
+  if (!isReference(ownEntries)) return { ...at, value: ownEntries };
+  const takesReferences = typeof shape.map === 'object' || referenceable.has(shape.map);
+  if (!takesReferences) throw misplacedReferenceError(at);
+
+  const here = formatLocation(at);
+  const done = walk.expansions.get(here);
+  if (done !== undefined) return done;
+  if (walk.expanding.has(here)) throw cycleError(at);
+  walk.expanding.add(here);
+  try {
+    const target = resolveReferenceTarget(walk, at);
+    if (target === undefined) return undefined;
+    if (!isRecord(target.value)) {
+      throw new DocumentError('invalid_reference', here, `${here}: $ref must name a map`);
+    }
+    const inherited = expandMap(walk, target, shape);
+    if (inherited === undefined) return undefined;
+
+    const entries = new Map<string, unknown>();
+    for (const key of Object.keys(inherited.value)) {
+      if (shape.extensions && key.startsWith('x-')) continue;
+      entries.set(key, { $ref: formatLocation(child(inherited, key)) });
+    }
+    if (!shape.referenceObject) {
+      for (const [key, value] of Object.entries(ownEntries)) {
+        if (key !== '$ref') entries.set(key, value);
+      }
+    }
+    // fromEntries keeps a `__proto__` key as an own property.
+    const expansion: Expansion = { ...at, value: Object.fromEntries(entries) };
+    walk.expansions.set(here, expansion);
+    return expansion;
+  } finally {
+    walk.expanding.delete(here);
   }
 }
 
@@ -474,6 +548,35 @@ function parseReference(
   }
   target.hash = '';
   return { url: target.href, fragment };
+}
+
+/** Puts each expanded map in place, copying only the objects on the way to it. */
+function applyExpansions(
+  documents: ReadonlyMap<string, unknown>,
+  expansions: ReadonlyMap<string, Expansion>,
+): ReadonlyMap<string, unknown> {
+  const byUrl = new Map(documents);
+  // Shallower first, so a deeper expansion is copied into the shallower one's result.
+  const ordered = [...expansions.values()].toSorted(
+    (a, b) => parsePointer(a.pointer).length - parsePointer(b.pointer).length,
+  );
+  for (const { url, pointer, value } of ordered) {
+    byUrl.set(url, replaceAt(byUrl.get(url), parsePointer(pointer), value));
+  }
+  return byUrl;
+}
+
+function replaceAt(value: unknown, tokens: readonly string[], replacement: unknown): unknown {
+  const [token, ...rest] = tokens;
+  if (token === undefined) return replacement;
+  if (isList(value)) {
+    const copy = [...value];
+    copy[Number(token)] = replaceAt(copy[Number(token)], rest, replacement);
+    return copy;
+  }
+  if (!isRecord(value)) return value;
+  // A computed key, unlike `__proto__:`, defines an own property.
+  return { ...value, [token]: replaceAt(own(value, token), rest, replacement) };
 }
 
 function markVisited(walk: Walk, kind: string, at: Located): boolean {

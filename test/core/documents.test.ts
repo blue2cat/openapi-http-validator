@@ -318,6 +318,11 @@ describe('loadDocuments', () => {
   it.each([
     ['an Operation', { '/pets': { get: { $ref: 'ops.yaml#/list' } } }, '/paths/~1pets/get'],
     [
+      'a content map',
+      { '/pets': { post: { requestBody: { content: { $ref: 'media.yaml' } } } } },
+      '/paths/~1pets/post/requestBody/content',
+    ],
+    [
       'a parameter list',
       { '/pets': { parameters: { $ref: 'params.yaml' } } },
       '/paths/~1pets/parameters',
@@ -362,6 +367,82 @@ describe('loadDocuments', () => {
   });
 });
 
+describe('a $ref inside a map', () => {
+  it("expands into a reference per entry, and the map's own entries win", async () => {
+    const pet = { properties: { name: { type: 'string' } } };
+    const root = spec({
+      components: { schemas: { $ref: 'schemas.yaml', Pet: pet, Tag: { type: 'string' } } },
+    });
+    const { readDocument } = reader({
+      'https://example.com/api/schemas.yaml': {
+        NewPet: { type: 'object' },
+        Tag: { type: 'integer' },
+      },
+    });
+    const documents = await loadDocuments(root, { baseUrl: base, readDocument });
+    expect(documents.byUrl.get(base)).not.toBe(root);
+    const schemas = evaluatePointer(documents.byUrl.get(base), '/components/schemas');
+    expect(schemas).toEqual({
+      NewPet: { $ref: 'https://example.com/api/schemas.yaml#/NewPet' },
+      Pet: pet,
+      Tag: { type: 'string' },
+    });
+    expect(evaluatePointer(schemas, '/Pet')).toBe(pet);
+    expect(resolve(documents, '/components/schemas/NewPet')).toEqual({
+      url: 'https://example.com/api/schemas.yaml',
+      pointer: '/NewPet',
+      value: { type: 'object' },
+    });
+  });
+
+  it('expands maps the target itself expands', async () => {
+    const root = spec({
+      paths: pathParameter('#/components/parameters/id'),
+      components: { parameters: { $ref: 'a.yaml#/parameters' } },
+    });
+    const { readDocument } = reader({
+      'https://example.com/api/a.yaml': { parameters: { $ref: 'b.yaml' } },
+      'https://example.com/api/b.yaml': { id: { name: 'id', in: 'path' } },
+    });
+    const documents = await loadDocuments(root, { baseUrl: base, readDocument });
+    expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0')).toMatchObject({
+      url: 'https://example.com/api/b.yaml',
+      pointer: '/id',
+    });
+  });
+
+  it("expands a callback's $ref without the keys beside it", async () => {
+    const onEvent = { $ref: '#/components/callbacks/onEvent', description: 'On event' };
+    const root = spec({
+      paths: { '/pets': { post: { responses: {}, callbacks: { onEvent } } } },
+      components: {
+        callbacks: { onEvent: { '{$request.body#/url}': { post: { responses: {} } } } },
+      },
+    });
+    const documents = await loadDocuments(root, { baseUrl: base });
+    const callback = evaluatePointer(
+      documents.byUrl.get(base),
+      '/paths/~1pets/post/callbacks/onEvent',
+    );
+    expect(callback).toEqual({
+      '{$request.body#/url}': {
+        $ref: `${base}#/components/callbacks/onEvent/%7B%24request.body%23~1url%7D`,
+      },
+    });
+  });
+
+  it('rejects a cycle of map $refs', async () => {
+    const root = spec({ components: { schemas: { $ref: 'a.yaml' } } });
+    const { readDocument } = reader({
+      'https://example.com/api/a.yaml': { $ref: 'b.yaml' },
+      'https://example.com/api/b.yaml': { $ref: 'a.yaml' },
+    });
+    await expect(loadDocuments(root, { baseUrl: base, readDocument })).rejects.toMatchObject({
+      code: 'reference_cycle',
+    });
+  });
+});
+
 async function loadFixture(
   name: string,
 ): Promise<{ documents: Documents; calls: readonly string[] }> {
@@ -378,6 +459,18 @@ async function loadFixture(
 }
 
 describe('EOV fixtures', () => {
+  it('merges the external maps in openapi.yaml', async () => {
+    const { documents, calls } = await loadFixture('eov/resources/openapi.yaml');
+    expect(calls.map((u) => u.slice(u.lastIndexOf('/') + 1)).toSorted()).toEqual([
+      'xt.newpet.yaml',
+      'xt.openapi.parameters.yaml',
+    ]);
+    expect(resolve(documents, '/components/schemas/NewPet').pointer).toBe('/NewPet');
+    expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0').pointer).toBe(
+      '/parameters/id',
+    );
+  });
+
   it('follows escaped pointers to path items in another file', async () => {
     const { documents } = await loadFixture('eov/resources/escaped.characters.in.path.yaml');
     const login = resolve(documents, '/paths/~1auth~1login');
