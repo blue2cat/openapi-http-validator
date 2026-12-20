@@ -117,7 +117,7 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
 - Request validation supports simple, label and matrix path parameters,
-  simple header parameters, form and `deepObject` query
+  simple header parameters, form, `deepObject`, `spaceDelimited` and `pipeDelimited` query
   parameters and JSON media types including concrete `+json` types. Cookie
   parameters, parameter content, other styles, wildcard media types and
   non-JSON media types reject at startup. Every declared path parameter must
@@ -168,6 +168,13 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   name. Explicit `additionalProperties: true` or an additional property schema
   also collects unclaimed names except query API keys. Overlapping field
   names or multiple objects claiming additional fields reject at startup.
+
+  For arrays and objects, `spaceDelimited` and `pipeDelimited` default to
+  `explode: false`. Use a space, `%20` or `+` between items for
+  `?ids=1%202`, or a raw pipe for `?ids=1|2`. Encode a literal pipe as
+  `%7C` and a literal plus as `%2B`. Objects alternate keys and values,
+  as in `?filter=role|admin|active|true`. With `explode: true`, use
+  repeated array names or separate object fields as for form parameters.
 
   For a `deepObject` query parameter named `filter`, use
   `?filter[role]=admin&filter[active]=true`. Percent-encoded brackets work too.

@@ -64,10 +64,14 @@ export function compileRequests(
         throw new TypeError('Expected a named parameter with a schema');
       }
       if (definition.in === 'query') {
-        if (style !== undefined && style !== 'form' && style !== 'deepObject') {
+        const delimited = style === 'spaceDelimited' || style === 'pipeDelimited';
+        if (style !== undefined && style !== 'form' && style !== 'deepObject' && !delimited) {
           throw new TypeError('Unsupported query parameter style');
         }
         const shape = resolveShape(schemas, schema);
+        if (delimited && shape.kind === 'scalar') {
+          throw new TypeError('Delimited query parameters require an array or object');
+        }
         if (style === 'deepObject' && (shape.kind !== 'object' || definition.explode === false)) {
           throw new TypeError('deepObject requires an exploded object');
         }
@@ -77,7 +81,7 @@ export function compileRequests(
           style: style ?? 'form',
           validate,
           required: definition.required === true,
-          explode: definition.explode !== false,
+          explode: delimited ? definition.explode === true : definition.explode !== false,
           allowEmpty: definition.allowEmptyValue === true,
           allowReserved: definition.allowReserved === true,
         });
