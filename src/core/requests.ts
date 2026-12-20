@@ -4,6 +4,7 @@ import { type Documents, formatLocation, isList, isRecord, type Located } from '
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
+import { compileQuery, type QueryCheck } from './query.ts';
 import type { HttpRequest, Operation, RequestResult, ValidatorOptions } from './types.ts';
 import {
   createCompiler,
@@ -37,7 +38,6 @@ export function compileRequests(
     mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
   };
   const compileParameter = createCompiler(documents, { ...policy, coerceTypes: true });
-  const compileQuery = createCompiler(documents, { ...policy, coerceTypes: 'array' });
   const compileBody = createCompiler(documents, {
     ...policy,
     coerceTypes: settings.coerceBody ?? false,
@@ -56,9 +56,16 @@ export function compileRequests(
         if (style !== undefined && style !== 'form') {
           throw new TypeError('Only form query parameters are supported');
         }
-        const compile = definition.explode === false ? compileParameter : compileQuery;
-        const validate = compile(schema);
-        queryChecks.set(name, { validate, required: definition.required === true });
+        const shape = resolveShape(schemas, schema);
+        const validate = compileParameter(schema);
+        queryChecks.set(name, {
+          ...shape,
+          validate,
+          required: definition.required === true,
+          explode: definition.explode !== false,
+          allowEmpty: definition.allowEmptyValue === true,
+          allowReserved: definition.allowReserved === true,
+        });
         continue;
       }
       if (definition.in !== 'path') {
@@ -67,7 +74,7 @@ export function compileRequests(
       if (style !== undefined && style !== 'simple') {
         throw new TypeError('Only simple path parameters are supported');
       }
-      if (hasStructuredType(schemas, schema, new Set())) {
+      if (resolveShape(schemas, schema).kind !== 'scalar') {
         throw new TypeError('Only scalar path parameters are supported');
       }
       const validate = compileParameter(schema);
@@ -127,48 +134,56 @@ function parseDeclaredMediaType(name: string): string {
   return trimmed.toLowerCase();
 }
 
-const structuredTypes: ReadonlySet<unknown> = new Set(['array', 'object']);
-const compositions = ['allOf', 'anyOf', 'oneOf'];
+interface ParameterShape {
+  kind: 'scalar' | 'array' | 'object';
+  properties: Set<string>;
+  additional: boolean;
+}
 
-// Simple-style arrays and objects need parsing that isn't implemented yet.
-function hasStructuredType(
-  schemas: ReadonlyMap<string, Located>,
-  at: Located,
-  visited: Set<string>,
-): boolean {
-  const location = formatLocation(at);
-  if (!isRecord(at.value) || visited.has(location)) {
-    return false;
-  }
-  visited.add(location);
+function resolveShape(schemas: ReadonlyMap<string, Located>, schema: Located): ParameterShape {
+  const shape: ParameterShape = { kind: 'scalar', properties: new Set(), additional: false };
+  const visited = new Set<string>();
 
-  const declared = at.value.type;
-  const types = isList(declared) ? declared : [declared];
-  if (types.some((type) => structuredTypes.has(type))) {
-    return true;
-  }
-
-  const target = resolvePointerReference(schemas, at);
-  if (target !== undefined && hasStructuredType(schemas, target, visited)) {
-    return true;
-  }
-
-  for (const keyword of compositions) {
-    const branches = at.value[keyword];
-    if (!isList(branches)) {
-      continue;
+  function visit(at: Located): void {
+    const location = formatLocation(at);
+    if (!isRecord(at.value) || visited.has(location)) {
+      return;
     }
+    visited.add(location);
+    const declared = at.value.type;
+    const types = isList(declared) ? declared : [declared];
+    for (const type of types) {
+      if (type === 'array' || type === 'object') {
+        shape.kind = type;
+      }
+    }
+    if (isRecord(at.value.properties)) {
+      for (const name of Object.keys(at.value.properties)) {
+        shape.properties.add(name);
+      }
+    }
+    const additional = at.value.additionalProperties;
+    shape.additional ||= additional === true || isRecord(additional);
 
-    const keywordPointer = appendPointer(at.pointer, keyword);
-    for (const [index, value] of branches.entries()) {
-      const branch = { url: at.url, pointer: appendPointer(keywordPointer, index), value };
-      if (hasStructuredType(schemas, branch, visited)) {
-        return true;
+    const target = resolvePointerReference(schemas, at);
+    if (target) {
+      visit(target);
+    }
+    for (const keyword of ['allOf', 'anyOf', 'oneOf']) {
+      const branches = at.value[keyword];
+      if (!isList(branches)) {
+        continue;
+      }
+      const keywordPointer = appendPointer(at.pointer, keyword);
+      for (const [index, value] of branches.entries()) {
+        const pointer = appendPointer(keywordPointer, index);
+        visit({ url: at.url, pointer, value });
       }
     }
   }
 
-  return false;
+  visit(schema);
+  return shape;
 }
 
 // Anchors and references relative to an embedded `$id` are left to the compiler.
@@ -186,11 +201,6 @@ function resolvePointerReference(
   target.hash = '';
   const location = formatLocation({ url: target.href, pointer });
   return schemas.get(location);
-}
-
-interface QueryCheck {
-  validate: ValidateFunction;
-  required: boolean;
 }
 
 interface RequestChecks {
@@ -237,57 +247,7 @@ function compileRequest({
     return path;
   }
 
-  function collectUnknownParameters(query: URLSearchParams, issues: ValidationIssue[]): void {
-    const keys = query.keys();
-    const names = allErrors ? new Set(keys) : keys;
-    for (const name of names) {
-      if (queryChecks.has(name) || queryKeys.has(name)) {
-        continue;
-      }
-      issues.push({
-        in: 'query',
-        path: appendPointer('', name),
-        code: 'unknown_parameter',
-        message: 'Undeclared query parameter',
-      });
-      if (!allErrors) {
-        break;
-      }
-    }
-  }
-
-  function validateQuery(
-    raw: string | undefined,
-    issues: ValidationIssue[],
-  ): Record<string, unknown> {
-    const query = new URLSearchParams(raw);
-    if (!allowUnknown) {
-      collectUnknownParameters(query, issues);
-      if (issues.length && !allErrors) {
-        return {};
-      }
-    }
-
-    const parameters = Object.fromEntries<unknown>(query);
-    for (const [name, check] of queryChecks) {
-      const pointer = appendPointer('', name);
-      const values = query.getAll(name);
-      if (values.length === 0 && !check.required) {
-        continue;
-      }
-      const parameter = { value: values.length > 1 ? values : values[0] };
-      if (check.validate(parameter)) {
-        parameters[name] = parameter.value;
-        continue;
-      }
-      collectSchemaIssues(issues, check.validate, 'query', pointer);
-      if (!allErrors) {
-        return {};
-      }
-    }
-
-    return parameters;
-  }
+  const validateQuery = compileQuery(queryChecks, queryKeys, { allowUnknown, allErrors });
 
   return async function validateRequest(request, decoded, basePath, readBody) {
     const headers = normalizeHeaders(request);

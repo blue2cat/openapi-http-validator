@@ -70,7 +70,7 @@ such as `type` or `required`. Other failures use these codes:
 | `body_too_large`         | The request exceeds the adapter byte limit                                         |
 | `unknown_parameter`      | The request has a parameter the operation doesn't declare                          |
 | `empty_value`            | A parameter is empty, and the parameter doesn't allow empty values                 |
-| `reserved_characters`    | A query parameter contains reserved characters, and it doesn't set `allowReserved` |
+| `reserved_character`     | A query parameter contains reserved characters, and it doesn't set `allowReserved` |
 | `unauthorized`           | Credentials the operation requires are missing or were rejected                    |
 | `forbidden`              | A security handler refused the request with 403                                    |
 | `no_response_schema`     | The document declares no response for the status and media type                    |

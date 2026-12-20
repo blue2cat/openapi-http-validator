@@ -301,13 +301,26 @@ const documents: readonly Case[] = [
       method: 'GET',
       url: '/v1/pets?limit=10&test=one&testArrayNoExplode2=categoryId%3AIN%3A%5B1%2C2%2C3%2C4%2C5%5D,itemId%3AEQ%3A2',
     },
+    differs: {
+      reason: 'Encoded commas belong to an item. EOV decodes before splitting.',
+      eov: {
+        status: 200,
+        validated: {
+          query: {
+            limit: 10,
+            test: 'one',
+            testArrayNoExplode2: ['categoryId:IN:[1', '2', '3', '4', '5]', 'itemId:EQ:2'],
+          },
+        },
+      },
+    },
     expect: {
       status: 200,
       validated: {
         query: {
           limit: 10,
           test: 'one',
-          testArrayNoExplode2: ['categoryId:IN:[1', '2', '3', '4', '5]', 'itemId:EQ:2'],
+          testArrayNoExplode2: ['categoryId:IN:[1,2,3,4,5]', 'itemId:EQ:2'],
         },
       },
     },
@@ -322,10 +335,14 @@ const documents: readonly Case[] = [
       method: 'GET',
       url: '/v1/pets?limit=10&test=one&testArrayNoExplode=foo%2Cbar%2Cbaz',
     },
-    expect: {
-      status: 200,
-      validated: { query: { limit: 10, test: 'one', testArrayNoExplode: ['foo', 'bar', 'baz'] } },
+    differs: {
+      reason: 'Encoded commas belong to an item. EOV decodes before splitting.',
+      eov: {
+        status: 200,
+        validated: { query: { limit: 10, test: 'one', testArrayNoExplode: ['foo', 'bar', 'baz'] } },
+      },
     },
+    expect: { status: 400, issues: [{ in: 'query', path: '/testArrayNoExplode/0', code: 'enum' }] },
   },
   {
     id: 'documents.exploded-comma',
@@ -349,10 +366,14 @@ const documents: readonly Case[] = [
       method: 'GET',
       url: '/v1/pets?limit=10&test=one&testArrayNoExplode=foo%2Cbar%2Cbaz',
     },
-    expect: {
-      status: 200,
-      validated: { query: { limit: 10, test: 'one', testArrayNoExplode: ['foo', 'bar', 'baz'] } },
+    differs: {
+      reason: 'Encoded commas belong to an item. EOV decodes before splitting.',
+      eov: {
+        status: 200,
+        validated: { query: { limit: 10, test: 'one', testArrayNoExplode: ['foo', 'bar', 'baz'] } },
+      },
     },
+    expect: { status: 400, issues: [{ in: 'query', path: '/testArrayNoExplode/0', code: 'enum' }] },
   },
   {
     id: 'documents.invalid-separated-array',
@@ -364,7 +385,11 @@ const documents: readonly Case[] = [
       method: 'GET',
       url: '/v1/pets?limit=10&test=one&testArrayNoExplode=foo%2Cbar%2Ctest',
     },
-    expect: { status: 400, issues: [{ in: 'query', path: '/testArrayNoExplode/2', code: 'enum' }] },
+    differs: {
+      reason: 'Encoded commas belong to an item. EOV decodes before splitting.',
+      eov: { status: 400, issues: [{ in: 'query', path: '/testArrayNoExplode/2', code: 'enum' }] },
+    },
+    expect: { status: 400, issues: [{ in: 'query', path: '/testArrayNoExplode/0', code: 'enum' }] },
   },
   {
     id: 'documents.exploded-array',

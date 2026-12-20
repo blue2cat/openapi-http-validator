@@ -90,7 +90,7 @@ names. Path parameters are converted to their declared types. Body
 coercion is off unless you enable `requests.coerceBody`.
 
 Set `requests.allErrors` to `true` to collect issues across path parameters,
-undeclared query names and the JSON body. Routing and unsupported media type
+query parameters and the JSON body. Routing and unsupported media type
 errors still stop validation immediately.
 
 Use `validator.match(method, path)` for routing alone. A match includes the
@@ -118,12 +118,29 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   types and non-JSON media types reject at startup. Every declared path
   parameter must appear in the path, or the factory rejects with
   `invalid_document`.
-  For form arrays with the default `explode: true`, repeat the name
-  (`?ids=2&ids=3`). A single `?ids=2` also produces an array. Comma-separated
-  arrays and object serialization are unsupported.
+  Form query parameters use the following serialization rules.
+
+  | Schema                | Default (`explode: true`) | `explode: false`                 |
+  | --------------------- | ------------------------- | -------------------------------- |
+  | Scalar                | `?limit=2`                | `?limit=2`                       |
+  | Array                 | `?ids=2&ids=3`            | `?ids=2,3`                       |
+  | Object named `filter` | `?role=admin&active=true` | `?filter=role,admin,active,true` |
+
+  A single array item still produces an array. Encode commas inside an item
+  as `%2C`. For example, `?tags=a%2Cb,c` with `explode: false` yields
+  `['a,b', 'c']`. A plus sign means a space. Use `%2B` for a literal plus.
+  Encode reserved characters unless the parameter sets `allowReserved: true`.
+  Bare names and empty values require `allowEmptyValue: true`. Only exploded
+  arrays accept repeated names. Brackets in declared names are literal.
+
+  Exploded objects collect their declared properties under the parameter
+  name. Explicit `additionalProperties: true` or an additional property schema
+  also collects unclaimed names except query API keys. Overlapping field
+  names or multiple objects claiming additional fields reject at startup.
   Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.
+
 - A declared JSON request media type can include `charset`. The core ignores it.
   Other media type parameters reject at startup. Media type names must be
   unique regardless of case and `charset`.

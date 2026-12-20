@@ -11,7 +11,7 @@ export interface ValidationIssue {
    * Stable reason to match on, unlike `message`. For a schema failure, the
    * JSON Schema keyword, e.g. `type` or `required`. Otherwise `not_found`,
    * `method_not_allowed`, `unsupported_media_type`, `unknown_parameter`,
-   * `empty_value`, `reserved_characters`, `unauthorized`, `forbidden` or
+   * `empty_value`, `reserved_character`, `unauthorized`, `forbidden` or
    * `no_response_schema`.
    */
   readonly code: string;

@@ -965,12 +965,12 @@
     "eov-express5": "pass"
   },
   "query/additional": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/additional-missing-required": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -985,7 +985,7 @@
     "eov-express5": "pass"
   },
   "query/bare-tags": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1010,7 +1010,7 @@
     "eov-express5": "pass"
   },
   "query/empty-breed": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1025,17 +1025,17 @@
     "eov-express5": "pass"
   },
   "query/empty-tags": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/encoded-object": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/form-object": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1065,12 +1065,12 @@
     "eov-express5": "pass"
   },
   "query/required-bare-tags": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/reserved": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
