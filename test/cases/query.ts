@@ -155,7 +155,11 @@ export const queryCases: readonly Case[] = [
       method: 'GET',
       url: '/v1/users?id=%7B%22role%22%3A%22admin%22%2C%22firstName%22%3A%22Alex%22%7D',
     },
-    expect: user,
+    differs: {
+      reason: 'Form objects require alternating keys and values. EOV also accepts encoded JSON.',
+      eov: user,
+    },
+    expect: invalid('/id', 'type'),
   },
   {
     id: 'query/additional',
