@@ -885,7 +885,7 @@
     "eov-express5": "pass"
   },
   "header.missing": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -895,12 +895,12 @@
     "eov-express5": "pass"
   },
   "header.too-long": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "header.valid": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1440,17 +1440,17 @@
     "eov-express5": "pass"
   },
   "routing/path-item-param-percent-decoded": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/path-param-after-literal-colon": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/path-param-malformed-percent-encoding": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1460,12 +1460,12 @@
     "eov-express5": "pass"
   },
   "routing/path-param-percent-decoded": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/path-param-simple-array": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

@@ -216,10 +216,9 @@ describe('createValidator', () => {
 
   it.for<unknown>([
     { type: 'array', items: { type: 'integer' } },
-    { type: ['integer', 'object'] },
     { $ref: '#/components/schemas/Ids' },
     { allOf: [{ minLength: 1 }, { $ref: '#/components/schemas/Ids' }] },
-  ])('rejects array and object path parameters at startup (%j)', async (schema) => {
+  ])('validates array path parameters (%j)', async (schema) => {
     const parameters = [{ name: 'id', in: 'path', required: true, schema }];
     const post = { ...operation, parameters };
     const schemas = {
@@ -228,7 +227,10 @@ describe('createValidator', () => {
     };
     const source = { ...spec, paths: { '/pets/{id}': { post } }, components: { schemas } };
 
-    await expect(createValidator(source)).rejects.toThrow(TypeError);
+    const validator = await createValidator(source);
+    const result = await validator.validateRequest({ ...request, path: '/v1/pets/2,3' });
+
+    expect(result).toMatchObject({ kind: 'valid', values: { path: { id: [2, 3] } } });
   });
 
   it('accepts a path parameter that refers to a scalar schema', async () => {

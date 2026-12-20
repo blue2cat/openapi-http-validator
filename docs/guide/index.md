@@ -86,11 +86,11 @@ Pass the percent-encoded path separately from the query string. By default the b
 must already be parsed. Omission or `undefined` means absent, while `null`
 is a JSON value. A present body needs a declared JSON media type in
 `Content-Type`. Validated values are a fresh copy with lower-case header
-names. Path parameters are converted to their declared types. Body
-coercion is off unless you enable `requests.coerceBody`.
+names. Path, query and header parameters are converted to their declared
+types. Body coercion is off unless you enable `requests.coerceBody`.
 
-Set `requests.allErrors` to `true` to collect issues across path parameters,
-query parameters and the JSON body. Routing and unsupported media type
+Set `requests.allErrors` to `true` to collect issues across path, query and
+header parameters and the JSON body. Routing and unsupported media type
 errors still stop validation immediately.
 
 Use `validator.match(method, path)` for routing alone. A match includes the
@@ -112,12 +112,23 @@ Unknown options, including EOV's `serDes`, and invalid values reject with
 a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
-- Request validation supports simple scalar path parameters, form query parameters and JSON media
-  types including concrete `+json` types. Other parameter locations, parameter
-  content, other path styles, array and object path parameters, wildcard media
-  types and non-JSON media types reject at startup. Every declared path
-  parameter must appear in the path, or the factory rejects with
-  `invalid_document`.
+- Request validation supports simple path and header parameters, form query
+  parameters and JSON media types including concrete `+json` types. Cookie
+  parameters, parameter content, other styles, wildcard media types and
+  non-JSON media types reject at startup. Every declared path parameter must
+  appear in the path, or the factory rejects with `invalid_document`.
+
+  Simple arrays use commas (`red,blue`). Simple objects use alternating keys
+  and values (`size,2,color,red`) or, with `explode: true`, pairs
+  (`size=2,color=red`). Path separators are split before percent decoding,
+  so `a%2Cb,c` gives the array `['a,b', 'c']`. A scalar keeps its commas.
+
+  Header names are case-insensitive. Repeated header lines are joined with
+  a comma and space. Array and object fields are trimmed. Header values
+  are never percent decoded. Parameter declarations for `Accept`,
+  `Content-Type` and `Authorization` are ignored. Media type and security
+  checks still apply.
+
   Form query parameters use the following serialization rules.
 
   | Schema                | Default (`explode: true`) | `explode: false`                 |
