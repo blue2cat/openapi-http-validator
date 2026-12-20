@@ -4,8 +4,8 @@ import { type Documents, formatLocation, isList, isRecord, type Located } from '
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
+import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
 import { compileQuery, type QueryCheck } from './query.ts';
-import { type SimpleCheck, validateSimple } from './simple.ts';
 import type { HttpRequest, Operation, RequestResult, ValidatorOptions } from './types.ts';
 import {
   createCompiler,
@@ -50,8 +50,8 @@ export function compileRequests(
 
   return function prepare({ operation, parameters: declarations, requestBody, security }) {
     const queryChecks = new Map<string, QueryCheck>();
-    const pathChecks = new Map<string, SimpleCheck>();
-    const headerChecks = new Map<string, SimpleCheck>();
+    const pathChecks = new Map<string, PathOrHeaderCheck>();
+    const headerChecks = new Map<string, PathOrHeaderCheck>();
     for (const { definition, schema } of declarations) {
       const { name, style } = definition;
       const header =
@@ -82,13 +82,18 @@ export function compileRequests(
       if (definition.in !== 'path' && definition.in !== 'header') {
         throw new TypeError('Only path, header and query parameters are supported');
       }
-      if (style !== undefined && style !== 'simple') {
-        throw new TypeError('Only simple path and header parameters are supported');
+      const serialization = style ?? 'simple';
+      if (header !== undefined && serialization !== 'simple') {
+        throw new TypeError('Only simple header parameters are supported');
+      }
+      if (serialization !== 'simple' && serialization !== 'label' && serialization !== 'matrix') {
+        throw new TypeError('Unsupported path parameter style');
       }
       const { kind } = resolveShape(schemas, schema);
       const validate = compileParameter(schema);
       const checks = header === undefined ? pathChecks : headerChecks;
       checks.set(header ?? name, {
+        style: serialization,
         kind,
         validate,
         explode: definition.explode === true,
@@ -223,8 +228,8 @@ interface RequestChecks {
   queryKeys: ReadonlySet<string>;
   queryChecks: ReadonlyMap<string, QueryCheck>;
   operation: Operation;
-  pathChecks: ReadonlyMap<string, SimpleCheck>;
-  headerChecks: ReadonlyMap<string, SimpleCheck>;
+  pathChecks: ReadonlyMap<string, PathOrHeaderCheck>;
+  headerChecks: ReadonlyMap<string, PathOrHeaderCheck>;
   media: ReadonlyMap<string, ValidateFunction | undefined>;
   required: boolean;
   allowUnknown: boolean;
@@ -279,7 +284,7 @@ function compileRequest({
       }
     }
     const issues: ValidationIssue[] = [];
-    const path = validateSimple(
+    const path = validateParameters(
       {
         location: 'path',
         checks: pathChecks,
@@ -298,7 +303,7 @@ function compileRequest({
       return invalid(400, issues);
     }
 
-    const headers = validateSimple(
+    const headers = validateParameters(
       { location: 'header', checks: headerChecks, raw: normalized, allErrors },
       issues,
     );

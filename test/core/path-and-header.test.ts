@@ -85,6 +85,73 @@ it('reports missing headers and malformed or repeated object fields', async () =
   });
 });
 
+async function validatePath(style: string, schema: object, raw: string, explode?: boolean) {
+  const parameter = {
+    in: 'path',
+    name: 'id',
+    required: true,
+    style,
+    schema,
+    ...(explode === undefined ? {} : { explode }),
+  };
+  const get = { parameters: [parameter], responses };
+  const source = { ...spec, paths: { '/{id}': { get } } };
+  const check = await createValidator(source);
+
+  return check.validateRequest({ method: 'GET', path: '/' + raw });
+}
+
+const scalar = { type: 'string' };
+it.each([
+  { style: 'simple', schema: object, raw: 'size,2,key,a%2Cb', expected: { size: 2, key: 'a,b' } },
+  { style: 'label', schema: scalar, raw: '.a%2Fb', expected: 'a/b' },
+  { style: 'label', schema: counts, raw: '.1,2', expected: [1, 2] },
+  { style: 'label', schema: strings, explode: true, raw: '.a%2Eb.c', expected: ['a.b', 'c'] },
+  { style: 'label', schema: object, raw: '.size,2', expected: { size: 2 } },
+  {
+    style: 'label',
+    schema: object,
+    explode: true,
+    raw: '.size=2.key=a%2Eb',
+    expected: { size: 2, key: 'a.b' },
+  },
+  { style: 'matrix', schema: scalar, raw: ';id=a%3Bb', expected: 'a;b' },
+  { style: 'matrix', schema: scalar, raw: ';id', expected: '' },
+  { style: 'matrix', schema: counts, raw: ';id=1,2', expected: [1, 2] },
+  {
+    style: 'matrix',
+    schema: strings,
+    explode: true,
+    raw: ';id=a%3Bb;%69d=c',
+    expected: ['a;b', 'c'],
+  },
+  { style: 'matrix', schema: object, raw: ';id=size,2', expected: { size: 2 } },
+  {
+    style: 'matrix',
+    schema: object,
+    explode: true,
+    raw: ';size=2;a%3Db=c',
+    expected: { size: 2, 'a=b': 'c' },
+  },
+])('parses $style path value $raw', async (entry) => {
+  const result = await validatePath(entry.style, entry.schema, entry.raw, entry.explode);
+  expect(result).toMatchObject({ kind: 'valid', values: { path: { id: entry.expected } } });
+});
+
+it.each([
+  ['label', 'a.b'],
+  ['label', '%2Ea.b'],
+  ['matrix', 'id=a'],
+  ['matrix', ';other=a'],
+  ['matrix', ';id=a;other=b'],
+])('rejects malformed %s serialization %s', async (style, raw) => {
+  const result = await validatePath(style, strings, raw, true);
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { status: 400, issues: [{ in: 'path', path: '/id', code: 'type' }] },
+  });
+});
+
 it('combines repeated lines across header name casing in input order', async () => {
   const headers = {
     'X-Count': '4',
