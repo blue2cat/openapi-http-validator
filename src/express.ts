@@ -1,12 +1,14 @@
 /* oxlint-disable no-param-reassign -- Express exposes validated values and response hooks through mutable middleware arguments. */
+import { parseCookies } from './cookies.ts';
 import type {
   HeaderValues,
+  HttpRequest,
   OpenApiDocument,
   ValidatorOptions,
   Validator,
   Operation,
 } from './core/types.ts';
-import { createValidator } from './core/validator.ts';
+import { compileValidator } from './core/validator.ts';
 import { loadFileSource } from './file-documents.ts';
 import { bodyError, parseJson, readText, resolveLimit, staleBodyHeaders } from './json-body.ts';
 
@@ -20,6 +22,8 @@ interface Request {
   originalUrl: string;
   method: string;
   headers: HeaderValues;
+  cookies?: Record<string, string>;
+  signedCookies?: Record<string, string>;
   body?: unknown;
   params: object;
   readableEnded: boolean;
@@ -60,7 +64,9 @@ export function middleware(options: ExpressOptions): Middleware {
       Number(headers['content-length']) > 0 || headers['transfer-encoding'] !== undefined;
     // Express 4 parsers can leave {} even when they skipped the media type.
     const body = present && request.readableEnded ? request.body : undefined;
-    const input = { method, path, query, headers, body };
+    const plain = request.cookies ?? parseCookies(headers.cookie);
+    const cookies = { ...plain, ...request.signedCookies };
+    const input = { method, path, query, headers, body, cookies };
     const readBody = async () => {
       if (request.readableEnded) {
         throw bodyError(400, 'body_consumed');
@@ -113,7 +119,7 @@ async function start(
   settings: ValidatorOptions,
 ): Promise<Validator> {
   if (typeof apiSpec !== 'string') {
-    return createValidator(apiSpec, settings);
+    return compileValidator(apiSpec, settings, compileBearerCookie);
   }
   const { spec, baseUrl, readDocument } = await loadFileSource(apiSpec);
   if (
@@ -124,10 +130,33 @@ async function start(
   ) {
     throw new TypeError('Expected an OpenAPI document');
   }
-  return createValidator(
+  return compileValidator(
     { ...spec, openapi: spec.openapi },
     { baseUrl, readDocument, ...settings },
+    compileBearerCookie,
   );
+}
+
+// EOV accepts a non-standard name on HTTP bearer schemes.
+function compileBearerCookie(scheme: Readonly<Record<string, unknown>>) {
+  const { name } = scheme;
+  if (
+    scheme.type !== 'http' ||
+    typeof scheme.scheme !== 'string' ||
+    scheme.scheme.toLowerCase() !== 'bearer' ||
+    typeof name !== 'string' ||
+    !name
+  ) {
+    return undefined;
+  }
+  return function readCookie(request: HttpRequest) {
+    const cookies = request.cookies;
+    if (!cookies || !Object.hasOwn(cookies, name)) {
+      return undefined;
+    }
+    const token = cookies[name];
+    return typeof token === 'string' ? `Bearer ${token}` : '';
+  };
 }
 
 function checkJson(response: Response, next: Next, validator: Validator, operation: Operation) {

@@ -5,7 +5,7 @@ import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
 import { compileResponses } from './responses.ts';
 import { compileRouter } from './router.ts';
-import { compileSecurity } from './security.ts';
+import { compileSecurity, type CompileFallback } from './security.ts';
 import { loadSource } from './source.ts';
 import type { OpenApiDocument, Validator, ValidatorOptions } from './types.ts';
 import { checkSchema } from './validation.ts';
@@ -15,9 +15,17 @@ export async function createValidator(
   spec: OpenApiDocument,
   options: ValidatorOptions = {},
 ): Promise<Validator> {
+  return compileValidator(spec, options);
+}
+
+export async function compileValidator(
+  spec: OpenApiDocument,
+  options: ValidatorOptions,
+  compileFallback?: CompileFallback,
+): Promise<Validator> {
   const settings = validateOptions(options);
   const documents = await loadSource(spec, settings);
-  const operations = prepareOperations(documents, settings);
+  const operations = prepareOperations(documents, settings, compileFallback);
   const route = compileRouter(operations, settings);
 
   function matchOperation(method: string, path: string) {
@@ -94,7 +102,11 @@ export async function createValidator(
   };
 }
 
-function prepareOperations(documents: Documents, options: ValidatorOptions) {
+function prepareOperations(
+  documents: Documents,
+  options: ValidatorOptions,
+  compileFallback?: CompileFallback,
+) {
   if (options.requests !== false || options.responses) {
     for (const entry of documents.schemaEntries) {
       checkSchema(entry);
@@ -103,7 +115,7 @@ function prepareOperations(documents: Documents, options: ValidatorOptions) {
   const request = options.requests === false ? undefined : compileRequests(documents, options);
   const response = options.responses ? compileResponses(documents, options) : undefined;
   return compileOperations(documents, (declarations) => ({
-    authenticate: compileSecurity(declarations, options),
+    authenticate: compileSecurity(declarations, options, compileFallback),
     request: request?.(declarations),
     response: response?.(declarations),
   }));
