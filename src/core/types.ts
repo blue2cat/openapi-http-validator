@@ -42,7 +42,10 @@ export interface ValidatorOptions {
    * or 405. Default `false`.
    */
   readonly ignoreUndocumented?: boolean;
-  /** Match paths case-sensitively. Default `true`. */
+  /**
+   * Match paths case-sensitively. Default `true`, or `false` in the Express
+   * adapter to follow Express routing.
+   */
   readonly caseSensitivePaths?: boolean;
   /** Treat `/pets/` and `/pets` as different paths. Default `false`. */
   readonly strictTrailingSlash?: boolean;

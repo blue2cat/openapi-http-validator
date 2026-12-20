@@ -151,3 +151,45 @@ it.each([
     error: { status: 400, issues: [{ in: 'path', path: '/id', code: 'type' }] },
   });
 });
+
+it('combines repeated lines across header name casing in input order', async () => {
+  const headers = {
+    'X-Count': '4',
+    'x-count': undefined,
+    'X-Ids': Object.freeze(['1', '2']),
+    'x-ids': '3',
+    'X-Text': 'first',
+    'x-text': ['second', 'third'],
+  };
+  const result = await validator.validateRequest({ ...request, headers });
+
+  expect(result).toMatchObject({
+    kind: 'valid',
+    values: { headers: { 'x-count': 4, 'x-ids': [1, 2, 3], 'x-text': 'first, second, third' } },
+  });
+});
+
+it('validates earlier lines even when a later line uses different casing', async () => {
+  const headers = { 'x-count': '4', 'X-Ids': 'bad', 'x-ids': '2' };
+  const result = await validator.validateRequest({ ...request, headers });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'header', path: '/x-ids/0', code: 'type' }] },
+  });
+});
+
+it('distinguishes zero header lines from an empty field value', async () => {
+  const missing = await validator.validateRequest({ ...request, headers: { 'x-count': [] } });
+  const headers = { 'x-count': '4', 'x-text': [''], 'x-ids': [] };
+  const present = await validator.validateRequest({ ...request, headers });
+
+  expect(missing).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'header', path: '/x-count', code: 'required' }] },
+  });
+  expect(present).toMatchObject({
+    kind: 'valid',
+    values: { headers: { 'x-text': '' } },
+  });
+});

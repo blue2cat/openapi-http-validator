@@ -21,22 +21,23 @@ export interface BodyCache {
 }
 
 export type Handler = (values: RequestValues | undefined) => Response | Promise<Response>;
-type Run = (
-  request: Request,
-  handler: Handler,
-  context: unknown,
-  cache?: BodyCache,
-) => Promise<Response>;
+interface Call {
+  context: unknown;
+  /** The percent-encoded path the framework routes on. Defaults to the URL's path. */
+  path?: string;
+  cache?: BodyCache;
+}
+type Run = (request: Request, handler: Handler, call: Call) => Promise<Response>;
 
 export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Promise<Run> {
   const { maxBodyBytes, ...settings } = options;
   const limit = resolveLimit(maxBodyBytes);
   const validator = await createValidator(spec, settings);
-  return async function run(request, handler, context, cache) {
+  return async function run(request, handler, { context, path, cache }) {
     const url = new URL(request.url);
     const input = {
       method: request.method,
-      path: url.pathname,
+      path: path ?? url.pathname,
       query: url.search.slice(1),
       headers: Object.fromEntries(request.headers),
       cookies: parseCookies(request.headers.get('cookie')),
