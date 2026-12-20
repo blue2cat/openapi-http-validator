@@ -123,8 +123,10 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   (`size=2,color=red`). Path separators are split before percent decoding,
   so `a%2Cb,c` gives the array `['a,b', 'c']`. A scalar keeps its commas.
 
-  Header names are case-insensitive. Repeated header lines are joined with
-  a comma and space. Array and object fields are trimmed. Header values
+  Header names are case-insensitive. For declared parameters, repeated
+  lines are joined in input order with a comma and space, even across
+  different capitalizations. An empty array supplies no lines, while
+  `['']` supplies one empty value. Array and object fields are trimmed. Header values
   are never percent decoded. Parameter declarations for `Accept`,
   `Content-Type` and `Authorization` are ignored. Media type and security
   checks still apply.
