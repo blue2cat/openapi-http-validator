@@ -100,6 +100,10 @@ methods and skipped requests. Both methods report `skipped` for paths
 outside the server bases, ignored paths and undocumented routes when
 `ignoreUndocumented` is enabled.
 
+Match paths the way your router does. Pass the path it routes on, still
+percent-encoded, and set `caseSensitivePaths` to its case rule. Otherwise a
+request the validator skips can reach a documented handler unchecked.
+
 The base path is the path part of each server URL, with its variables
 expanded. Variables in the scheme or host don't affect it. A URL can also
 start with a variable whose values are origins, as in `{server}/v1` with
@@ -235,6 +239,11 @@ await validate.ready;
 `apiSpec` accepts a document or a local JSON or YAML file path. Compilation
 starts immediately. Requests wait for readiness and failures go to
 `next(error)`. Routes use the original URL including any mount prefix.
+Paths match case-insensitively by default, as Express routes them. If you
+enable Express's `case sensitive routing`, also set `caseSensitivePaths: true`,
+or every request fails with a `TypeError` passed to `next`. Routers from
+`express.Router()` don't inherit that setting, so create them with
+`caseSensitive: true` as well.
 Read validated values from `res.locals.openapi`. The adapter reuses parsed
 input after the stream ends or reads raw JSON if a parser skipped it.
 Set `writeBack: true` to replace `req.body`, `req.query` and current path
@@ -260,6 +269,9 @@ const handle = (request: Request) =>
 
 The handler receives validated values or `undefined` for skipped or unchecked
 requests. Use `values.body` because the request stream is consumed once.
+Paths match `new URL(request.url).pathname` without decoding, so route on that
+same path. A router that decodes `/%761/admin` to `/v1/admin` would run that
+handler unchecked. Use the Hono adapter for Hono apps.
 An already consumed or locked body yields 400 with `body_consumed`.
 Oversized bodies yield 413. Fetch and Hono return JSON validation errors
 with an `issues` array containing `in`, `path` and `code`. They preserve
@@ -277,7 +289,8 @@ app.use(await createMiddleware(spec, options));
 app.post('/pets/:id', (c) => c.json(c.get('openapi')?.body, 201));
 ```
 
-Hono shares the Fetch behavior and reuses cached request data. Read the
-validated copy from `c.get('openapi')`. Hono's `c.req.json()` still reads the
-original JSON from cache. If response validation fails, headers from the rejected
-response, including cookies, are dropped.
+Hono shares the Fetch behavior and reuses cached request data. Paths match
+`c.req.path`, the decoded path Hono routes on, so `/%761/admin` is checked as
+`/v1/admin`. Read the validated copy from `c.get('openapi')`. Hono's
+`c.req.json()` still reads the original JSON from cache. If response validation
+fails, headers from the rejected response, including cookies, are dropped.
