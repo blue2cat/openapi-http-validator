@@ -5,6 +5,7 @@ import { ValidationError, type ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
 import { compileQuery, type QueryCheck } from './query.ts';
+import { type SimpleCheck, validateSimple } from './simple.ts';
 import type { HttpRequest, Operation, RequestResult, ValidatorOptions } from './types.ts';
 import {
   createCompiler,
@@ -16,7 +17,10 @@ import {
 
 type ValidateRequest = (
   request: HttpRequest,
-  path: Readonly<Record<string, string>>,
+  captures: {
+    rawParams: Readonly<Record<string, string>>;
+    pathParams: Readonly<Record<string, string>>;
+  },
   basePath: string,
   readBody: (() => Promise<unknown>) | undefined,
 ) => Promise<RequestResult>;
@@ -46,9 +50,16 @@ export function compileRequests(
 
   return function prepare({ operation, parameters: declarations, requestBody, security }) {
     const queryChecks = new Map<string, QueryCheck>();
-    const pathChecks = new Map<string, ValidateFunction>();
+    const pathChecks = new Map<string, SimpleCheck>();
+    const headerChecks = new Map<string, SimpleCheck>();
     for (const { definition, schema } of declarations) {
       const { name, style } = definition;
+      const header =
+        definition.in === 'header' && typeof name === 'string' ? name.toLowerCase() : undefined;
+      // OpenAPI says these declarations SHALL be ignored. Media and security checks cover them.
+      if (header === 'accept' || header === 'content-type' || header === 'authorization') {
+        continue;
+      }
       if (typeof name !== 'string' || !schema) {
         throw new TypeError('Expected a named parameter with a schema');
       }
@@ -68,17 +79,21 @@ export function compileRequests(
         });
         continue;
       }
-      if (definition.in !== 'path') {
-        throw new TypeError('Only path and query parameters are supported');
+      if (definition.in !== 'path' && definition.in !== 'header') {
+        throw new TypeError('Only path, header and query parameters are supported');
       }
       if (style !== undefined && style !== 'simple') {
-        throw new TypeError('Only simple path parameters are supported');
+        throw new TypeError('Only simple path and header parameters are supported');
       }
-      if (resolveShape(schemas, schema).kind !== 'scalar') {
-        throw new TypeError('Only scalar path parameters are supported');
-      }
+      const { kind } = resolveShape(schemas, schema);
       const validate = compileParameter(schema);
-      pathChecks.set(name, validate);
+      const checks = header === undefined ? pathChecks : headerChecks;
+      checks.set(header ?? name, {
+        kind,
+        validate,
+        explode: definition.explode === true,
+        required: definition.in === 'path' || definition.required === true,
+      });
     }
 
     const media = new Map<string, ValidateFunction | undefined>();
@@ -108,6 +123,7 @@ export function compileRequests(
     return compileRequest({
       operation,
       pathChecks,
+      headerChecks,
       queryChecks,
       queryKeys,
       media,
@@ -207,7 +223,8 @@ interface RequestChecks {
   queryKeys: ReadonlySet<string>;
   queryChecks: ReadonlyMap<string, QueryCheck>;
   operation: Operation;
-  pathChecks: ReadonlyMap<string, ValidateFunction>;
+  pathChecks: ReadonlyMap<string, SimpleCheck>;
+  headerChecks: ReadonlyMap<string, SimpleCheck>;
   media: ReadonlyMap<string, ValidateFunction | undefined>;
   required: boolean;
   allowUnknown: boolean;
@@ -217,6 +234,7 @@ interface RequestChecks {
 function compileRequest({
   operation,
   pathChecks,
+  headerChecks,
   queryChecks,
   queryKeys,
   media,
@@ -228,30 +246,11 @@ function compileRequest({
     return { kind: 'invalid', operation, error: new ValidationError(status, issues) };
   }
 
-  function validatePath(decoded: Readonly<Record<string, string>>, issues: ValidationIssue[]) {
-    const path: Record<string, unknown> = { ...decoded };
-    for (const [name, validate] of pathChecks) {
-      const parameter = { value: Object.hasOwn(path, name) ? path[name] : undefined };
-      if (validate(parameter)) {
-        path[name] = parameter.value;
-        continue;
-      }
-
-      const pointer = appendPointer('', name);
-      collectSchemaIssues(issues, validate, 'path', pointer);
-      if (!allErrors) {
-        break;
-      }
-    }
-
-    return path;
-  }
-
   const validateQuery = compileQuery(queryChecks, queryKeys, { allowUnknown, allErrors });
 
-  return async function validateRequest(request, decoded, basePath, readBody) {
-    const headers = normalizeHeaders(request);
-    const type = parseContentType(headers['content-type']);
+  return async function validateRequest(request, captures, basePath, readBody) {
+    const normalized = normalizeHeaders(request);
+    const type = parseContentType(normalized['content-type']);
     if ((readBody || request.body !== undefined) && !media.has(type)) {
       return invalid(415, [
         {
@@ -280,12 +279,29 @@ function compileRequest({
       }
     }
     const issues: ValidationIssue[] = [];
-    const path = validatePath(decoded, issues);
+    const path = validateSimple(
+      {
+        location: 'path',
+        checks: pathChecks,
+        raw: captures.rawParams,
+        decoded: captures.pathParams,
+        allErrors,
+      },
+      issues,
+    );
     if (issues.length && !allErrors) {
       return invalid(400, issues);
     }
 
     const query = validateQuery(request.query, issues);
+    if (issues.length && !allErrors) {
+      return invalid(400, issues);
+    }
+
+    const headers = validateSimple(
+      { location: 'header', checks: headerChecks, raw: normalized, allErrors },
+      issues,
+    );
     if (issues.length && !allErrors) {
       return invalid(400, issues);
     }

@@ -2,6 +2,7 @@ import type { ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
+import { parseParameterObject } from './parameter-object.ts';
 import { collectSchemaIssues } from './validation.ts';
 
 export interface QueryCheck {
@@ -172,14 +173,5 @@ function parseValues(check: QueryCheck, values: string[]): Parsed {
     return { ok: true, value: items[0] };
   }
 
-  const properties = new Map<string, string>();
-  for (let index = 0; index < items.length; index += 2) {
-    const key = items[index];
-    const value = items[index + 1];
-    if (key === undefined || value === undefined || properties.has(key)) {
-      return { ok: false, code: 'type' };
-    }
-    properties.set(key, value);
-  }
-  return { ok: true, value: Object.fromEntries(properties) };
+  return parseParameterObject(items);
 }

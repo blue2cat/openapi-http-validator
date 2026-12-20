@@ -79,7 +79,7 @@ export async function compileValidator(
         return { kind: 'invalid', operation: undefined, error: result.error };
       }
 
-      const { compiled, basePath, pathParams } = result;
+      const { compiled, basePath } = result;
       const { operation, prepared } = compiled;
       const error = await prepared.authenticate?.(request, call?.context);
       if (error) {
@@ -89,7 +89,7 @@ export async function compileValidator(
         return { kind: 'unchecked', operation, basePath };
       }
 
-      return prepared.request(request, pathParams, basePath, call?.readBody);
+      return prepared.request(request, result, basePath, call?.readBody);
     },
 
     validateResponse(operation, response) {
