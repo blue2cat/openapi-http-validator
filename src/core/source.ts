@@ -144,10 +144,14 @@ function resolveVersion(at: Located, version: unknown): Version {
 }
 
 function resolveDialect(at: Located, keyword: string, fallback: string): string {
-  const dialect = evaluatePointer(at.value, '/' + keyword);
-  if (dialect === undefined) {
+  const declared = evaluatePointer(at.value, '/' + keyword);
+  if (declared === undefined) {
     return fallback;
   }
+
+  // An empty fragment names the same resource, as in `.../2020-12/schema#`.
+  const hasEmptyFragment = typeof declared === 'string' && declared.endsWith('#');
+  const dialect = hasEmptyFragment ? declared.slice(0, -1) : declared;
 
   if (dialect === document31.properties.jsonSchemaDialect.default) {
     return openApi;

@@ -1,10 +1,11 @@
 import { DocumentError, isRecord, isList } from './documents.ts';
 import { matchPlaceholders } from './path-templates.ts';
 
-// The scheme is optional. Treat everything after // up to /, ? or # as authority
-// so templated hosts and ports never become path variables.
-const serverAuthority = /^(?:[a-z][\w+.-]*:)?\/\/[^/?#]*/i;
+// The scheme is optional and can be a variable. Treat everything after // up to
+// /, ? or # as authority so templated hosts and ports never become path variables.
+const serverAuthority = /^(?:(?:[a-z][\w+.-]*|\{[^{}]+\}):)?\/\/[^/?#]*/i;
 const queryOrFragment = /[?#].*$/;
+const leadingVariable = /^\{([^{}]+)\}/;
 
 function parseServerPath(url: string): string {
   const withoutAuthority = url.replace(serverAuthority, '');
@@ -13,8 +14,10 @@ function parseServerPath(url: string): string {
 
 export type BasePath = string | readonly (readonly string[])[];
 
+type Server = Readonly<Record<string, unknown>>;
+
 export function compileBasePath(
-  server: Readonly<Record<string, unknown>>,
+  server: Server,
   location: string,
   caseSensitive: boolean,
 ): BasePath {
@@ -22,59 +25,7 @@ export function compileBasePath(
     throw new DocumentError('invalid_document', location, 'Expected a server URL');
   }
 
-  const path = parseServerPath(server.url);
-
-  if (!path) {
-    return '';
-  }
-
-  const absolute = path.startsWith('/') ? path : '/' + path;
-  const parts: string[][] = [];
-
-  let start = 0;
-  for (const placeholder of matchPlaceholders(absolute)) {
-    if (placeholder.start > start) {
-      parts.push([absolute.slice(start, placeholder.start)]);
-    }
-    const { name } = placeholder;
-    const variables = server.variables;
-
-    let variable: unknown;
-    if (isRecord(variables) && Object.hasOwn(variables, name)) {
-      variable = variables[name];
-    } else {
-      variable = undefined;
-    }
-
-    if (!isRecord(variable) || typeof variable.default !== 'string') {
-      throw new DocumentError(
-        'invalid_document',
-        location,
-        'Missing server variable default for ' + name,
-      );
-    }
-
-    const values = variable.enum ?? [variable.default];
-
-    if (
-      !isList(values) ||
-      !values.every((value) => typeof value === 'string') ||
-      !values.includes(variable.default)
-    ) {
-      throw new DocumentError(
-        'invalid_document',
-        location,
-        'Invalid server variable enum for ' + name,
-      );
-    }
-
-    parts.push([...values]);
-    start = placeholder.end;
-  }
-
-  if (start < absolute.length) {
-    parts.push([absolute.slice(start)]);
-  }
+  const parts = compileServerParts(server, server.url, location);
 
   if (!caseSensitive) {
     for (const [index, values] of parts.entries()) {
@@ -89,6 +40,85 @@ export function compileBasePath(
   }
 
   return parts;
+}
+
+// Each part lists the values that can appear at that position of the base path.
+function compileServerParts(server: Server, url: string, location: string): string[][] {
+  // A leading variable can hold a whole origin, as in `{server}/v1`.
+  const origin = leadingVariable.exec(url);
+  if (origin !== null && !serverAuthority.test(url)) {
+    const values = resolveVariableValues(server, origin[1] ?? '', location);
+    if (values.every((value) => serverAuthority.test(value))) {
+      const originPaths = values.map(parseServerPath);
+      const rest = url.slice(origin[0].length);
+      const restPath = rest.replace(queryOrFragment, '');
+      const restParts = compileTemplate(server, restPath, location);
+      return [originPaths, ...restParts];
+    }
+  }
+
+  const path = parseServerPath(url);
+  if (!path) {
+    return [];
+  }
+
+  const absolute = path.startsWith('/') ? path : '/' + path;
+  return compileTemplate(server, absolute, location);
+}
+
+function compileTemplate(server: Server, template: string, location: string): string[][] {
+  const parts: string[][] = [];
+
+  let start = 0;
+  for (const placeholder of matchPlaceholders(template)) {
+    if (placeholder.start > start) {
+      parts.push([template.slice(start, placeholder.start)]);
+    }
+    const values = resolveVariableValues(server, placeholder.name, location);
+    parts.push(values);
+    start = placeholder.end;
+  }
+
+  if (start < template.length) {
+    parts.push([template.slice(start)]);
+  }
+
+  return parts;
+}
+
+function resolveVariableValues(server: Server, name: string, location: string): string[] {
+  const variables = server.variables;
+
+  let variable: unknown;
+  if (isRecord(variables) && Object.hasOwn(variables, name)) {
+    variable = variables[name];
+  } else {
+    variable = undefined;
+  }
+
+  if (!isRecord(variable) || typeof variable.default !== 'string') {
+    throw new DocumentError(
+      'invalid_document',
+      location,
+      'Missing server variable default for ' + name,
+    );
+  }
+
+  const values = variable.enum ?? [variable.default];
+
+  if (
+    !isList(values) ||
+    !values.every((value) => typeof value === 'string') ||
+    !values.includes(variable.default)
+  ) {
+    throw new DocumentError(
+      'invalid_document',
+      location,
+      'Invalid server variable enum for ' + name,
+    );
+  }
+
+  return [...values];
 }
 
 // Track reachable offsets instead of expanding the Cartesian product of server variables.

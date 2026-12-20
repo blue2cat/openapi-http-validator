@@ -160,3 +160,14 @@ it('reports a missing scheme at the requirement that names it', async () => {
     }),
   );
 });
+
+it('reports a document value that cannot be copied as a document error', async () => {
+  const source = await loadDocuments({
+    openapi: '3.1.0',
+    paths: { '/pets': { get: { 'x-handler': () => 'pets', responses: {} } } },
+  });
+
+  expect(() => compileOperations(source, () => undefined)).toThrow(
+    expect.objectContaining({ code: 'invalid_document', url: source.rootUrl }),
+  );
+});

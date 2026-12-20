@@ -149,11 +149,100 @@ describe('createValidator', () => {
     expect(result.kind).toBe('valid');
   });
 
+  it('keeps validating against the document as it was at startup', async () => {
+    const kind = { const: { id: 1 } };
+    const size = { enum: [{ id: 1 }] };
+    const schema = { type: 'object', properties: { kind, size } };
+    const source = withContent({ 'application/json': { schema } });
+    const validator = await createValidator(source, { requests: { allErrors: true } });
+    kind.const.id = 2;
+    size.enum[0] = { id: 2 };
+
+    const result = await validator.validateRequest({
+      ...request,
+      body: { kind: { id: 2 }, size: { id: 2 } },
+    });
+
+    expect(result).toMatchObject({
+      kind: 'invalid',
+      error: {
+        issues: [
+          { in: 'body', path: '/kind', code: 'const' },
+          { in: 'body', path: '/size', code: 'enum' },
+        ],
+      },
+    });
+  });
+
+  it('reports a lone surrogate in a property name as a document error', async () => {
+    const schema = { type: 'object', properties: { '\ud800': { type: 'string' } } };
+    const source = withContent({ 'application/json': { schema } });
+
+    await expect(createValidator(source, { requests: false })).resolves.toBeDefined();
+    await expect(createValidator(source)).rejects.toMatchObject({
+      code: 'schema_compilation_failed',
+      pointer: '/paths/~1pets~1{id}/post/requestBody/content/application~1json/schema',
+    });
+  });
+
+  it('ignores a charset parameter on a declared JSON media type', async () => {
+    const validator = await createValidator(withContent({ 'application/json; charset=UTF-8': {} }));
+    const bare = { ...request, headers: { 'Content-Type': 'application/json' } };
+    const withCharset = {
+      ...request,
+      headers: { 'Content-Type': 'application/json;charset=utf-8' },
+    };
+
+    const bareResult = await validator.validateRequest(bare);
+    const charsetResult = await validator.validateRequest(withCharset);
+
+    expect(bareResult.kind).toBe('valid');
+    expect(charsetResult.kind).toBe('valid');
+  });
+
+  it.for<Record<string, unknown>>([
+    { 'application/json; version=2': {} },
+    { 'application/json': {}, 'application/json;charset=utf-8': {} },
+  ])('rejects other media type parameters and duplicates by charset (%j)', async (content) => {
+    await expect(createValidator(withContent(content))).rejects.toThrow(TypeError);
+  });
+
   it('rejects wildcard and duplicate JSON media declarations at startup', async () => {
     const wildcard = withContent({ 'application/*+json': {} });
     const duplicate = withContent({ 'application/json': {}, 'Application/JSON': {} });
     await expect(createValidator(wildcard)).rejects.toThrow(TypeError);
     await expect(createValidator(duplicate)).rejects.toThrow(TypeError);
+  });
+
+  it.for<unknown>([
+    { type: 'array', items: { type: 'integer' } },
+    { type: ['integer', 'object'] },
+    { $ref: '#/components/schemas/Ids' },
+    { allOf: [{ minLength: 1 }, { $ref: '#/components/schemas/Ids' }] },
+  ])('rejects array and object path parameters at startup (%j)', async (schema) => {
+    const parameters = [{ name: 'id', in: 'path', required: true, schema }];
+    const post = { ...operation, parameters };
+    const schemas = {
+      ...spec.components.schemas,
+      Ids: { type: 'array', items: { type: 'integer' } },
+    };
+    const source = { ...spec, paths: { '/pets/{id}': { post } }, components: { schemas } };
+
+    await expect(createValidator(source)).rejects.toThrow(TypeError);
+  });
+
+  it('accepts a path parameter that refers to a scalar schema', async () => {
+    const parameters = [
+      { name: 'id', in: 'path', required: true, schema: { $ref: '#/components/schemas/Id' } },
+    ];
+    const post = { ...operation, parameters };
+    const schemas = { ...spec.components.schemas, Id: { type: 'integer' } };
+    const source = { ...spec, paths: { '/pets/{id}': { post } }, components: { schemas } };
+    const validator = await createValidator(source);
+
+    const result = await validator.validateRequest(request);
+
+    expect(result).toMatchObject({ kind: 'valid', values: { path: { id: 2 } } });
   });
 
   it('keeps routing active when request validation is disabled', async () => {
@@ -190,6 +279,25 @@ describe('createValidator', () => {
       error: { issues: [{ in: 'body', path: '', code: 'type' }] },
     });
     expect(readDocument.mock.calls).toEqual([['file:///api/pet.json']]);
+  });
+
+  it.each([
+    'https://spec.openapis.org/oas/3.1/dialect/base',
+    'https://json-schema.org/draft/2020-12/schema',
+  ])('compiles an external schema file that declares %s', async (dialect) => {
+    const readDocument = async () => ({ $schema: dialect, type: 'object', required: ['name'] });
+    const source = { ...spec, components: { schemas: { Pet: { $ref: './pet.json' } } } };
+    const validator = await createValidator(source, {
+      baseUrl: 'file:///api/openapi.json',
+      readDocument,
+    });
+
+    const result = await validator.validateRequest({ ...request, body: {} });
+
+    expect(result).toMatchObject({
+      kind: 'invalid',
+      error: { issues: [{ in: 'body', path: '/name', code: 'required' }] },
+    });
   });
 
   it('checks protected operations even when parameter and body checks are off', async () => {

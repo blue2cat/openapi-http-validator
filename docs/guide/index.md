@@ -35,7 +35,9 @@ Read the [current limits](#current-limits) before using it.
 Call `createValidator` once at startup. It checks the document, resolves
 references and compiles the routes and request schemas. Pass a document
 object. For external references, supply a `baseUrl` and a `readDocument`
-function that restricts which locations the document can access.
+function that restricts which locations the document can access. A
+relative `$ref` also needs `baseUrl`, and so does any `$ref` inside a schema
+whose `$id` is relative.
 
 ```ts
 import { createValidator } from 'openapi-http-validator';
@@ -98,6 +100,11 @@ methods and skipped requests. Both methods report `skipped` for paths
 outside the server bases, ignored paths and undocumented routes when
 `ignoreUndocumented` is enabled.
 
+The base path is the path part of each server URL, with its variables
+expanded. Variables in the scheme or host don't affect it. A URL can also
+start with a variable whose values are origins, as in `{server}/v1` with
+`https://api.example.com` as the value.
+
 ## Current limits
 
 The factory checks option names and values before reading the document.
@@ -107,14 +114,19 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 
 - Request validation supports simple scalar path parameters, form query parameters and JSON media
   types including concrete `+json` types. Other parameter locations, parameter
-  content, other path styles, wildcard media types and non-JSON media types reject
-  at startup. Media type names must be unique regardless of case.
+  content, other path styles, array and object path parameters, wildcard media
+  types and non-JSON media types reject at startup. Every declared path
+  parameter must appear in the path, or the factory rejects with
+  `invalid_document`.
   For form arrays with the default `explode: true`, repeat the name
   (`?ids=2&ids=3`). A single `?ids=2` also produces an array. Comma-separated
   arrays and object serialization are unsupported.
   Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.
+- A declared JSON request media type can include `charset`. The core ignores it.
+  Other media type parameters reject at startup. Media type names must be
+  unique regardless of case and `charset`.
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
 - Only HTTP bearer tokens and header API keys are supported. Custom formats,

@@ -91,7 +91,7 @@ export function compileOperations<T>(
 }
 
 function createContext(source: Documents): Context {
-  const documents = structuredClone(source);
+  const documents = copyDocuments(source);
   const root = {
     url: documents.rootUrl,
     pointer: '',
@@ -106,6 +106,20 @@ function createContext(source: Documents): Context {
   const components = child(root, 'components');
   const schemes = child(components, 'securitySchemes');
   return { documents, root, schemas, schemes };
+}
+
+// A document built in code can hold values that can't be copied, such as functions.
+function copyDocuments(source: Documents): Documents {
+  try {
+    return structuredClone(source);
+  } catch (cause) {
+    throw new DocumentError(
+      'invalid_document',
+      source.rootUrl,
+      'Documents can contain only values that structuredClone copies',
+      { cause },
+    );
+  }
 }
 
 function* collectOperations(context: Context): Generator<OperationDeclarations> {

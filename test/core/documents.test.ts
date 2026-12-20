@@ -112,6 +112,30 @@ describe('loadDocuments', () => {
     });
   });
 
+  const relativeRef = { $id: 'pet', $defs: { Name: { type: 'string' } }, $ref: '#/$defs/Name' };
+
+  it.each([
+    ['missing_base_url', relativeRef, ''],
+    [
+      'invalid_reference',
+      { $id: 'urn:example:pets', properties: { pet: relativeRef } },
+      '/properties/pet',
+    ],
+  ])('reports %s for a relative $ref under an unresolvable $id', async (code, Pet, pointer) => {
+    const root = spec({ components: { schemas: { Pet } } });
+
+    await expect(loadDocuments(root)).rejects.toMatchObject({
+      code,
+      location: `${ROOT_URN}#/components/schemas/Pet${pointer}`,
+    });
+  });
+
+  it('accepts a relative $id without baseUrl when no relative $ref depends on it', async () => {
+    const root = spec({ components: { schemas: { Pet: { $id: 'pet', type: 'object' } } } });
+
+    await expect(loadDocuments(root)).resolves.toMatchObject({ rootUrl: ROOT_URN });
+  });
+
   it('discovers dynamic references once and follows local recursion', async () => {
     const link = { $dynamicRef: 'tree.yaml#node' };
     const root = spec({ components: { schemas: { A: link, B: link } } });

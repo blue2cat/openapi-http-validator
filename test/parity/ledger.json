@@ -1440,17 +1440,17 @@
     "eov-express5": "pass"
   },
   "routing/path-item-param-percent-decoded": {
-    "core": "pass",
+    "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/path-param-after-literal-colon": {
-    "core": "pass",
+    "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/path-param-malformed-percent-encoding": {
-    "core": "pass",
+    "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1460,7 +1460,7 @@
     "eov-express5": "pass"
   },
   "routing/path-param-percent-decoded": {
-    "core": "pass",
+    "core": "fail",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

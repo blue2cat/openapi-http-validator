@@ -58,6 +58,21 @@ export function addRoute<T>(
     throw new DocumentError('invalid_document', location, 'Duplicate path parameter');
   }
 
+  // A declared path parameter that the path lacks would fail every request.
+  for (const { definition } of entry.parameters) {
+    const { name } = definition;
+    if (definition.in !== 'path' || typeof name !== 'string') {
+      continue;
+    }
+    if (!unique.has(name)) {
+      throw new DocumentError(
+        'invalid_document',
+        location,
+        `Path parameter ${name} isn't in the path`,
+      );
+    }
+  }
+
   const { operation } = entry;
   routes.endpoint ??= { path: operation.path, names, methods: new Map() };
 

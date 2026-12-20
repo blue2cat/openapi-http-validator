@@ -221,6 +221,72 @@ it.each(['//{host}:{port}/api/?q={query}', 'https://example.org/api/#{fragment}'
   },
 );
 
+it.each([
+  ['{scheme}://api.example.org/v1', { scheme: { enum: ['http', 'https'], default: 'https' } }],
+  [
+    '{scheme}://{host}:{port}/v1',
+    { scheme: { default: 'https' }, host: { default: 'a' }, port: { default: '1' } },
+  ],
+  [
+    '{origin}/v1',
+    {
+      origin: {
+        enum: ['https://api.example.org', '//localhost:8080'],
+        default: '//localhost:8080',
+      },
+    },
+  ],
+])('finds the server path after a templated scheme or origin in %s', async (url, variables) => {
+  const match = await router({ '/pets': { get } }, {}, [{ url, variables }]);
+
+  expect(match('GET', '/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/v1' });
+});
+
+it('keeps the path that each origin variable value contributes', async () => {
+  const origin = {
+    enum: ['https://a.example.org/base?debug', 'https://b.example.org'],
+    default: 'https://b.example.org',
+  };
+  const match = await router({ '/pets': { get } }, {}, [
+    { url: '{origin}/v1', variables: { origin } },
+  ]);
+
+  expect(match('GET', '/base/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/base/v1' });
+  expect(match('GET', '/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/v1' });
+  expect(match('GET', '/other/v1/pets')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
+});
+
+it('treats a leading variable without an origin as part of the path', async () => {
+  const servers = [{ url: '{stage}/v1', variables: { stage: { default: 'beta' } } }];
+  const match = await router({ '/pets': { get } }, {}, servers);
+
+  expect(match('GET', '/beta/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/beta/v1' });
+});
+
+it.each([
+  ['/pets/{petId}', { get: { ...get, parameters: [{ name: 'petid', in: 'path' }] } }],
+  ['/pets', { parameters: [{ name: 'id', in: 'path' }], get }],
+])('rejects a path parameter that %s does not contain', async (path, item) => {
+  const pointer = '/paths/' + path.replaceAll('/', '~1');
+
+  await expect(router({ [path]: item })).rejects.toMatchObject({
+    code: 'invalid_document',
+    pointer,
+  });
+});
+
+it('accepts path parameters named by templates and wildcards', async () => {
+  const parameters = [
+    { name: 'id', in: 'path' },
+    { name: 'rest', in: 'path' },
+    { name: 'id', in: 'query' },
+  ];
+  const paths = { '/pets/{id}/*rest': { get: { ...get, parameters } } };
+  const match = await router(paths, { wildcardPaths: true });
+
+  expect(match('GET', '/pets/1/a/b')).toMatchObject({ rawParams: { id: '1', rest: 'a/b' } });
+});
+
 it('rejects adjacent placeholders without a literal delimiter', async () => {
   const paths = { '/{first}{second}': { get } };
 

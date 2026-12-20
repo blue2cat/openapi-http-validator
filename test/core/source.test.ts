@@ -68,6 +68,14 @@ describe('source validation', () => {
     await expect(loadSource(spec)).resolves.toBeDefined();
   });
 
+  it('treats an empty fragment in a dialect URI as the same dialect', async () => {
+    const nested = withSchema({ $schema: draft + '#', items: { discriminator: {} } });
+    const document = { ...withSchema({ discriminator: {} }), jsonSchemaDialect: draft + '#' };
+
+    await expect(loadSource(nested)).resolves.toBeDefined();
+    await expect(loadSource(document)).resolves.toBeDefined();
+  });
+
   it.each([
     { spec: { openapi: '3.2.0' }, code: 'unsupported_version', pointer: '/openapi' },
     { spec: { openapi: '3.1.no' }, code: 'unsupported_version', pointer: '/openapi' },
