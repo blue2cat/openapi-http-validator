@@ -44,7 +44,7 @@ export function compileRequests(
     removeAdditional: settings.removeAdditional ?? false,
   });
 
-  return function prepare({ operation, parameters: declarations, requestBody }) {
+  return function prepare({ operation, parameters: declarations, requestBody, security }) {
     const queryChecks = new Map<string, QueryCheck>();
     const pathChecks = new Map<string, ValidateFunction>();
     for (const { definition, schema } of declarations) {
@@ -87,6 +87,14 @@ export function compileRequests(
       media.set(type, validate);
     }
 
+    const queryKeys = new Set<string>();
+    for (const group of security) {
+      for (const { scheme } of group) {
+        if (scheme.type === 'apiKey' && scheme.in === 'query' && typeof scheme.name === 'string') {
+          queryKeys.add(scheme.name);
+        }
+      }
+    }
     const allowUnknown =
       operation.definition['x-eov-allow-unknown-query-parameters'] ??
       settings.allowUnknownQueryParameters;
@@ -94,6 +102,7 @@ export function compileRequests(
       operation,
       pathChecks,
       queryChecks,
+      queryKeys,
       media,
       required: requestBody?.required === true,
       allowUnknown: allowUnknown === true,
@@ -185,6 +194,7 @@ interface QueryCheck {
 }
 
 interface RequestChecks {
+  queryKeys: ReadonlySet<string>;
   queryChecks: ReadonlyMap<string, QueryCheck>;
   operation: Operation;
   pathChecks: ReadonlyMap<string, ValidateFunction>;
@@ -198,6 +208,7 @@ function compileRequest({
   operation,
   pathChecks,
   queryChecks,
+  queryKeys,
   media,
   required,
   allowUnknown,
@@ -230,7 +241,7 @@ function compileRequest({
     const keys = query.keys();
     const names = allErrors ? new Set(keys) : keys;
     for (const name of names) {
-      if (queryChecks.has(name)) {
+      if (queryChecks.has(name) || queryKeys.has(name)) {
         continue;
       }
       issues.push({

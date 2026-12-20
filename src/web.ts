@@ -1,3 +1,4 @@
+import { parseCookies } from './cookies.ts';
 import { ValidationError } from './core/errors.ts';
 import type {
   OpenApiDocument,
@@ -38,6 +39,7 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
       path: url.pathname,
       query: url.search.slice(1),
       headers: Object.fromEntries(request.headers),
+      cookies: parseCookies(request.headers.get('cookie')),
     };
     const readBody = () => readJson(request, limit, cache);
     const result = await validator.validateRequest(

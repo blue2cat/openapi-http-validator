@@ -129,16 +129,36 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   unique regardless of case and `charset`.
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
-- Only HTTP bearer tokens and header API keys are supported. Custom formats,
-  dynamic references in validation and response header schemas are unsupported.
+- Custom formats, dynamic references in validation and response header schemas are unsupported.
 - Response validation supports at most one concrete JSON media type per status.
   Use it for buffered JSON responses. Streaming and compressed bodies are unsupported.
 
 ## Security and body reading
 
-By default, security checks only that credentials are present in the expected
-form. **Supply handlers to authenticate credentials.** With handlers enabled,
-every scheme used by an operation needs a handler at startup.
+The `security` option replaces EOV's `validateSecurity`. **The default checks
+credential presence only.** It does not verify passwords, API keys, token
+signatures, expiry or scopes. Supply `security.handlers` for authentication
+and authorization. With handlers enabled, every scheme in an effective
+operation requirement needs a handler at startup, including alternatives.
+
+| Scheme                                 | Default presence check                                             |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| API key                                | One nonblank string in the named header, query parameter or cookie |
+| HTTP Basic                             | `Authorization` with a Basic prefix and a non-whitespace token     |
+| HTTP bearer, OAuth 2 or OpenID Connect | `Authorization` with a Bearer prefix and a non-whitespace token    |
+
+Header names and HTTP authentication prefixes are case-insensitive. Query
+and cookie names are case-sensitive. Query API keys declared for the operation
+pass the unknown-query check. A repeated query key fails its presence check.
+Pass parsed cookies in `HttpRequest.cookies` when using the core directly.
+The adapters parse the `Cookie` header.
+
+An operation inherits the document's security requirements unless it specifies
+its own. An empty list disables security for that operation. Within each list
+entry, all schemes must pass. The validator checks the presence of every
+credential in that entry before calling any of its handlers. It tries entries
+in order until one succeeds. An empty entry (`{}`) permits anonymous access
+when none of the declared credentials were supplied.
 
 ```ts
 const options = {
@@ -152,10 +172,15 @@ const options = {
 ```
 
 Here `token` is a scheme name and `verifyToken` is your authentication function.
-Return `true` to accept, `false` for 401, or throw an error with a numeric
-`status` such as 403. An empty security alternative allows missing credentials.
-Supplied credentials still have to pass. Setting `security: false` bypasses all
-checks. Security runs even with `requests: false`.
+Each handler receives the original core request, scheme name, scheme definition,
+required `scopes` and caller's `context`. Return `true` to accept, `false` for
+401, or throw an error with an integer `status` from 400 to 599. A 403 result
+uses `forbidden`. Other denials use `unauthorized`. Exceptions without a valid
+status propagate to the caller. When all alternatives fail, a handler denial
+takes precedence over missing credentials.
+
+Setting `security: false` bypasses security checks. Security runs even with
+`requests: false`.
 
 To defer parsing a present body, omit `body` and pass a second argument to
 `validateRequest` with an async `readBody` function. It returns the parsed
@@ -199,6 +224,12 @@ Set `writeBack: true` to replace `req.body`, `req.query` and current path
 parameters. Express can replace `req.params` again when entering another router.
 Response checking covers `res.json()`. On validation failure the adapter clears
 pending cookies before forwarding the error to `next`.
+
+Express uses `req.cookies` when available and merges in `req.signedCookies`,
+giving signed values precedence. For compatibility with EOV, a bearer scheme
+with a nonstandard `name` field can use that cookie when `Authorization` is
+absent. The handler can read it from `request.cookies`. This fallback is
+exclusive to Express. Prefer a standard cookie API key scheme for new specs.
 
 ### Fetch
 

@@ -1,3 +1,4 @@
+import { parseCookies } from '../../../src/cookies.ts';
 import {
   createValidator,
   type HttpRequest,
@@ -35,6 +36,7 @@ export async function runCore(c: Case): Promise<Outcome> {
     path: queryStart === -1 ? wire.url : wire.url.slice(0, queryStart),
     ...(queryStart !== -1 && { query: wire.url.slice(queryStart + 1) }),
     headers: wire.headers,
+    cookies: parseCookies(wire.headers.cookie),
     body: parseBody(wire),
   });
   if (c.priorContentType) {
