@@ -10,5 +10,5 @@ export async function createMiddleware(
   options: WebOptions = {},
 ): Promise<FetchMiddleware> {
   const run = await compileWeb(spec, options);
-  return (request, handler) => run(request, handler, request);
+  return (request, handler) => run(request, handler, { context: request });
 }

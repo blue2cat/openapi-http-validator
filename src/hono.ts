@@ -4,7 +4,7 @@ import { compileWeb, type WebOptions, type BodyCache } from './web.ts';
 export type { WebOptions };
 export type Variables = { openapi: RequestValues | undefined };
 interface Context {
-  req: { raw: Request; bodyCache: BodyCache };
+  req: { raw: Request; path: string; bodyCache: BodyCache };
   res: Response;
   set(key: 'openapi', values: RequestValues | undefined): void;
 }
@@ -18,6 +18,7 @@ export async function createMiddleware(
   const run = await compileWeb(spec, options);
   return async (context, next) => {
     let downstream: Response | undefined;
+    const path = encodePath(context.req.path);
     const response = await run(
       context.req.raw,
       async (values) => {
@@ -26,8 +27,7 @@ export async function createMiddleware(
         downstream = context.res;
         return downstream;
       },
-      context,
-      context.req.bodyCache,
+      { context, path, cache: context.req.bodyCache },
     );
     if (response === downstream) {
       return response;
@@ -42,4 +42,12 @@ export async function createMiddleware(
     }
     return context.res;
   };
+}
+
+// Hono routes on a decoded path that keeps %25 and escaped delimiters, so
+// /%761 reaches /v1. Validate that path, encoding only what the core rejects.
+const unencoded = /[^\x21-\x7E]|[#?\\]/gu;
+
+function encodePath(path: string): string {
+  return path.replace(unencoded, (character) => encodeURIComponent(character));
 }
