@@ -3,5 +3,6 @@ dist/
 coverage/
 *.tgz
 build_docs/
+bench/
 docs/.vitepress/cache/
 .claude/
