@@ -990,22 +990,22 @@
     "eov-express5": "pass"
   },
   "query/brackets-literal": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/brackets-mixed": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/brackets-nested": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query/brackets-plain": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2270,7 +2270,7 @@
     "eov-express5": "pass"
   },
   "serialized.explicit": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2295,7 +2295,7 @@
     "eov-express5": "pass"
   },
   "serialized.pagesort-name": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2310,12 +2310,12 @@
     "eov-express5": "pass"
   },
   "serialized.state": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialized.state-repeat": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

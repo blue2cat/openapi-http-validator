@@ -6,6 +6,7 @@ import { parseParameterObject } from './parameter-object.ts';
 import { collectSchemaIssues } from './validation.ts';
 
 export interface QueryCheck {
+  readonly style: 'form' | 'deepObject';
   readonly kind: 'scalar' | 'array' | 'object';
   readonly properties: ReadonlySet<string>;
   readonly additional: boolean;
@@ -30,6 +31,9 @@ export function compileQuery(
   const owners = new Map<string, string>();
   let additionalOwner: string | undefined;
   for (const [name, check] of checks) {
+    if (check.style === 'deepObject') {
+      continue;
+    }
     const exploded = check.kind === 'object' && check.explode;
     const fields = exploded ? check.properties : [name];
     for (const field of fields) {
@@ -50,15 +54,30 @@ export function compileQuery(
     const parameters = new Map<string, unknown>();
     const inputs = new Map<string, Fields>();
     for (const [field, values] of parseFields(raw)) {
-      const fallback = apiKeys.has(field) ? undefined : additionalOwner;
-      const name = owners.get(field) ?? fallback;
+      const exact = owners.get(field);
+      const isCredential = apiKeys.has(field);
+      if (exact === undefined && checks.get(field)?.style === 'deepObject') {
+        issues.push({
+          in: 'query',
+          path: appendPointer('', field),
+          code: 'type',
+          message: 'Expected a bracketed query property',
+        });
+        if (!options.allErrors) {
+          return {};
+        }
+        continue;
+      }
+      const deep = exact === undefined && !isCredential ? matchDeepField(checks, field) : undefined;
+      const fallback = isCredential ? undefined : additionalOwner;
+      const name = exact ?? deep?.name ?? fallback;
       if (name !== undefined) {
         const fields = inputs.get(name) ?? new Map<string, string[]>();
-        fields.set(field, values);
+        fields.set(deep?.property ?? field, values);
         inputs.set(name, fields);
         continue;
       }
-      if (options.allowUnknown || apiKeys.has(field)) {
+      if (options.allowUnknown || isCredential) {
         parameters.set(field, decode(values.at(-1) ?? ''));
         continue;
       }
@@ -85,7 +104,7 @@ export function compileQuery(
           in: 'query',
           path: pointer,
           code: parsed.code,
-          message: 'Invalid form parameter',
+          message: 'Invalid query parameter',
         });
       } else {
         const parameter = { value: parsed?.value };
@@ -101,6 +120,28 @@ export function compileQuery(
     }
     return Object.fromEntries(parameters);
   };
+}
+
+function matchDeepField(
+  checks: ReadonlyMap<string, QueryCheck>,
+  field: string,
+): { name: string; property: string } | undefined {
+  if (!field.endsWith(']')) {
+    return undefined;
+  }
+  const start = field.lastIndexOf('[');
+  if (start < 1) {
+    return undefined;
+  }
+  const name = field.slice(0, start);
+  if (checks.get(name)?.style !== 'deepObject') {
+    return undefined;
+  }
+  const property = field.slice(start + 1, -1);
+  if (!property || property.includes(']')) {
+    return undefined;
+  }
+  return { name, property };
 }
 
 function parseFields(raw: string): Fields {

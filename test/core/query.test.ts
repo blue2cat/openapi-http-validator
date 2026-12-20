@@ -101,3 +101,74 @@ it('rejects ambiguous exploded properties at startup', async () => {
 
   await expect(createValidator({ ...spec, paths: { '/': { get } } })).rejects.toThrow(TypeError);
 });
+
+const deep = {
+  in: 'query',
+  name: 'q',
+  style: 'deepObject',
+  explode: true,
+  schema: { ...filter, additionalProperties: false },
+};
+const getDeep = { parameters: [...parameters, deep], responses };
+const deepSpec = { ...spec, paths: { '/': { get: getDeep } } };
+const deepValidator = await createValidator(deepSpec);
+
+it('groups deepObject properties alongside literal names and exploded form fields', async () => {
+  const query = 'q%5Bcount%5D=2&q[label]=a%26b&q[name]=literal&count=3';
+  const result = await deepValidator.validateRequest({ ...request, query });
+
+  expect(result).toMatchObject({
+    kind: 'valid',
+    values: {
+      query: { q: { count: 2, label: 'a&b' }, 'q[name]': 'literal', search: { count: 3 } },
+    },
+  });
+});
+
+it.each([
+  ['q=raw', '/q', 'type'],
+  ['q[count]=1&q%5Bcount%5D=2', '/q', 'type'],
+  ['q[count]=', '/q', 'empty_value'],
+  ['q[count]=!', '/q', 'reserved_character'],
+  ['q[count]=bad', '/q/count', 'type'],
+  ['q[label]=test', '/q/count', 'required'],
+  ['q[count]=1&q[a/b~]=2', '/q/a~1b~0', 'additionalProperties'],
+  ['q[count][0]=1', '/q[count][0]', 'unknown_parameter'],
+])('rejects invalid deepObject input %s', async (query, path, code) => {
+  const result = await deepValidator.validateRequest({ ...request, query });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { status: 400, issues: [{ in: 'query', path, code }] },
+  });
+});
+
+it.each([{ explode: false }, { schema: strings }])(
+  'rejects unsupported deepObject declarations %j',
+  async (override) => {
+    const get = { parameters: [{ ...deep, ...override }], responses };
+
+    await expect(createValidator({ ...spec, paths: { '/': { get } } })).rejects.toThrow(TypeError);
+  },
+);
+
+it('requires a deepObject parameter with a referenced schema and applies property defaults', async () => {
+  const schema = { $ref: '#/components/schemas/Filter' };
+  const parameter = { in: 'query', name: 'filter', required: true, style: 'deepObject', schema };
+  const get = { parameters: [parameter], responses };
+  const properties = { ...filter.properties, label: { type: 'string', default: 'new' } };
+  const components = { schemas: { Filter: { ...filter, properties } } };
+  const required = await createValidator({ ...spec, components, paths: { '/': { get } } });
+
+  const missing = await required.validateRequest(request);
+  const present = await required.validateRequest({ ...request, query: 'filter[count]=2' });
+
+  expect(missing).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'query', path: '/filter', code: 'required' }] },
+  });
+  expect(present).toMatchObject({
+    kind: 'valid',
+    values: { query: { filter: { count: 2, label: 'new' } } },
+  });
+});
