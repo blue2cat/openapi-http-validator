@@ -19,6 +19,7 @@ export interface ExpressOptions extends ValidatorOptions {
 }
 
 interface Request {
+  app: { enabled(setting: string): boolean };
   originalUrl: string;
   method: string;
   headers: HeaderValues;
@@ -45,10 +46,14 @@ export interface Middleware {
 
 /** Starts compilation immediately. Await ready before listening to surface startup errors. */
 export function middleware(options: ExpressOptions): Middleware {
-  const { apiSpec, writeBack = false, maxBodyBytes, ...settings } = options;
+  const { apiSpec, writeBack = false, maxBodyBytes, ...rest } = options;
   if (typeof writeBack !== 'boolean') {
     throw new TypeError('Invalid writeBack');
   }
+  // Express routes case-insensitively by default. Matching paths any other way
+  // would let a request skip validation and still reach a documented handler.
+  const followsExpressCase = options.caseSensitivePaths === undefined;
+  const settings = followsExpressCase ? { ...rest, caseSensitivePaths: false } : rest;
   const limit = resolveLimit(maxBodyBytes);
   const ready = start(apiSpec, settings);
   // A request can arrive long after startup rejected.
@@ -56,6 +61,10 @@ export function middleware(options: ExpressOptions): Middleware {
 
   async function handle(request: Request, response: Response, next: Next) {
     const validator = await ready;
+    if (followsExpressCase && request.app.enabled('case sensitive routing')) {
+      next(new TypeError('Set caseSensitivePaths to match case sensitive routing'));
+      return;
+    }
     const { originalUrl, method, headers } = request;
     const index = originalUrl.indexOf('?');
     const path = index < 0 ? originalUrl : originalUrl.slice(0, index);

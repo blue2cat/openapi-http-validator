@@ -100,6 +100,10 @@ methods and skipped requests. Both methods report `skipped` for paths
 outside the server bases, ignored paths and undocumented routes when
 `ignoreUndocumented` is enabled.
 
+Match paths the way your router does. Pass the path it routes on, still
+percent-encoded, and set `caseSensitivePaths` to its case rule. Otherwise a
+request the validator skips can reach a documented handler unchecked.
+
 The base path is the path part of each server URL, with its variables
 expanded. Variables in the scheme or host don't affect it. A URL can also
 start with a variable whose values are origins, as in `{server}/v1` with
@@ -235,6 +239,11 @@ await validate.ready;
 `apiSpec` accepts a document or a local JSON or YAML file path. Compilation
 starts immediately. Requests wait for readiness and failures go to
 `next(error)`. Routes use the original URL including any mount prefix.
+Paths match case-insensitively by default, as Express routes them. If you
+enable Express's `case sensitive routing`, also set `caseSensitivePaths: true`,
+or every request fails with a `TypeError` passed to `next`. Routers from
+`express.Router()` don't inherit that setting, so create them with
+`caseSensitive: true` as well.
 Read validated values from `res.locals.openapi`. The adapter reuses parsed
 input after the stream ends or reads raw JSON if a parser skipped it.
 Set `writeBack: true` to replace `req.body`, `req.query` and current path
