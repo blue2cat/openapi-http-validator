@@ -112,7 +112,8 @@ Unknown options, including EOV's `serDes`, and invalid values reject with
 a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
-- Request validation supports simple path and header parameters, form query
+- Request validation supports simple, label and matrix path parameters,
+  simple header parameters, form query
   parameters and JSON media types including concrete `+json` types. Cookie
   parameters, parameter content, other styles, wildcard media types and
   non-JSON media types reject at startup. Every declared path parameter must
@@ -122,6 +123,19 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   and values (`size,2,color,red`) or, with `explode: true`, pairs
   (`size=2,color=red`). Path separators are split before percent decoding,
   so `a%2Cb,c` gives the array `['a,b', 'c']`. A scalar keeps its commas.
+
+  For a path parameter named `id`, label and matrix styles use these forms.
+
+  | Value                       | Label               | Matrix                 |
+  | --------------------------- | ------------------- | ---------------------- |
+  | Scalar                      | `.red`              | `;id=red`              |
+  | Array                       | `.red,blue`         | `;id=red,blue`         |
+  | Array with `explode: true`  | `.red.blue`         | `;id=red;id=blue`      |
+  | Object                      | `.size,2,color,red` | `;id=size,2,color,red` |
+  | Object with `explode: true` | `.size=2.color=red` | `;size=2;color=red`    |
+
+  Both styles default to `explode: false`. Encode literal separators in
+  values, for example `%2E` for a dot in an exploded label array.
 
   Header names are case-insensitive. Repeated header lines are joined with
   a comma and space. Array and object fields are trimmed. Header values
