@@ -65,6 +65,9 @@ such as `type` or `required`. Other failures use these codes:
 | `not_found`              | No documented path matches the request                                             |
 | `method_not_allowed`     | The path doesn't document the request's method                                     |
 | `unsupported_media_type` | The operation doesn't declare the request body's media type                        |
+| `malformed_json`         | The request or response body contains invalid JSON                                 |
+| `body_consumed`          | The request stream was already consumed or locked without cached input             |
+| `body_too_large`         | The request exceeds the adapter byte limit                                         |
 | `unknown_parameter`      | The request has a parameter the operation doesn't declare                          |
 | `empty_value`            | A parameter is empty, and the parameter doesn't allow empty values                 |
 | `reserved_characters`    | A query parameter contains reserved characters, and it doesn't set `allowReserved` |

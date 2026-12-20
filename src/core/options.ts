@@ -23,8 +23,8 @@ const validatorChecks = {
   strictTrailingSlash: isBoolean,
   wildcardPaths: isBoolean,
   requests: (value) => isBoolean(value) || isOptionsObject(value),
-  responses: (value) => value === false,
-  security: isBoolean,
+  responses: (value) => isBoolean(value) || isOptionsObject(value),
+  security: (value) => isBoolean(value) || isOptionsObject(value),
   formats: () => false,
   validateFormats: (value) => isBoolean(value) || value === 'fast' || value === 'full',
 } satisfies Record<keyof ValidatorOptions, OptionCheck>;
@@ -45,6 +45,25 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
 
   const settings = { ...options };
   validateFields(settings, validatorChecks, '');
+  if (typeof settings.responses === 'object') {
+    const { allErrors, coerceBody, removeAdditional } = requestChecks;
+    settings.responses = { ...settings.responses };
+    validateFields(settings.responses, { allErrors, coerceBody, removeAdditional }, 'responses.');
+  }
+  if (typeof settings.security === 'object') {
+    validateFields(settings.security, { handlers: isOptionsObject }, 'security.');
+    const { handlers } = settings.security;
+    if (handlers) {
+      for (const handler of Object.values(handlers)) {
+        if (typeof handler !== 'function') {
+          throw new TypeError('Invalid security handler');
+        }
+      }
+      settings.security = { handlers: { ...handlers } };
+    } else {
+      settings.security = {};
+    }
+  }
   if (typeof settings.requests === 'object') {
     const requests = { ...settings.requests };
     validateFields(requests, requestChecks, 'requests.');

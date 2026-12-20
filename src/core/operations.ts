@@ -246,6 +246,8 @@ function resolveRequirement(context: Context, at: Located): SecurityRequirement[
       throw invalid(child(at, name));
     }
 
+    freezeMetadata(scopes);
+    freezeMetadata(scheme.value);
     requirements.push({ name, scopes, scheme: scheme.value });
   }
 

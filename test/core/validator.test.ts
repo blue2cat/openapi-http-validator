@@ -300,7 +300,7 @@ describe('createValidator', () => {
     });
   });
 
-  it('rejects protected operations even when parameter and body checks are off', async () => {
+  it('checks protected operations even when parameter and body checks are off', async () => {
     const secured = {
       ...spec,
       security: [{ token: [] }],
@@ -310,7 +310,15 @@ describe('createValidator', () => {
       },
     };
 
-    await expect(createValidator(secured, { requests: false })).rejects.toThrow(TypeError);
+    const protectedValidator = await createValidator(secured, { requests: false });
+    const rejected = await protectedValidator.validateRequest(request);
+    expect(rejected).toMatchObject({
+      kind: 'invalid',
+      error: {
+        status: 401,
+        issues: [{ in: 'header', path: '/authorization', code: 'unauthorized' }],
+      },
+    });
     const validator = await createValidator(secured, { security: false });
     const result = await validator.validateRequest(request);
     expect(result.kind).toBe('valid');
@@ -333,6 +341,8 @@ describe('createValidator', () => {
     { wildcardPaths: 'yes' },
     { validateFormats: 'strict' },
     { responses: null },
+    { responses: { allErrors: 1 } },
+    { security: { handlers: { token: false } } },
     { security: 'false' },
     { requests: null },
     { requests: [] },
@@ -363,8 +373,20 @@ describe('createValidator', () => {
     await expect(createValidator({ openapi: '3.1.0' })).rejects.toMatchObject({
       code: 'invalid_document',
     });
-    await expect(createValidator(spec, { responses: true })).rejects.toThrow(TypeError);
-    await expect(createValidator(spec, { security: { handlers: {} } })).rejects.toThrow(TypeError);
+
     await expect(createValidator(spec, { formats: {} })).rejects.toThrow(TypeError);
   });
+});
+
+it('converts both single and repeated form query values to declared arrays', async () => {
+  const schema = { type: 'array', items: { type: 'integer' } };
+  const parameter = { in: 'query', name: 'ids', schema };
+  const post = { ...operation, parameters: [...operation.parameters, parameter] };
+  const validator = await createValidator({ ...spec, paths: { '/pets/{id}': { post } } });
+
+  const single = await validator.validateRequest({ ...request, query: 'ids=2' });
+  const repeated = await validator.validateRequest({ ...request, query: 'ids=2&ids=3' });
+
+  expect(single).toMatchObject({ kind: 'valid', values: { query: { ids: [2] } } });
+  expect(repeated).toMatchObject({ kind: 'valid', values: { query: { ids: [2, 3] } } });
 });

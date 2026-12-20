@@ -248,6 +248,8 @@ export type ResponseResult =
   | { readonly kind: 'invalid'; readonly error: ValidationError };
 
 export interface ValidateRequestOptions {
+  /** Read a present JSON body after routing, security and media checks. Omit for parsed input. */
+  readonly readBody?: () => Promise<unknown>;
   /** Passed to security handlers as `context`. */
   readonly context?: unknown;
 }
@@ -259,12 +261,12 @@ export interface Validator {
    * percent-encoded, or has malformed escapes, produces a 400 error.
    */
   match(method: string, path: string): RouteMatch;
-  /** Checks the route, then security, then parameters and body. Never modifies `request`. */
+  /** Checks routing, security and media type before reading and validating input. Never modifies `request`. */
   validateRequest(request: HttpRequest, options?: ValidateRequestOptions): Promise<RequestResult>;
   /**
    * Checks a response to an operation from `match` or `validateRequest`.
-   * `request` supplies the `Accept` header, used to pick a media type when
-   * the response has no `Content-Type`. Throws if the validator was created
+   * Without `Content-Type`, uses the single declared media type.
+   * Throws if the validator was created
    * without `responses` or the operation belongs to another validator.
    */
   validateResponse(
