@@ -101,7 +101,7 @@ export function parseContentType(value: unknown): string {
 export function collectSchemaIssues(
   issues: ValidationIssue[],
   validate: ValidateFunction,
-  location: 'body' | 'path' | 'header' | 'query' | 'response',
+  location: 'body' | 'path' | 'header' | 'query' | 'cookie' | 'response',
   prefix: string,
 ): void {
   for (const error of validate.errors ?? []) {

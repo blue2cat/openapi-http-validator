@@ -5,7 +5,7 @@ import { ValidationError, type ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
-import { compileQuery, type QueryCheck } from './query.ts';
+import { compileCookies, compileQuery, type FieldCheck } from './query-and-cookie.ts';
 import type { HttpRequest, Operation, RequestResult, ValidatorOptions } from './types.ts';
 import {
   createCompiler,
@@ -49,7 +49,8 @@ export function compileRequests(
   });
 
   return function prepare({ operation, parameters: declarations, requestBody, security }) {
-    const queryChecks = new Map<string, QueryCheck>();
+    const cookieChecks = new Map<string, FieldCheck>();
+    const queryChecks = new Map<string, FieldCheck>();
     const pathChecks = new Map<string, PathOrHeaderCheck>();
     const headerChecks = new Map<string, PathOrHeaderCheck>();
     for (const { definition, schema } of declarations) {
@@ -63,7 +64,11 @@ export function compileRequests(
       if (typeof name !== 'string' || !schema) {
         throw new TypeError('Expected a named parameter with a schema');
       }
-      if (definition.in === 'query') {
+      if (definition.in === 'query' || definition.in === 'cookie') {
+        const isCookie = definition.in === 'cookie';
+        if (isCookie && style !== undefined && style !== 'form') {
+          throw new TypeError('Cookie parameters require form style');
+        }
         const delimited = style === 'spaceDelimited' || style === 'pipeDelimited';
         if (style !== undefined && style !== 'form' && style !== 'deepObject' && !delimited) {
           throw new TypeError('Unsupported query parameter style');
@@ -76,19 +81,20 @@ export function compileRequests(
           throw new TypeError('deepObject requires an exploded object');
         }
         const validate = compileParameter(schema);
-        queryChecks.set(name, {
+        const checks = isCookie ? cookieChecks : queryChecks;
+        checks.set(name, {
           ...shape,
           style: style ?? 'form',
           validate,
           required: definition.required === true,
           explode: delimited ? definition.explode === true : definition.explode !== false,
-          allowEmpty: definition.allowEmptyValue === true,
-          allowReserved: definition.allowReserved === true,
+          allowEmpty: isCookie || definition.allowEmptyValue === true,
+          allowReserved: isCookie || definition.allowReserved === true,
         });
         continue;
       }
       if (definition.in !== 'path' && definition.in !== 'header') {
-        throw new TypeError('Only path, header and query parameters are supported');
+        throw new TypeError('Unsupported parameter location');
       }
       const serialization = style ?? 'simple';
       if (header !== undefined && serialization !== 'simple') {
@@ -122,9 +128,13 @@ export function compileRequests(
       media.set(type, validate);
     }
 
+    const cookieKeys = new Set<string>();
     const queryKeys = new Set<string>();
     for (const group of security) {
       for (const { scheme } of group) {
+        if (scheme.type === 'apiKey' && scheme.in === 'cookie' && typeof scheme.name === 'string') {
+          cookieKeys.add(scheme.name);
+        }
         if (scheme.type === 'apiKey' && scheme.in === 'query' && typeof scheme.name === 'string') {
           queryKeys.add(scheme.name);
         }
@@ -138,6 +148,7 @@ export function compileRequests(
       pathChecks,
       headerChecks,
       queryChecks,
+      validateCookies: compileCookies(cookieChecks, cookieKeys, policy.allErrors),
       queryKeys,
       media,
       required: requestBody?.required === true,
@@ -233,8 +244,9 @@ function resolvePointerReference(
 }
 
 interface RequestChecks {
+  validateCookies: ReturnType<typeof compileCookies>;
   queryKeys: ReadonlySet<string>;
-  queryChecks: ReadonlyMap<string, QueryCheck>;
+  queryChecks: ReadonlyMap<string, FieldCheck>;
   operation: Operation;
   pathChecks: ReadonlyMap<string, PathOrHeaderCheck>;
   headerChecks: ReadonlyMap<string, PathOrHeaderCheck>;
@@ -250,6 +262,7 @@ function compileRequest({
   headerChecks,
   queryChecks,
   queryKeys,
+  validateCookies,
   media,
   required,
   allowUnknown,
@@ -319,6 +332,11 @@ function compileRequest({
       return invalid(400, issues);
     }
 
+    const cookies = validateCookies(request.cookies, normalized.cookie, issues);
+    if (issues.length && !allErrors) {
+      return invalid(400, issues);
+    }
+
     const body = { value: structuredClone(input) };
     const validate = media.get(type);
     if (body.value === undefined && required) {
@@ -335,7 +353,7 @@ function compileRequest({
       path,
       query,
       headers,
-      cookies: { ...request.cookies },
+      cookies,
       body: body.value,
     };
     return { kind: 'valid', operation, basePath, values };

@@ -117,9 +117,8 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
 - Request validation supports simple, label and matrix path parameters,
-  simple header parameters, form, `deepObject`, `spaceDelimited` and `pipeDelimited` query
-  parameters and JSON media types including concrete `+json` types. Cookie
-  parameters, parameter content, other styles, wildcard media types and
+  simple header parameters, form cookie parameters, form, `deepObject`, `spaceDelimited` and `pipeDelimited` query
+  parameters and JSON media types including concrete `+json` types. Parameter content, other styles, wildcard media types and
   non-JSON media types reject at startup. Every declared path parameter must
   appear in the path, or the factory rejects with `invalid_document`.
 
@@ -148,6 +147,14 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   are never percent decoded. Parameter declarations for `Accept`,
   `Content-Type` and `Authorization` are ignored. Media type and security
   checks still apply.
+
+  Cookie names are case-sensitive. Form cookies use the same collection
+  shapes as form query parameters, with semicolons between cookie pairs.
+  For example, `tags=red; tags=blue` supplies an exploded array. For
+  `explode: false`, use `tags=red,blue`. A plus sign stays a plus.
+  Unclaimed cookies pass through. For direct core calls, supply parsed
+  `cookies` and include the matching `Cookie` header to preserve repetitions
+  and encoded commas. Parsed values take precedence if they differ.
 
   Form query parameters use the following serialization rules.
 

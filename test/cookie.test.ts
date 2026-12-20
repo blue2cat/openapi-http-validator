@@ -1,0 +1,60 @@
+import { expect, it } from 'vitest';
+
+import { createMiddleware } from '../src/fetch.ts';
+import { createValidator } from '../src/index.ts';
+
+const strings = { type: 'array', items: { type: 'string' } };
+const preferences = {
+  type: 'object',
+  properties: { dark: { type: 'boolean' } },
+  additionalProperties: false,
+};
+const parameters = [
+  { in: 'cookie', name: 'id', required: true, schema: { type: 'integer' } },
+  { in: 'cookie', name: 'tags', schema: strings },
+  { in: 'cookie', name: 'list', schema: strings, explode: false },
+  { in: 'cookie', name: 'prefs', schema: preferences },
+  { in: 'cookie', name: 'saved', schema: preferences, explode: false },
+];
+const responses = { 200: { description: 'OK' } };
+const spec = {
+  openapi: '3.1.0',
+  info: { title: 'Cookies', version: '1' },
+  paths: { '/': { get: { parameters, responses } } },
+};
+const validator = await createValidator(spec);
+const request = { method: 'GET', path: '/' };
+
+it('validates parsed cookies without modifying them or decoding them twice', async () => {
+  const cookies = Object.freeze({ id: '3', saved: 'dark,false', dark: 'true', other: 'a+b%20' });
+  const headers = { cookie: 'id=s%3Asigned' };
+  const result = await validator.validateRequest({ ...request, cookies, headers });
+
+  expect(result).toMatchObject({
+    kind: 'valid',
+    values: { cookies: { id: 3, saved: { dark: false }, prefs: { dark: true }, other: 'a+b%20' } },
+  });
+});
+
+it('preserves repeated cookie fields and encoded commas through Fetch', async () => {
+  const run = await createMiddleware(spec);
+  const cookie = 'id=1; tags=a+b; tags=b%20c; list=x%2Cy,z';
+  const input = new Request('https://example.org/', { headers: { cookie } });
+  const response = await run(input, (values) => Response.json(values?.cookies));
+
+  expect(await response.json()).toEqual({ id: 1, tags: ['a+b', 'b c'], list: ['x,y', 'z'] });
+});
+
+it.each([
+  [{ ID: '1' }, '/id', 'required'],
+  [{ id: 'bad' }, '/id', 'type'],
+  [{ id: '1', dark: 'maybe' }, '/prefs/dark', 'type'],
+  [{ id: '1', saved: 'dark' }, '/saved', 'type'],
+] as const)('validates cookie names and properties in %j', async (cookies, path, code) => {
+  const result = await validator.validateRequest({ ...request, cookies });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'cookie', path, code }] },
+  });
+});
