@@ -235,12 +235,12 @@
     "eov-express5": "pass"
   },
   "body.before-query": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.binary": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -250,7 +250,7 @@
     "eov-express5": "pass"
   },
   "body.boundary": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -260,12 +260,12 @@
     "eov-express5": "pass"
   },
   "body.coerce-number": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.coerce-string": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -385,7 +385,7 @@
     "eov-express5": "pass"
   },
   "body.parameter-mismatch": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -400,12 +400,12 @@
     "eov-express5": "pass"
   },
   "body.strict-number": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.strict-string": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -435,12 +435,12 @@
     "eov-express5": "pass"
   },
   "body.uncoercible": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.unsupported-empty": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

@@ -201,13 +201,15 @@ describe('createValidator', () => {
   });
 
   it.for<Record<string, unknown>>([
-    { 'application/json; version=2': {} },
+    { 'application/json; version': {} },
+    { 'application/json; version=1; VERSION=2': {} },
+    { 'application/json; a=1; b=2': {}, 'Application/JSON;b="2";A=1': {} },
     { 'application/json': {}, 'application/json;charset=utf-8': {} },
-  ])('rejects other media type parameters and duplicates by charset (%j)', async (content) => {
+  ])('rejects invalid and duplicate media declarations (%j)', async (content) => {
     await expect(createValidator(withContent(content))).rejects.toThrow(TypeError);
   });
 
-  it('rejects wildcard and duplicate JSON media declarations at startup', async () => {
+  it('rejects partial wildcard and duplicate JSON media declarations at startup', async () => {
     const wildcard = withContent({ 'application/*+json': {} });
     const duplicate = withContent({ 'application/json': {}, 'Application/JSON': {} });
     await expect(createValidator(wildcard)).rejects.toThrow(TypeError);

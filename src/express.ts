@@ -1,3 +1,4 @@
+import { bodyError, resolveParser, readBytes, resolveLimit, staleBodyHeaders } from './body.ts';
 /* oxlint-disable no-param-reassign -- Express exposes validated values and response hooks through mutable middleware arguments. */
 import { parseCookies } from './cookies.ts';
 import type {
@@ -10,7 +11,6 @@ import type {
 } from './core/types.ts';
 import { compileValidator } from './core/validator.ts';
 import { loadFileSource } from './file-documents.ts';
-import { bodyError, parseJson, readText, resolveLimit, staleBodyHeaders } from './json-body.ts';
 
 export interface ExpressOptions extends ValidatorOptions {
   readonly apiSpec: OpenApiDocument | string;
@@ -28,6 +28,8 @@ interface Request {
   body?: unknown;
   params: object;
   readableEnded: boolean;
+  readableDidRead?: boolean;
+  destroyed?: boolean;
   iterator(options: { destroyOnReturn: boolean }): AsyncIterable<Uint8Array>;
 }
 interface Response {
@@ -76,13 +78,14 @@ export function middleware(options: ExpressOptions): Middleware {
     const plain = request.cookies ?? parseCookies(headers.cookie);
     const cookies = { ...plain, ...request.signedCookies };
     const input = { method, path, query, headers, body, cookies };
-    const readBody = async () => {
-      if (request.readableEnded) {
+    const readBody = async (type: string, charset?: string) => {
+      const parse = resolveParser(type, charset, headers['content-encoding']);
+      if (request.readableEnded || request.readableDidRead || request.destroyed) {
         throw bodyError(400, 'body_consumed');
       }
       const stream = request.iterator({ destroyOnReturn: false });
-      const text = await readText(stream, limit);
-      return parseJson(text);
+      const bytes = await readBytes(stream, limit);
+      return parse(bytes);
     };
     const needsReader = present && body === undefined;
     const result = await validator.validateRequest(

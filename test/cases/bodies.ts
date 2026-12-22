@@ -570,7 +570,11 @@ export const bodyCases: readonly Case[] = [
       headers: { 'content-type': 'application/json; version=1' },
       json: {},
     },
-    expect: valid({}),
+    expect: invalid(issue('')),
+    differs: {
+      reason: 'EOV skips binary schemas. Parsed JSON must still satisfy the declared string type.',
+      eov: valid({}),
+    },
   },
   {
     id: 'body.boundary',
@@ -582,7 +586,11 @@ export const bodyCases: readonly Case[] = [
       headers: { 'content-type': 'application/json; version=1; boundary=foo' },
       json: {},
     },
-    expect: valid({}),
+    expect: invalid(issue('')),
+    differs: {
+      reason: 'EOV skips binary schemas. Parsed JSON must still satisfy the declared string type.',
+      eov: valid({}),
+    },
   },
   {
     id: 'body.parameter-mismatch',

@@ -10,7 +10,7 @@ It's meant to replace
 and to accept its main options.
 
 ::: warning Status
-The core and adapters support a subset of JSON APIs.
+The core and adapters validate JSON, text and URL-encoded requests and JSON responses.
 Read the [current limits](#current-limits) before using it.
 :::
 
@@ -84,13 +84,13 @@ if (result.kind === 'valid') {
 
 Pass the percent-encoded path separately from the query string. By default the body
 must already be parsed. Omission or `undefined` means absent, while `null`
-is a JSON value. A present body needs a declared JSON media type in
+is a JSON value. A present body needs a matching media type in
 `Content-Type`. Validated values are a fresh copy with lower-case header
 names. Path, query and header parameters are converted to their declared
 types. Body coercion is off unless you enable `requests.coerceBody`.
 
 Set `requests.allErrors` to `true` to collect issues across path, query and
-header parameters and the JSON body. Routing and unsupported media type
+header parameters and the request body. Routing and unsupported media type
 errors still stop validation immediately.
 
 Use `validator.match(method, path)` for routing alone. A match includes the
@@ -120,8 +120,6 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   simple headers, form cookies and query parameters with `form`, `deepObject`,
   `spaceDelimited` or `pipeDelimited`. Every declared path parameter must
   appear in the path, or the factory rejects with `invalid_document`.
-  Request bodies support JSON and concrete `+json` types. Wildcards and
-  non-JSON body media types reject at startup.
 
   In any parameter location, use `content` with one media type instead of
   `schema`, `style` and `explode`. The validator parses `application/json` and
@@ -208,9 +206,6 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.
 
-- A declared JSON request media type can include `charset`. The core ignores it.
-  Other media type parameters reject at startup. Media type names must be
-  unique regardless of case and `charset`.
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
 - Custom formats, dynamic references in validation and response header schemas are unsupported.
@@ -266,10 +261,34 @@ takes precedence over missing credentials.
 Setting `security: false` bypasses security checks. Security runs even with
 `requests: false`.
 
-To defer parsing a present body, omit `body` and pass a second argument to
-`validateRequest` with an async `readBody` function. It returns the parsed
-value. Routing, security and media checks run before the function is called.
-A JSON syntax error produces `malformed_json`. Omit the reader for absent bodies.
+## Request bodies
+
+A present body requires a concrete `Content-Type`, even for a single declared
+media type. If the operation declares a request body, a supplied header must
+match even when the body is empty. An absent body without a header is fine
+unless the body is required, in which case validation returns 400 with
+`required`. A missing or unmatched type for a present body returns 415 with
+`unsupported_media_type`.
+
+The core tries exact types first, then ranges such as `application/*`, then
+`*/*`. For example, `application/hal+json` matches `application/*` but needs
+its own declaration to take precedence over the range. `application/json`
+alone won't match it. Partial wildcards such as `application/*+json` reject
+at startup.
+
+Declared parameters must match, except for `charset`, which affects decoding.
+Extra parameters are allowed. Within each level, more matching parameters
+win, then document order. For example, `application/json; version=2` takes
+priority over `application/json` for version 2. Type and parameter names ignore
+case. Values are case-sensitive after removing quotes. Duplicate declarations
+reject at startup, including variants differing only in charset or parameter order.
+
+To defer parsing, omit `body` and pass an async `readBody(type, charset)` in
+the second argument to `validateRequest`. The core calls it once after routing,
+security and media checks, with the concrete lower-case type and optional
+charset. Return the parsed value or `undefined` for an empty stream. Throw a
+`ValidationError` for unavailable input. A JSON syntax error produces
+`malformed_json`. Omit the reader for absent or already parsed bodies.
 
 ## JSON responses
 
@@ -288,6 +307,21 @@ Calling the method when disabled or with a foreign operation throws.
 Adapters accept core options and `maxBodyBytes` (default 1 MiB). This limits
 request bytes read by the adapter. Configure limits separately on any upstream
 parser. Install validation first to reject credentials before reading the body.
+
+The adapters buffer an unread stream once and decode UTF-8. They parse
+`application/json` and concrete `+json` types as JSON and other `text/*` types
+as strings. For `application/x-www-form-urlencoded`, fields are strings and
+repeated names produce arrays. For example, `tag=a&tag=b&name=A+B` gives
+`{ tag: ['a', 'b'], name: 'A B' }`. Brackets are literal. Custom field
+encodings and multipart parsing are unsupported.
+
+Unsupported raw types (including binary uploads), other charsets and compressed
+streams return 415 before reading. A limit violation returns 413 before parsing.
+Malformed UTF-8 or JSON returns 400 before parameter validation. Zero bytes
+mean absent. For other representations, supply parsed input to the core or
+install an Express parser that handles decoding, decompression and size limits.
+The core checks parsed input against the selected schema even when it specifies
+`format: binary`. A string schema still requires a string.
 
 ### Express 4 and 5
 
@@ -308,7 +342,9 @@ or every request fails with a `TypeError` passed to `next`. Routers from
 `express.Router()` don't inherit that setting, so create them with
 `caseSensitive: true` as well.
 Read validated values from `res.locals.openapi`. The adapter reuses parsed
-input after the stream ends or reads raw JSON if a parser skipped it.
+input after the stream ends. If no parser ran or a parser skipped the type,
+the adapter reads the stream itself. A drained stream without a parsed value
+returns 400 with `body_consumed`.
 Set `writeBack: true` to replace `req.body`, `req.query` and current path
 parameters. Express can replace `req.params` again when entering another router.
 Response checking covers `res.json()`. On validation failure the adapter clears

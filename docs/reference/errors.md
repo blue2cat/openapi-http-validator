@@ -59,21 +59,23 @@ Match on `code`, `in` and `path`, never on `message`.
 When a value fails its schema, `code` is the JSON Schema keyword that failed,
 such as `type` or `required`. Other failures use these codes:
 
-| Code                     | Meaning                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| `malformed_uri`          | The request path is malformed or incorrectly encoded                               |
-| `not_found`              | No documented path matches the request                                             |
-| `method_not_allowed`     | The path doesn't document the request's method                                     |
-| `unsupported_media_type` | The operation doesn't declare the request body's media type                        |
-| `malformed_json`         | A parameter, request body or response body contains invalid JSON                   |
-| `body_consumed`          | The request stream was already consumed or locked without cached input             |
-| `body_too_large`         | The request exceeds the adapter byte limit                                         |
-| `unknown_parameter`      | The request has a parameter the operation doesn't declare                          |
-| `empty_value`            | A parameter is empty, and the parameter doesn't allow empty values                 |
-| `reserved_character`     | A query parameter contains reserved characters, and it doesn't set `allowReserved` |
-| `unauthorized`           | Credentials the operation requires are missing or were rejected                    |
-| `forbidden`              | A security handler refused the request with 403                                    |
-| `no_response_schema`     | The document declares no response for the status and media type                    |
+| Code                           | Meaning                                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `malformed_uri`                | The request path is malformed or incorrectly encoded                                     |
+| `not_found`                    | No documented path matches the request                                                   |
+| `method_not_allowed`           | The path doesn't document the request's method                                           |
+| `unsupported_media_type`       | Missing, invalid or unmatched request media type, or unsupported adapter type or charset |
+| `unsupported_content_encoding` | The adapter received a compressed or otherwise encoded request stream                    |
+| `malformed_utf8`               | The request stream contains invalid UTF-8                                                |
+| `malformed_json`               | A parameter, request body or response body contains invalid JSON                         |
+| `body_consumed`                | The request stream was already consumed or locked without cached input                   |
+| `body_too_large`               | The request exceeds the adapter byte limit                                               |
+| `unknown_parameter`            | The request has a parameter the operation doesn't declare                                |
+| `empty_value`                  | A parameter is empty, and the parameter doesn't allow empty values                       |
+| `reserved_character`           | A query parameter contains reserved characters, and it doesn't set `allowReserved`       |
+| `unauthorized`                 | Credentials the operation requires are missing or were rejected                          |
+| `forbidden`                    | A security handler refused the request with 403                                          |
+| `no_response_schema`           | The document declares no response for the status and media type                          |
 
 ## `DocumentError`
 

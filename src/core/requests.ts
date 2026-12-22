@@ -1,5 +1,3 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
 import { type Documents, formatLocation, isList, isRecord, type Located } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
@@ -7,14 +5,15 @@ import type { OperationDeclarations } from './operations.ts';
 import type { ParameterCheck } from './parameter-value.ts';
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
 import { compileCookies, compileQuery, type FieldCheck } from './query-and-cookie.ts';
-import type { HttpRequest, Operation, RequestResult, ValidatorOptions } from './types.ts';
-import {
-  createCompiler,
-  collectSchemaIssues,
-  normalizeHeaders,
-  parseContentType,
-  isJson,
-} from './validation.ts';
+import { compileRequestMedia } from './request-media.ts';
+import type {
+  HttpRequest,
+  Operation,
+  RequestResult,
+  ValidateRequestOptions,
+  ValidatorOptions,
+} from './types.ts';
+import { createCompiler, collectSchemaIssues, normalizeHeaders, isJson } from './validation.ts';
 
 type ValidateRequest = (
   request: HttpRequest,
@@ -23,7 +22,7 @@ type ValidateRequest = (
     pathParams: Readonly<Record<string, string>>;
   },
   basePath: string,
-  readBody: (() => Promise<unknown>) | undefined,
+  readBody: ValidateRequestOptions['readBody'],
 ) => Promise<RequestResult>;
 
 export function compileRequests(
@@ -71,7 +70,7 @@ export function compileRequests(
       throw new TypeError('Expected one parameter media type without schema, style or explode');
     }
     const [mediaType, media] = entry;
-    const type = parseDeclaredMediaType(mediaType);
+    const type = parseParameterMediaType(mediaType);
     const json = isJson(type);
     if (!json && type !== 'text/plain') {
       throw new TypeError('Unsupported parameter media type');
@@ -143,18 +142,7 @@ export function compileRequests(
       });
     }
 
-    const media = new Map<string, ValidateFunction | undefined>();
-    for (const [name, declaration] of requestBody?.content ?? []) {
-      const type = parseDeclaredMediaType(name);
-      if (!isJson(type)) {
-        throw new TypeError('Only JSON request media types are supported');
-      }
-      if (media.has(type)) {
-        throw new TypeError(`Duplicate request media type ${name}`);
-      }
-      const validate = declaration.schema && compileBody(declaration.schema);
-      media.set(type, validate);
-    }
+    const matchMedia = compileRequestMedia(requestBody, compileBody);
 
     const cookieKeys = new Set<string>();
     const queryKeys = new Set<string>();
@@ -178,7 +166,8 @@ export function compileRequests(
       queryChecks,
       validateCookies: compileCookies(cookieChecks, cookieKeys, policy.allErrors),
       queryKeys,
-      media,
+      matchMedia,
+      hasBodyDeclaration: requestBody !== undefined,
       required: requestBody?.required === true,
       allowUnknown: allowUnknown === true,
       allErrors: policy.allErrors,
@@ -186,9 +175,7 @@ export function compileRequests(
   };
 }
 
-// The body arrives parsed, so a charset doesn't change how it validates.
-// Other parameters would need matching that isn't implemented yet.
-function parseDeclaredMediaType(name: string): string {
+function parseParameterMediaType(name: string): string {
   const [essence = '', ...parameters] = name.split(';');
   for (const parameter of parameters) {
     const [key = ''] = parameter.split('=', 1);
@@ -278,7 +265,8 @@ interface RequestChecks {
   operation: Operation;
   pathChecks: ReadonlyMap<string, PathOrHeaderCheck>;
   headerChecks: ReadonlyMap<string, PathOrHeaderCheck>;
-  media: ReadonlyMap<string, ValidateFunction | undefined>;
+  matchMedia: ReturnType<typeof compileRequestMedia>;
+  hasBodyDeclaration: boolean;
   required: boolean;
   allowUnknown: boolean;
   allErrors: boolean;
@@ -291,7 +279,8 @@ function compileRequest({
   queryChecks,
   queryKeys,
   validateCookies,
-  media,
+  matchMedia,
+  hasBodyDeclaration,
   required,
   allowUnknown,
   allErrors,
@@ -304,22 +293,27 @@ function compileRequest({
 
   return async function validateRequest(request, captures, basePath, readBody) {
     const normalized = normalizeHeaders(request);
-    const type = parseContentType(normalized['content-type']);
-    if ((readBody || request.body !== undefined) && !media.has(type)) {
+    const header = normalized['content-type'];
+    const media = matchMedia(header);
+    const needsMedia =
+      readBody !== undefined ||
+      request.body !== undefined ||
+      (hasBodyDeclaration && header !== undefined);
+    if (needsMedia && !media) {
       return invalid(415, [
         {
           in: 'header',
           path: '/content-type',
           code: 'unsupported_media_type',
-          message: 'Expected a declared JSON media type',
+          message: 'Expected a declared request media type',
         },
       ]);
     }
 
     let input = request.body;
-    if (readBody) {
+    if (readBody && media) {
       try {
-        input = await readBody();
+        input = await readBody(media.type, media.charset);
       } catch (error) {
         if (error instanceof ValidationError) {
           return { kind: 'invalid', operation, error };
@@ -366,7 +360,7 @@ function compileRequest({
     }
 
     const body = { value: structuredClone(input) };
-    const validate = media.get(type);
+    const validate = media?.validate;
     if (body.value === undefined && required) {
       issues.push({ in: 'body', path: '', code: 'required', message: 'Missing request body' });
     }

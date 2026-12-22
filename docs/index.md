@@ -45,6 +45,6 @@ features:
 ---
 
 ::: warning Early development
-The core and adapters validate JSON requests and responses.
+The core and adapters validate JSON, text and URL-encoded requests and JSON responses.
 See the [current limits](/guide/#current-limits) before using it.
 :::
