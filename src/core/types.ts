@@ -251,8 +251,8 @@ export type ResponseResult =
   | { readonly kind: 'invalid'; readonly error: ValidationError };
 
 export interface ValidateRequestOptions {
-  /** Read a present JSON body after routing, security and media checks. Omit for parsed input. */
-  readonly readBody?: () => Promise<unknown>;
+  /** Read a present body after security and media checks. Receives the concrete lower-case media type and optional charset. */
+  readonly readBody?: (type: string, charset?: string) => Promise<unknown>;
   /** Passed to security handlers as `context`. */
   readonly context?: unknown;
 }

@@ -1,3 +1,4 @@
+import { bodyError, resolveParser, readBytes, resolveLimit, staleBodyHeaders } from './body.ts';
 import { parseCookies } from './cookies.ts';
 import { ValidationError } from './core/errors.ts';
 import type {
@@ -8,7 +9,6 @@ import type {
   Operation,
 } from './core/types.ts';
 import { createValidator } from './core/validator.ts';
-import { bodyError, parseJson, readText, resolveLimit, staleBodyHeaders } from './json-body.ts';
 
 export interface WebOptions extends ValidatorOptions {
   /** Maximum request body size in bytes. Defaults to 1 MiB. */
@@ -42,7 +42,12 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
       headers: Object.fromEntries(request.headers),
       cookies: parseCookies(request.headers.get('cookie')),
     };
-    const readBody = () => readJson(request, limit, cache);
+    const readBody = async (type: string, charset?: string) => {
+      const encoding = request.headers.get('content-encoding');
+      const parse = resolveParser(type, charset, encoding);
+      const bytes = await readInput(request, limit, cache);
+      return parse(bytes);
+    };
     const result = await validator.validateRequest(
       input,
       request.body ? { context, readBody } : { context },
@@ -58,23 +63,22 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
   };
 }
 
-async function readJson(request: Request, limit: number, cache?: BodyCache): Promise<unknown> {
-  if (cache?.text || cache?.arrayBuffer) {
-    const text = (await cache.text) ?? new TextDecoder().decode(await cache.arrayBuffer);
-    const bytes = new TextEncoder().encode(text);
-    if (bytes.length > limit) {
+async function readInput(request: Request, limit: number, cache?: BodyCache): Promise<ArrayBuffer> {
+  if (cache?.arrayBuffer !== undefined || cache?.text !== undefined) {
+    const bytes = (await cache.arrayBuffer) ?? new TextEncoder().encode(await cache.text).buffer;
+    if (bytes.byteLength > limit) {
       throw bodyError(413, 'body_too_large');
     }
-    return parseJson(text);
+    return bytes;
   }
   if (!request.body || request.bodyUsed || request.body.locked) {
     throw bodyError(400, 'body_consumed');
   }
-  const text = await readText(request.body, limit);
+  const bytes = await readBytes(request.body, limit);
   if (cache) {
-    Object.assign(cache, { text: Promise.resolve(text) });
+    Object.assign(cache, { arrayBuffer: Promise.resolve(bytes) });
   }
-  return parseJson(text);
+  return bytes;
 }
 
 async function validateResponse(

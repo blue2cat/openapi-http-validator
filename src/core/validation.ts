@@ -14,7 +14,8 @@ import { appendPointer } from './json-pointer.ts';
 import { compileContext, compileValue } from './schema-context.ts';
 import type { HttpRequest, HeaderValues } from './types.ts';
 
-const jsonSuffix = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*\+json$/;
+const mediaTypeName = /[a-z0-9][a-z0-9!#$&^_.+-]*/.source;
+const jsonSuffix = new RegExp(String.raw`^${mediaTypeName}/${mediaTypeName}\+json$`);
 
 export function isJson(type: string): boolean {
   return type === 'application/json' || jsonSuffix.test(type);

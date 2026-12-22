@@ -5,7 +5,7 @@ Deno, Cloudflare Workers and other Fetch-based runtimes. Intended as a
 successor to [express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
 that accepts its main options.
 
-> **Status:** The core and Express, Fetch and Hono adapters support JSON requests and responses with simple path and query parameters and header credentials.
+> **Status:** The core and Express, Fetch and Hono adapters support JSON, text and URL-encoded requests and JSON responses with simple path and query parameters and header credentials.
 
 ## Compatibility targets
 
