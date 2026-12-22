@@ -24,6 +24,8 @@ export function bodyError(status: number, code: string): ValidationError {
   ]);
 }
 
+const utf8Charset = /^utf-?8$/i;
+
 export function resolveParser(
   type: string,
   charset: string | undefined,
@@ -43,7 +45,7 @@ export function resolveParser(
       },
     ]);
   }
-  const utf8 = charset === undefined || /^utf-?8$/i.test(charset);
+  const utf8 = charset === undefined || utf8Charset.test(charset);
   const json = isJson(type);
   const form = type === 'application/x-www-form-urlencoded';
   if (!utf8 || (!json && !form && !type.startsWith('text/'))) {

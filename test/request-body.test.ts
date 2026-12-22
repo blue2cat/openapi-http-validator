@@ -35,6 +35,9 @@ it.each([
   ['application/json;VERSION="2";charset=utf-8', 'version'],
   ['application/json; profile="A;B"; version=2', 'profile'],
   ['application/json; profile="a;b"; version=2', 'version'],
+  [String.raw`application/json; profile="A\;B"; version=2`, 'profile'],
+  [String.raw`application/json; note="a\";b"; version=2`, 'version'],
+  ['application/json; note=""; version=2', 'version'],
 ])('selects the most specific schema for %s', async (type, body) => {
   const headers = { 'Content-Type': type };
   const valid = await validator.validateRequest({ ...input, headers, body });
@@ -51,6 +54,8 @@ it.for([
   '*/*',
   'application/*',
   'text/plain; a="',
+  'text/plain; a="valid"junk; b=2',
+  'text/plain; a=1; A=2',
   'text/plain, text/html',
   ['text/plain', 'text/html'],
 ])('rejects a missing or invalid type before reading (%j)', async (type) => {

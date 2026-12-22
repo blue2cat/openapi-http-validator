@@ -94,32 +94,52 @@ function hasParameters(actual: Map<string, string>, required: Map<string, string
   return true;
 }
 
+const token = /[a-z0-9!#$%&'*+.^_`|~-]+/.source;
+const optionalWhitespace = /[ \t]*/.source;
+const separator = `${optionalWhitespace};${optionalWhitespace}`;
+const quotedText = /[^"\\\r\n]/.source;
+const quotedPair = /\\[^\r\n]/.source;
+const quotedString = `"(?:${quotedText}|${quotedPair})*"`;
+
+const mediaTypePattern = new RegExp(`^${token}/${token}`, 'i');
+const parameterPattern = new RegExp(
+  `^${separator}(?<name>${token})=${optionalWhitespace}(?<value>${token}|${quotedString})`,
+  'i',
+);
+
 function parseMediaType(value: unknown): MediaType | undefined {
   if (typeof value !== 'string') {
     return undefined;
   }
   const input = value.trim();
-  const essence = /^[a-z0-9!#$%&'*+.^_`|~-]+\/[a-z0-9!#$%&'*+.^_`|~-]+/i.exec(input);
+  const essence = mediaTypePattern.exec(input);
   if (!essence) {
     return undefined;
   }
+
   const type = essence[0].toLowerCase();
   const parameters = new Map<string, string>();
-  // Quoted parameter values may contain separators and escaped quotes.
-  const parameter =
-    /[ \t]*;[ \t]*([a-z0-9!#$%&'*+.^_`|~-]+)=[ \t]*(?:([a-z0-9!#$%&'*+.^_`|~-]+)|"((?:[^"\\\r\n]|\\[^\r\n])*)")/iy;
-  parameter.lastIndex = type.length;
-  while (parameter.lastIndex < input.length) {
-    const match = parameter.exec(input);
-    if (!match?.[1]) {
+  let remaining = input.slice(type.length);
+  while (remaining.length > 0) {
+    const match = parameterPattern.exec(remaining);
+    if (match?.groups?.name === undefined || match.groups.value === undefined) {
       return undefined;
     }
-    const name = match[1].toLowerCase();
+    const name = match.groups.name.toLowerCase();
     if (parameters.has(name)) {
       return undefined;
     }
-    const decoded = match[2] ?? match[3]?.replace(/\\(.)/g, '$1') ?? '';
+    const decoded = decodeParameterValue(match.groups.value);
     parameters.set(name, decoded);
+    remaining = remaining.slice(match[0].length);
   }
   return { type, parameters };
+}
+
+function decodeParameterValue(value: string): string {
+  if (!value.startsWith('"')) {
+    return value;
+  }
+  const unquoted = value.slice(1, -1);
+  return unquoted.replace(/\\(.)/g, '$1');
 }
