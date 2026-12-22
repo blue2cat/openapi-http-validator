@@ -1,19 +1,15 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
 import { decodeCookie, parseCookieFields } from '../cookies.ts';
 import type { ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import { parseParameterObject } from './parameter-object.ts';
+import { type ParameterCheck, validateValue } from './parameter-value.ts';
 import type { HeaderValues, HttpRequest } from './types.ts';
-import { collectSchemaIssues } from './validation.ts';
 
-export interface FieldCheck {
+export interface FieldCheck extends ParameterCheck {
   readonly style: 'form' | 'deepObject' | 'spaceDelimited' | 'pipeDelimited';
   readonly kind: 'scalar' | 'array' | 'object';
   readonly properties: ReadonlySet<string>;
   readonly additional: boolean;
-  readonly validate: ValidateFunction;
-  readonly required: boolean;
   readonly explode: boolean;
   readonly allowEmpty: boolean;
   readonly allowReserved: boolean;
@@ -163,12 +159,11 @@ function compileFields(
           message: 'Invalid parameter',
         });
       } else {
-        const parameter = { value: parsed?.value };
-        if (check.validate(parameter)) {
+        const parameter = validateValue(check, parsed?.value, { location, pointer }, issues);
+        if (parameter.ok) {
           parameters.set(name, parameter.value);
           continue;
         }
-        collectSchemaIssues(issues, check.validate, location, pointer);
       }
       if (!options.allErrors) {
         return {};

@@ -4,6 +4,7 @@ import { type Documents, formatLocation, isList, isRecord, type Located } from '
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
+import type { ParameterCheck } from './parameter-value.ts';
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
 import { compileCookies, compileQuery, type FieldCheck } from './query-and-cookie.ts';
 import type { HttpRequest, Operation, RequestResult, ValidatorOptions } from './types.ts';
@@ -42,18 +43,52 @@ export function compileRequests(
     mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
   };
   const compileParameter = createCompiler(documents, { ...policy, coerceTypes: true });
+  const compileJson = createCompiler(documents, { ...policy, coerceTypes: false });
   const compileBody = createCompiler(documents, {
     ...policy,
     coerceTypes: settings.coerceBody ?? false,
     removeAdditional: settings.removeAdditional ?? false,
   });
 
+  function compileParameterValue({
+    definition,
+    schema,
+    content,
+  }: OperationDeclarations['parameters'][number]): ParameterCheck & ParameterShape {
+    const required = definition.in === 'path' || definition.required === true;
+    if (definition.content === undefined) {
+      if (!schema) {
+        throw new TypeError('Expected a parameter schema or content');
+      }
+      const shape = resolveShape(schemas, schema);
+      const validate = compileParameter(schema);
+      return { ...shape, required, validate, json: false };
+    }
+
+    const [entry] = content;
+    const hasSerialization = definition.style !== undefined || definition.explode !== undefined;
+    if (!entry || content.size !== 1 || schema || hasSerialization) {
+      throw new TypeError('Expected one parameter media type without schema, style or explode');
+    }
+    const [mediaType, media] = entry;
+    const type = parseDeclaredMediaType(mediaType);
+    const json = isJson(type);
+    if (!json && type !== 'text/plain') {
+      throw new TypeError('Unsupported parameter media type');
+    }
+    const compile = json ? compileJson : compileParameter;
+    const validate = media.schema && compile(media.schema);
+    // Content occupies one field even when the decoded value is an array or object.
+    return { kind: 'scalar', properties: new Set(), additional: false, required, validate, json };
+  }
+
   return function prepare({ operation, parameters: declarations, requestBody, security }) {
     const cookieChecks = new Map<string, FieldCheck>();
     const queryChecks = new Map<string, FieldCheck>();
     const pathChecks = new Map<string, PathOrHeaderCheck>();
     const headerChecks = new Map<string, PathOrHeaderCheck>();
-    for (const { definition, schema } of declarations) {
+    for (const parameter of declarations) {
+      const { definition } = parameter;
       const { name, style } = definition;
       const header =
         definition.in === 'header' && typeof name === 'string' ? name.toLowerCase() : undefined;
@@ -61,9 +96,10 @@ export function compileRequests(
       if (header === 'accept' || header === 'content-type' || header === 'authorization') {
         continue;
       }
-      if (typeof name !== 'string' || !schema) {
-        throw new TypeError('Expected a named parameter with a schema');
+      if (typeof name !== 'string') {
+        throw new TypeError('Expected a named parameter');
       }
+      const check = compileParameterValue(parameter);
       if (definition.in === 'query' || definition.in === 'cookie') {
         const isCookie = definition.in === 'cookie';
         if (isCookie && style !== undefined && style !== 'form') {
@@ -73,20 +109,16 @@ export function compileRequests(
         if (style !== undefined && style !== 'form' && style !== 'deepObject' && !delimited) {
           throw new TypeError('Unsupported query parameter style');
         }
-        const shape = resolveShape(schemas, schema);
-        if (delimited && shape.kind === 'scalar') {
+        if (delimited && check.kind === 'scalar') {
           throw new TypeError('Delimited query parameters require an array or object');
         }
-        if (style === 'deepObject' && (shape.kind !== 'object' || definition.explode === false)) {
+        if (style === 'deepObject' && (check.kind !== 'object' || definition.explode === false)) {
           throw new TypeError('deepObject requires an exploded object');
         }
-        const validate = compileParameter(schema);
         const checks = isCookie ? cookieChecks : queryChecks;
         checks.set(name, {
-          ...shape,
+          ...check,
           style: style ?? 'form',
-          validate,
-          required: definition.required === true,
           explode: delimited ? definition.explode === true : definition.explode !== false,
           allowEmpty: isCookie || definition.allowEmptyValue === true,
           allowReserved: isCookie || definition.allowReserved === true,
@@ -103,15 +135,11 @@ export function compileRequests(
       if (serialization !== 'simple' && serialization !== 'label' && serialization !== 'matrix') {
         throw new TypeError('Unsupported path parameter style');
       }
-      const { kind } = resolveShape(schemas, schema);
-      const validate = compileParameter(schema);
       const checks = header === undefined ? pathChecks : headerChecks;
       checks.set(header ?? name, {
+        ...check,
         style: serialization,
-        kind,
-        validate,
         explode: definition.explode === true,
-        required: definition.in === 'path' || definition.required === true,
       });
     }
 

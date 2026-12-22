@@ -117,10 +117,19 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
 - Request validation supports simple, label and matrix path parameters,
-  simple header parameters, form cookie parameters, form, `deepObject`, `spaceDelimited` and `pipeDelimited` query
-  parameters and JSON media types including concrete `+json` types. Parameter content, other styles, wildcard media types and
-  non-JSON media types reject at startup. Every declared path parameter must
+  simple headers, form cookies and query parameters with `form`, `deepObject`,
+  `spaceDelimited` or `pipeDelimited`. Every declared path parameter must
   appear in the path, or the factory rejects with `invalid_document`.
+  Request bodies support JSON and concrete `+json` types. Wildcards and
+  non-JSON body media types reject at startup.
+
+  In any parameter location, use `content` with one media type instead of
+  `schema`, `style` and `explode`. The validator parses `application/json` and
+  concrete `+json` values before checking the media type schema, without
+  coercing JSON types. For example, `?filter=%7B%22id%22%3A2%7D` supplies
+  `{"id":2}`. Invalid JSON produces `malformed_json`. Use `text/plain` for a
+  single text value with ordinary parameter coercion. Other parameter media
+  types reject at startup.
 
   Simple arrays use commas (`red,blue`). Simple objects use alternating keys
   and values (`size,2,color,red`) or, with `explode: true`, pairs
