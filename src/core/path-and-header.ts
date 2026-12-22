@@ -1,16 +1,12 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
 import type { ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import { parseParameterObject } from './parameter-object.ts';
+import { type ParameterCheck, validateValue } from './parameter-value.ts';
 import type { HeaderValues } from './types.ts';
-import { collectSchemaIssues } from './validation.ts';
 
-export interface PathOrHeaderCheck {
+export interface PathOrHeaderCheck extends ParameterCheck {
   readonly style: 'simple' | 'label' | 'matrix';
   readonly kind: 'scalar' | 'array' | 'object';
-  readonly validate: ValidateFunction;
-  readonly required: boolean;
   readonly explode: boolean;
 }
 
@@ -43,12 +39,11 @@ export function validateParameters(
         message: 'Invalid parameter serialization',
       });
     } else {
-      const parameter = { value: parsed.value };
-      if (check.validate(parameter)) {
+      const parameter = validateValue(check, parsed.value, { location, pointer }, issues);
+      if (parameter.ok) {
         values[name] = parameter.value;
         continue;
       }
-      collectSchemaIssues(issues, check.validate, location, pointer);
     }
     if (!allErrors) {
       break;
