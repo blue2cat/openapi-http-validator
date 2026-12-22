@@ -161,7 +161,9 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   shapes as form query parameters, with semicolons between cookie pairs.
   For example, `tags=red; tags=blue` supplies an exploded array. For
   `explode: false`, use `tags=red,blue`. A plus sign stays a plus.
-  Unclaimed cookies pass through. For direct core calls, supply parsed
+  Unclaimed cookies pass through unless their name matches an exploded
+  object parameter. For that object, supply separate property cookies.
+  For direct core calls, supply parsed
   `cookies` and include the matching `Cookie` header to preserve repetitions
   and encoded commas. Parsed values take precedence if they differ.
 
@@ -198,6 +200,9 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   Each property takes one value. The object schema controls extra properties.
   Literal field names take precedence over bracket parsing. Nested objects
   and indexed arrays such as `filter[ids][0]` are unsupported.
+
+  Even when unknown fields are allowed, an unclaimed field matching an
+  exploded object's name fails with `type`.
 
   Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension

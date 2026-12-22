@@ -58,3 +58,35 @@ it.each([
     error: { issues: [{ in: 'cookie', path, code }] },
   });
 });
+
+it('rejects an unvalidated scalar under an exploded cookie object name', async () => {
+  const cookies = { id: '1', prefs: 'raw' };
+  const result = await validator.validateRequest({ ...request, cookies });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'cookie', path: '/prefs', code: 'type' }] },
+  });
+});
+
+it('preserves repeated fields and encoded commas across cookie header lines', async () => {
+  const cookies = { id: '1', list: 'a,b,c', tags: 'first' };
+  const headers = { Cookie: ['id=1; list=a%2Cb,c; tags=first', 'tags=second'] };
+  const result = await validator.validateRequest({ ...request, cookies, headers });
+
+  expect(result).toMatchObject({
+    kind: 'valid',
+    values: { cookies: { id: 1, list: ['a,b', 'c'], tags: ['first', 'second'] } },
+  });
+});
+
+it('rejects duplicate scalar cookies across header lines', async () => {
+  const cookies = { id: '1' };
+  const headers = { cookie: ['id=1', 'id=2'] };
+  const result = await validator.validateRequest({ ...request, cookies, headers });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'cookie', path: '/id', code: 'type' }] },
+  });
+});
