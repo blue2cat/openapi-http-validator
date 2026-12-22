@@ -18,8 +18,8 @@
   },
   "files": [
     "dist",
-    "LICENSE-APACHE",
-    "NOTICE"
+    "src/core/schemas/LICENSE-APACHE",
+    "src/core/schemas/NOTICE"
   ],
   "type": "module",
   "sideEffects": false,
