@@ -1,79 +1,162 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
+import { createParameterCompiler } from './compile-parameter.ts';
 import type { Documents } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
-import type { OperationDeclarations } from './operations.ts';
-import type { HttpResponse, ResponseResult, ValidatorOptions } from './types.ts';
-import {
-  createCompiler,
-  collectSchemaIssues,
-  isJson,
-  normalizeHeaders,
-  parseContentType,
-} from './validation.ts';
+import { compileMedia } from './media.ts';
+import type { Content, OperationDeclarations, Parameter } from './operations.ts';
+import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
+import type { HeaderValues, HttpResponse, ResponseResult, ValidatorOptions } from './types.ts';
+import { createCompiler, collectSchemaIssues, normalizeHeaders } from './validation.ts';
 
 type ValidateResponse = (response: HttpResponse) => ResponseResult;
+
+interface ResponseCheck {
+  headers: ReadonlyMap<string, PathOrHeaderCheck>;
+  hasContent: boolean;
+  fallback: string | undefined;
+  matchMedia: ReturnType<typeof compileMedia>;
+}
 
 export function compileResponses(
   documents: Documents,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateResponse {
   const settings = typeof options.responses === 'object' ? options.responses : {};
-  const compile = createCompiler(documents, {
-    coerceTypes: settings.coerceBody ?? false,
-    removeAdditional: settings.removeAdditional ?? false,
+  const policy = {
     allErrors: settings.allErrors ?? false,
     forbidden: 'writeOnly' as const,
     formats: options.formats,
     validateFormats: options.validateFormats !== false,
-    mode: options.validateFormats === 'full' ? 'full' : 'fast',
+    mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
+  };
+  const compileHeader = createParameterCompiler(documents, policy);
+  const compileBody = createCompiler(documents, {
+    ...policy,
+    coerceTypes: settings.coerceBody ?? false,
+    removeAdditional: settings.removeAdditional ?? false,
   });
-  return function prepare({ responses }) {
-    const checks = new Map<string, { type: string; validate: ValidateFunction | undefined }>();
+
+  return function prepare({ operation, responses }) {
+    const checks = new Map<string, ResponseCheck>();
     for (const [status, response] of responses) {
-      if (response.headers.size || response.content.size > 1) {
-        throw new TypeError('Expected one JSON response type and no declared headers');
-      }
-      if (!response.content.size) {
-        checks.set(status, { type: '', validate: undefined });
-      }
-      for (const [name, media] of response.content) {
-        const type = name.toLowerCase();
-        if (!isJson(type)) {
-          throw new TypeError('Only JSON response types are supported');
-        }
-        const validate = media.schema && compile(media.schema);
-        checks.set(status, { type, validate });
-      }
+      const headers = compileHeaders(response.headers, compileHeader);
+      checks.set(status, {
+        headers,
+        hasContent: response.content.size > 0,
+        fallback: resolveFallback(response.content),
+        matchMedia: compileMedia(response.content, compileBody),
+      });
     }
-    return function validateResponse(response) {
-      const status = String(response.status);
-      const check = checks.get(status) ?? checks.get(status[0] + 'XX') ?? checks.get('default');
-      const headers = normalizeHeaders(response);
-      const type = parseContentType(headers['content-type']);
-      if (!check || (type && type !== check.type) || (!check.type && response.body !== undefined)) {
-        return invalid([
-          { in: 'response', path: '', code: 'no_response_schema', message: 'Undeclared response' },
-        ]);
-      }
-      const body = { value: structuredClone(response.body) };
-      if (check.validate && !check.validate(body)) {
-        const issues: ValidationIssue[] = [];
-        collectSchemaIssues(issues, check.validate, 'response', '');
-        return invalid(issues);
-      }
-      if (!type && check.type && body.value !== undefined) {
-        return {
-          kind: 'valid',
-          headers: { ...headers, 'content-type': check.type },
-          body: body.value,
-        };
-      }
-      return { kind: 'valid', headers, body: body.value };
-    };
+
+    return compileResponse(checks, { method: operation.method, allErrors: policy.allErrors });
   };
 }
 
-function invalid(issues: ValidationIssue[]): ResponseResult {
+function compileHeaders(
+  declarations: ReadonlyMap<string, Parameter>,
+  compileHeader: ReturnType<typeof createParameterCompiler>,
+): ReadonlyMap<string, PathOrHeaderCheck> {
+  const headers = new Map<string, PathOrHeaderCheck>();
+  for (const [name, header] of declarations) {
+    const { style, explode } = header.definition;
+    if (style !== undefined && style !== 'simple') {
+      throw new TypeError('Only simple response headers are supported');
+    }
+    const check = compileHeader(header);
+    headers.set(name, { ...check, style: 'simple', explode: explode === true });
+  }
+  return headers;
+}
+
+function compileResponse(
+  checks: ReadonlyMap<string, ResponseCheck>,
+  { method, allErrors }: { method: string; allErrors: boolean },
+): ValidateResponse {
+  return function validateResponse(response) {
+    const check = matchResponse(checks, response.status);
+    const issues: ValidationIssue[] = [];
+    if (!check) {
+      return invalid(issues, 'no_response_schema');
+    }
+
+    const headers = normalizeHeaders(response);
+    validateParameters(
+      { location: 'header', checks: check.headers, raw: headers, allErrors },
+      issues,
+    );
+    if (issues.length && !allErrors) {
+      return invalid(issues);
+    }
+
+    const noBody = method === 'HEAD' || isBodylessStatus(response.status) || !check.hasContent;
+    if (noBody) {
+      if (response.body !== undefined) {
+        return invalid(issues, 'unexpected_body');
+      }
+      return issues.length ? invalid(issues) : { kind: 'valid', headers, body: undefined };
+    }
+    return validateBody(check, { headers, body: response.body }, issues);
+  };
+}
+
+function matchResponse(
+  checks: ReadonlyMap<string, ResponseCheck>,
+  status: number,
+): ResponseCheck | undefined {
+  if (!Number.isInteger(status) || status < 100 || status > 599) {
+    return undefined;
+  }
+  const exact = String(status);
+  return checks.get(exact) ?? checks.get(exact[0] + 'XX') ?? checks.get('default');
+}
+
+function resolveFallback(content: Content): string | undefined {
+  if (content.size !== 1) {
+    return undefined;
+  }
+  const [name] = content.keys();
+  return name;
+}
+
+function isBodylessStatus(status: number): boolean {
+  return status < 200 || status === 204 || status === 205 || status === 304;
+}
+
+function validateBody(
+  check: ResponseCheck,
+  { headers, body }: { headers: HeaderValues; body: unknown },
+  issues: ValidationIssue[],
+): ResponseResult {
+  if (body === undefined) {
+    return invalid(issues, 'required');
+  }
+  const actual = headers['content-type'];
+  const media = check.matchMedia(actual ?? check.fallback);
+  if (!media) {
+    return invalid(issues, 'no_response_schema');
+  }
+
+  const copy = { value: structuredClone(body) };
+  if (media.validate && !media.validate(copy)) {
+    collectSchemaIssues(issues, media.validate, 'response', '');
+  }
+  if (issues.length) {
+    return invalid(issues);
+  }
+  const checked = actual === undefined ? { ...headers, 'content-type': check.fallback } : headers;
+  return { kind: 'valid', headers: checked, body: copy.value };
+}
+
+function invalid(
+  issues: ValidationIssue[],
+  code?: 'required' | 'unexpected_body' | 'no_response_schema',
+): ResponseResult {
+  if (code) {
+    const messages = {
+      required: 'Missing response body',
+      unexpected_body: 'Unexpected response body',
+      no_response_schema: 'Undeclared response status or media type',
+    };
+    issues.push({ in: 'response', path: '', code, message: messages[code] });
+  }
   return { kind: 'invalid', error: new ValidationError(500, issues) };
 }

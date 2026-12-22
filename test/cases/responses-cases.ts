@@ -8,7 +8,11 @@ export const responsesCases: readonly Case[] = [
     spec: 'eov/inline/577.yaml',
     options: { requests: true, responses: true, ignoreUndocumented: true },
     request: { method: 'GET', url: '/users' },
-    expect: { status: 200, body: 'some users' },
+    expect: { status: 500, issues: [{ in: 'response', path: '', code: 'unexpected_body' }] },
+    differs: {
+      reason: 'The core rejects text sent for a response without content. EOV skips send().',
+      eov: { status: 200, body: 'some users' },
+    },
     respond: { status: 200, body: 'some users', headers: { 'content-type': 'text/plain' } },
   },
   {
@@ -62,7 +66,11 @@ export const responsesCases: readonly Case[] = [
     spec: 'eov/resources/response.validation.yaml',
     options: { responses: { coerceBody: true } },
     request: { method: 'GET', url: '/v1/boolean?value=true' },
-    expect: { status: 200, validated: { query: { value: true } }, body: 'true' },
+    expect: { status: 200, validated: { query: { value: true } }, body: true },
+    differs: {
+      reason: 'The core returns the coerced root boolean. EOV sends the original string.',
+      eov: { status: 200, validated: { query: { value: true } }, body: 'true' },
+    },
     respond: { body: 'true' },
   },
   {
@@ -569,7 +577,11 @@ export const responsesCases: readonly Case[] = [
     options: { responses: true },
     request: { method: 'GET', url: '/v1/pets' },
     respond: { status: 200, body: 'not an array', headers: { 'content-type': 'text/plain' } },
-    expect: { status: 200, body: 'not an array' },
+    expect: { status: 500, issues: [{ in: 'response', path: '', code: 'no_response_schema' }] },
+    differs: {
+      reason: 'The core checks the actual text media type. EOV skips send().',
+      eov: { status: 200, body: 'not an array' },
+    },
   },
   {
     id: 'responses.media-fallback',

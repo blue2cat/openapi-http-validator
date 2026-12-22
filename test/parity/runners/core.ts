@@ -59,15 +59,11 @@ export async function runCore(c: Case): Promise<Outcome> {
   }
 
   const { status = 200, headers = {}, body } = c.respond ?? {};
-  const response = { status, headers: lowerCaseKeys(headers), body };
   const validated = result.kind === 'valid' ? result.values : undefined;
-  const route = result.kind === 'valid' ? result.basePath + result.operation.path : undefined;
-  // EOV checks only bodies sent with `res.json()`.
-  if (
-    result.kind === 'valid' &&
-    (body !== undefined || c.respond?.jsonEmpty) &&
-    c.options?.responses
-  ) {
+  const matched = result.kind !== 'skipped';
+  const route = matched ? result.basePath + result.operation.path : undefined;
+  if (matched && c.options?.responses) {
+    const response = { status, headers, body };
     const checked = validator.validateResponse(result.operation, deepFreeze(response), request);
     if (checked.kind === 'invalid') {
       return {
@@ -79,9 +75,15 @@ export async function runCore(c: Case): Promise<Outcome> {
         body: undefined,
       };
     }
-    return { ...response, issues: [], validated, route, body: checked.body };
+    const checkedHeaders: Record<string, string> = {};
+    for (const [name, value] of Object.entries(checked.headers)) {
+      if (value !== undefined) {
+        checkedHeaders[name] = typeof value === 'string' ? value : value.join(', ');
+      }
+    }
+    return { status, headers: checkedHeaders, issues: [], validated, route, body: checked.body };
   }
-  return { ...response, issues: [], validated, route };
+  return { status, headers: lowerCaseKeys(headers), body, issues: [], validated, route };
 }
 
 function isDocument(value: unknown): value is OpenApiDocument {

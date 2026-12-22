@@ -1,7 +1,8 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { SchemaEntry } from './documents.ts';
-import type { OperationDeclarations } from './operations.ts';
+import type { Content } from './operations.ts';
+import type { HeaderValues } from './types.ts';
 
 interface MediaType {
   type: string;
@@ -19,17 +20,17 @@ interface Match {
   validate: ValidateFunction | undefined;
 }
 
-type MatchMedia = (header: unknown) => Match | undefined;
+type MatchMedia = (header: HeaderValues[string]) => Match | undefined;
 
-export function compileRequestMedia(
-  body: OperationDeclarations['requestBody'],
+export function compileMedia(
+  content: Content | undefined,
   compile: (schema: SchemaEntry) => ValidateFunction,
 ): MatchMedia {
   const declarations: Declaration[] = [];
-  for (const [name, media] of body?.content ?? []) {
+  for (const [name, media] of content ?? []) {
     const parsed = parseMediaType(name);
     if (!parsed) {
-      throw new TypeError(`Invalid request media type ${name}`);
+      throw new TypeError(`Invalid media type ${name}`);
     }
     // Charset affects decoding, not schema selection.
     parsed.parameters.delete('charset');
@@ -40,7 +41,7 @@ export function compileRequestMedia(
         hasParameters(entry.parameters, parsed.parameters),
     );
     if (duplicate) {
-      throw new TypeError(`Duplicate request media type ${name}`);
+      throw new TypeError(`Duplicate media type ${name}`);
     }
     const specificity = resolveSpecificity(parsed.type);
     const validate = media.schema && compile(media.schema);
@@ -51,7 +52,11 @@ export function compileRequestMedia(
   );
 
   return function matchMedia(header) {
-    const actual = parseMediaType(header);
+    if (header === undefined || (typeof header !== 'string' && header.length !== 1)) {
+      return undefined;
+    }
+    const line = typeof header === 'string' ? header : header[0];
+    const actual = parseMediaType(line);
     if (!actual || actual.type.includes('*')) {
       return undefined;
     }
@@ -82,7 +87,7 @@ function resolveSpecificity(type: string): number {
   if (type.indexOf('*') === type.length - 1 && type.endsWith('/*')) {
     return 1;
   }
-  throw new TypeError(`Invalid request media range ${type}`);
+  throw new TypeError(`Invalid media range ${type}`);
 }
 
 function hasParameters(actual: Map<string, string>, required: Map<string, string>): boolean {
@@ -92,6 +97,19 @@ function hasParameters(actual: Map<string, string>, required: Map<string, string
     }
   }
   return true;
+}
+
+export function parseParameterMediaType(name: string): string {
+  const parsed = parseMediaType(name);
+  if (!parsed) {
+    throw new TypeError(`Invalid parameter media type ${name}`);
+  }
+  for (const key of parsed.parameters.keys()) {
+    if (key !== 'charset') {
+      throw new TypeError(`Unsupported media type parameter in ${name}`);
+    }
+  }
+  return parsed.type;
 }
 
 const token = /[a-z0-9!#$%&'*+.^_`|~-]+/.source;
@@ -107,7 +125,7 @@ const parameterPattern = new RegExp(
   'i',
 );
 
-function parseMediaType(value: unknown): MediaType | undefined {
+function parseMediaType(value: string | undefined): MediaType | undefined {
   if (typeof value !== 'string') {
     return undefined;
   }

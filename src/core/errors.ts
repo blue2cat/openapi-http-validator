@@ -1,6 +1,6 @@
 import { name, version } from '../../package.json' with { type: 'json' };
 
-/** `method` is for an undocumented method (405); `response` is for the response body. */
+/** `method` is for an undocumented method (405); `response` is for response status, media type and body. */
 export type IssueLocation = 'method' | 'path' | 'query' | 'header' | 'cookie' | 'body' | 'response';
 
 export interface ValidationIssue {
@@ -11,7 +11,7 @@ export interface ValidationIssue {
    * Stable reason to match on, unlike `message`. For a schema failure, the
    * JSON Schema keyword, e.g. `type` or `required`. Otherwise `not_found`,
    * `method_not_allowed`, `unsupported_media_type`, `unknown_parameter`,
-   * `empty_value`, `reserved_character`, `unauthorized`, `forbidden` or
+   * `empty_value`, `reserved_character`, `unauthorized`, `forbidden`, `unexpected_body` or
    * `no_response_schema`.
    */
   readonly code: string;

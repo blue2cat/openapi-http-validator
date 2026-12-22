@@ -127,7 +127,8 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   coercing JSON types. For example, `?filter=%7B%22id%22%3A2%7D` supplies
   `{"id":2}`. Invalid JSON produces `malformed_json`. Use `text/plain` for a
   single text value with ordinary parameter coercion. Other parameter media
-  types reject at startup.
+  types reject at startup. These declarations allow one optional `charset`
+  parameter. Malformed or repeated parameters reject at startup.
 
   Simple arrays use commas (`red,blue`). Simple objects use alternating keys
   and values (`size,2,color,red`) or, with `explode: true`, pairs
@@ -208,9 +209,8 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
-- Dynamic references in validation and response header schemas are unsupported.
-- Response validation supports at most one concrete JSON media type per status.
-  Use it for buffered JSON responses. Streaming and compressed bodies are unsupported.
+- Dynamic references in validation are unsupported.
+- Use the adapters for buffered JSON responses. Streaming and compressed bodies are unsupported.
 
 ## Schema validation and transformations
 
@@ -317,7 +317,10 @@ Setting `security: false` bypasses security checks. Security runs even with
 
 ## Request bodies
 
-A present body requires a concrete `Content-Type`, even for a single declared
+For requests and responses, supply one `Content-Type` line as a string or a
+one-element array. Multiple lines count as repeated even across name casing.
+
+A present request body requires a concrete `Content-Type`, even for a single declared
 media type. If the operation declares a request body, a supplied header must
 match even when the body is empty. An absent body without a header is fine
 unless the body is required, in which case validation returns 400 with
@@ -344,15 +347,50 @@ charset. Return the parsed value or `undefined` for an empty stream. Throw a
 `ValidationError` for unavailable input. A JSON syntax error produces
 `malformed_json`. Omit the reader for absent or already parsed bodies.
 
-## JSON responses
+## Response validation
 
 Enable `responses: true` or pass an object with `coerceBody`, `removeAdditional`
-and/or `allErrors`. All three default to false. Call
-`validator.validateResponse(result.operation, { status: 201, body })` after a
-valid request. Send the returned `body` on success. Status selection tries
-the exact status, its range and then `default`. Without a content type the
-core returns the single declared type in the checked headers for a present
-body. The adapters send that type when the handler omits it.
+and/or `allErrors`. All three default to false. Pass the operation from
+`match` or `validateRequest` and the response before serialization.
+
+```ts
+const checked = validator.validateResponse(operation, {
+  status: 200,
+  headers: { 'Content-Type': 'text/plain', 'X-Count': '3' },
+  body: 'Three results',
+});
+if (checked.kind === 'invalid') {
+  throw checked.error;
+}
+```
+
+Send the returned `headers` and `body` so the client receives any transformations.
+The core checks parsed values such as JSON objects and text strings. It does
+not decode bytes or serialize dates. The adapters currently handle buffered
+JSON responses. Express checks `res.json()` and passes only `Content-Type`
+to the core, so use the core directly to check other Express response headers.
+
+The status must be an integer from 100 through 599. The core selects the
+exact status, then its range (such as `5XX`), then
+`default`. It checks application errors too. An invalid or undeclared status fails with
+`no_response_schema`, even for an empty response.
+
+- Declared response headers use case-insensitive names and the same simple
+  style and content parsing as header parameters. Required headers must be
+  present. The result keeps serialized values under lower-case names.
+  `allErrors` collects header and body issues together.
+- HEAD, 1xx, 204, 205, 304 and declarations without content forbid a body
+  (`unexpected_body`). Otherwise a missing or undefined body fails with
+  `required`. JSON null, false and the empty string are present values.
+- For a present body, the actual `Content-Type` selects the schema. Concrete
+  types take precedence over `type/*` and then `*/*`. More matching parameters
+  win within a level, with document order breaking ties. Charset does not
+  affect selection.
+- With no `Content-Type`, the core supplies the single declared concrete type.
+  Multiple declarations or a lone wildcard need an explicit type. Ambiguous,
+  malformed, repeated or unmatched types fail with
+  `no_response_schema`. The core never guesses from `Accept`.
+
 Invalid responses produce a 500 error.
 Calling the method when disabled or with a foreign operation throws.
 

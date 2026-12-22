@@ -154,7 +154,15 @@ const documents: readonly Case[] = [
     spec: 'eov/openapi_3.1/resources/components_path_items.yaml',
     options: { requests: true, responses: true },
     request: { method: 'GET', url: '/v1/entity' },
-    expect: { status: 200, route: '/v1/entity' },
+    expect: {
+      status: 500,
+      issues: [{ in: 'response', path: '', code: 'required' }],
+      route: '/v1/entity',
+    },
+    differs: {
+      reason: 'The core requires declared content even when EOV skips an empty response.',
+      eov: { status: 200, route: '/v1/entity' },
+    },
   },
   {
     id: 'documents.components-only',
@@ -186,7 +194,11 @@ const documents: readonly Case[] = [
     spec: 'eov/openapi_3.1/resources/path_no_response.yaml',
     options: { requests: true, responses: true },
     request: { method: 'GET', url: '/v1' },
-    expect: { status: 200 },
+    expect: { status: 500, issues: [{ in: 'response', path: '', code: 'no_response_schema' }] },
+    differs: {
+      reason: 'The core checks undeclared statuses even when EOV skips an empty response.',
+      eov: { status: 200 },
+    },
   },
   {
     id: 'documents.webhooks-only',
