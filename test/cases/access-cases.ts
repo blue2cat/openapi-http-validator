@@ -13,28 +13,58 @@ export const accessCases: readonly Case[] = [
     from: 'oneof.readonly.spec.ts › one.of readonly › post type oneOf (without readonly id) should pass',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'A' } },
-    expect: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    expect: {
+      status: 400,
+      issues: [
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '', code: 'oneOf' },
+      ],
+    },
+    differs: {
+      reason: 'Neither branch accepts A. EOV reports the unmapped discriminator.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    },
   },
   {
     id: 'access.one-of-omit-id',
     from: 'oneof.readonly.spec.ts › one.of readonly › post type oneOf (without readonly id) should pass (2)',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'C' } },
-    expect: { status: 200, validated: { body: { type: 'C' } } },
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches accept C. EOV uses the discriminator to select just one.',
+      eov: { status: 200, validated: { body: { type: 'C' } } },
+    },
   },
   {
     id: 'access.omit-only-required',
     from: 'oneof.readonly.spec.ts › one.of readonly › post type anyof without providing the single required readonly property should pass',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'C' } },
-    expect: { status: 200, validated: { body: { type: 'C' } } },
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches accept C. EOV uses the discriminator to select just one.',
+      eov: { status: 200, validated: { body: { type: 'C' } } },
+    },
   },
   {
     id: 'access.invalid-discriminator',
     from: 'oneof.readonly.spec.ts › one.of readonly › should fail if posting anyof with bad discriminator',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'A' } },
-    expect: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    expect: {
+      status: 400,
+      issues: [
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '', code: 'oneOf' },
+      ],
+    },
+    differs: {
+      reason: 'Neither branch accepts A. EOV reports the unmapped discriminator.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    },
   },
   {
     id: 'access.strip-read-only',

@@ -208,9 +208,61 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
-- Custom formats, dynamic references in validation and response header schemas are unsupported.
+- Dynamic references in validation and response header schemas are unsupported.
 - Response validation supports at most one concrete JSON media type per status.
   Use it for buffered JSON responses. Streaming and compressed bodies are unsupported.
+
+## Schema validation and transformations
+
+Validation returns a copy. Request validation fills missing object properties
+with their declared defaults. A root default doesn't supply a missing body.
+Response validation leaves missing properties unset. Set `requests.coerceBody`
+or `responses.coerceBody` to `true` to convert values such as `"2"` to `2`,
+including at the root. The `'array'` setting also wraps single values and
+unwraps single-element arrays.
+
+A `readOnly` property is required only on responses when listed in `required`.
+A `writeOnly` property is required only on requests. Supplying one in the
+wrong direction produces a `readOnly` or `writeOnly` issue, including when
+the annotation comes from a referenced schema.
+
+Set `removeAdditional` separately under `requests` and `responses`.
+Every enabled mode removes fields forbidden in that direction.
+
+- `false` (default) leaves the body intact for validation.
+- `true` removes extra properties where `additionalProperties: false`.
+- `'failing'` also removes extras that fail an `additionalProperties` schema.
+- `'all'` removes undeclared properties even when the schema allows extras.
+
+Each `oneOf` or `anyOf` alternative starts with the same input. Only the
+first successful alternative contributes transformations. A `oneOf` still
+requires exactly one match. A `discriminator` never changes which schemas
+match. Use `enum` or OpenAPI 3.1 `const` to make alternatives exclusive.
+For `allOf`, transformations apply in declaration order and every schema
+must pass.
+
+### Formats
+
+`validateFormats` defaults to `'fast'`. Use `true` for the same checks,
+`'full'` for stricter checks such as calendar dates, or `false` to skip
+built-in and custom checks. This option also controls the mode selected
+by EOV's `ajvFormats.mode`. Unknown format names are ignored.
+
+Use `formats` to add or replace checks. A regular expression or synchronous
+function checks strings. The object form can also check numbers.
+
+```ts
+const validator = await createValidator(spec, {
+  validateFormats: 'full',
+  formats: {
+    'product-code': /^[A-Z]{3}-[0-9]{4}$/,
+    even: { type: 'number', validate: (value) => value % 2 === 0 },
+  },
+});
+```
+
+A failed check has code `format`. Issue paths use JSON Pointer escaping.
+For example, the body property `a/b~` has path `/a~1b~0`.
 
 ## Security and body reading
 

@@ -344,6 +344,9 @@ describe('createValidator', () => {
     { strictTrailingSlash: null },
     { wildcardPaths: 'yes' },
     { validateFormats: 'strict' },
+    { formats: [] },
+    { formats: { broken: null } },
+    { formats: { broken: { type: 'integer', validate: () => true } } },
     { responses: null },
     { responses: { allErrors: 1 } },
     { security: { handlers: { token: false } } },
@@ -373,12 +376,10 @@ describe('createValidator', () => {
     expect(result).toMatchObject({ kind: 'valid', values: { body: { name: 'Pip' } } });
   });
 
-  it('rejects invalid documents and unsupported options at startup', async () => {
+  it('rejects invalid documents at startup', async () => {
     await expect(createValidator({ openapi: '3.1.0' })).rejects.toMatchObject({
       code: 'invalid_document',
     });
-
-    await expect(createValidator(spec, { formats: {} })).rejects.toThrow(TypeError);
   });
 });
 

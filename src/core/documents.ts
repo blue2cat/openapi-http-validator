@@ -28,6 +28,8 @@ export interface Documents {
   readonly rootUrl: string;
   /** Schema entry points reached through OpenAPI fields or references. */
   readonly schemaEntries: readonly SchemaEntry[];
+  /** Resolved schema references keyed by the location of the referring schema. */
+  readonly schemaTargets: ReadonlyMap<string, Located>;
   readonly pathItems: ReadonlyMap<string, ReadonlyMap<string, Located>>;
   readonly referenceContexts: ReadonlyMap<string, ReferenceContext>;
   /** Original inputs before any compatibility rewrites, keyed by document URL. */
@@ -135,12 +137,8 @@ export async function loadDocuments(
   // Expanding a map can create a missing target. Wait until the documents
   // stop changing before reporting unresolved references.
   while (true) {
-    const { expansions, pending, referenceContexts, schemaEntries, pathItems } = walkDocuments(
-      documents,
-      rootUrl,
-      options,
-      checks,
-    );
+    const { expansions, pending, referenceContexts, schemaEntries, schemaTargets, pathItems } =
+      walkDocuments(documents, rootUrl, options, checks);
 
     if (expansions.size === 0 && pending.missing.size === 0) {
       if (pending.error !== undefined) {
@@ -153,6 +151,7 @@ export async function loadDocuments(
         sources,
         byUrl: documents,
         schemaEntries,
+        schemaTargets,
         referenceContexts,
         slashlessPointers: options.slashlessPointers ?? false,
       };
@@ -256,7 +255,8 @@ interface Walk extends References {
   /** A later schema may declare the `$id` that a reference uses. */
   readonly schemaReferences: SchemaReference[];
   readonly embeddedSchemas: Map<string, Located>;
-  readonly anchors: Set<string>;
+  readonly anchors: Map<string, Located>;
+  readonly schemaTargets: Map<string, Located>;
   readonly visited: Set<string>;
   readonly pendingSchemas: Map<string, SchemaReference[]>;
   readonly expansions: Map<string, Expansion>;
@@ -279,7 +279,8 @@ function walkDocuments(
     schemaEntries: [],
     schemaReferences: [],
     embeddedSchemas: new Map(),
-    anchors: new Set(),
+    anchors: new Map(),
+    schemaTargets: new Map(),
     visited: new Set(),
     pendingSchemas: new Map(),
     expansions: new Map(),
@@ -504,7 +505,7 @@ function walkSchema(walk: Walk, at: Located, context: SchemaScope): void {
     for (const keyword of ['$anchor', '$dynamicAnchor']) {
       const name = own(at.value, keyword);
       if (typeof name === 'string') {
-        walk.anchors.add(`${base}#${name}`);
+        walk.anchors.set(`${base}#${name}`, at);
       }
     }
     const dynamic = readReference(at, '$dynamicRef');
@@ -609,7 +610,11 @@ function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
   }
   // For files like standalone parameter maps, we may only recognize an
   // anchor when we visit the parameter that contains it.
-  if (!isPointer(fragment) && walk.anchors.has(`${url}#${fragment}`)) return;
+  const anchor = walk.anchors.get(`${url}#${fragment}`);
+  if (anchor) {
+    walk.schemaTargets.set(formatLocation(from), anchor);
+    return;
+  }
 
   const embedded = reference.version === '3.1' ? walk.embeddedSchemas.get(url) : undefined;
   if (embedded === undefined && !walk.documents.has(url)) {
@@ -636,6 +641,7 @@ function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
     return;
   }
 
+  walk.schemaTargets.set(formatLocation(from), target);
   const document = walk.documents.get(target.url);
   const version = sourceVersion(document, reference.version);
   const base = version === '3.0' ? target.url : resolveSchemaBase(document, target);

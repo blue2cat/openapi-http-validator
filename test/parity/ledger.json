@@ -10,17 +10,17 @@
     "eov-express5": "pass"
   },
   "access.any-of-omit-id": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.charset": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.clean-nested-response": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -30,7 +30,7 @@
     "eov-express5": "pass"
   },
   "access.invalid-discriminator": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -40,72 +40,72 @@
     "eov-express5": "pass"
   },
   "access.omit-only-required": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.one-of-invalid-type": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.one-of-omit-id": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-deep": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-deep-request": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-inline": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-inline-request": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-nested": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-nested-write-only": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-read-only": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.reject-write-only": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.required-inline": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.required-ref": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.required-response": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -120,7 +120,7 @@
     "eov-express5": "pass"
   },
   "access.strip-charset": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -130,7 +130,7 @@
     "eov-express5": "pass"
   },
   "access.strip-inline": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -140,37 +140,37 @@
     "eov-express5": "pass"
   },
   "access.strip-nested": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.strip-nested-write-only": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.strip-read-only": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.strip-required-inline": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.strip-required-ref": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.strip-required-response": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "access.strip-write-only": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -205,12 +205,12 @@
     "eov-express5": "pass"
   },
   "body.all-errors": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.all-response-errors": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -295,12 +295,12 @@
     "eov-express5": "pass"
   },
   "body.first-error": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.first-response-error": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -445,12 +445,12 @@
     "eov-express5": "pass"
   },
   "body.valid-person": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.valid-response": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1595,17 +1595,17 @@
     "eov-express5": "pass"
   },
   "schema.all-cat": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.all-dog": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.all-invalid": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1670,17 +1670,17 @@
     "eov-express5": "pass"
   },
   "schema.float-negative": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.float-positive": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.float-zero": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1700,7 +1700,7 @@
     "eov-express5": "pass"
   },
   "schema.implicit-cat-default": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1710,17 +1710,17 @@
     "eov-express5": "pass"
   },
   "schema.implicit-invalid": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.implicit-wrong-properties": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.mapped-cat": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1730,12 +1730,12 @@
     "eov-express5": "pass"
   },
   "schema.mapped-invalid": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.mapped-kitty": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1745,7 +1745,7 @@
     "eov-express5": "pass"
   },
   "schema.missing-screen-fields": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1785,42 +1785,42 @@
     "eov-express5": "pass"
   },
   "schema.polymorphic-inheritance": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.three-digits": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.three-letters-body": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.three-letters-query": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.three-letters-valid": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.unevaluated-property": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.unknown-format": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "schema.unknown-operation": {
-    "core": "fail",
+    "core": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

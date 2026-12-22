@@ -23,6 +23,8 @@ export function compileResponses(
     coerceTypes: settings.coerceBody ?? false,
     removeAdditional: settings.removeAdditional ?? false,
     allErrors: settings.allErrors ?? false,
+    forbidden: 'writeOnly' as const,
+    formats: options.formats,
     validateFormats: options.validateFormats !== false,
     mode: options.validateFormats === 'full' ? 'full' : 'fast',
   });

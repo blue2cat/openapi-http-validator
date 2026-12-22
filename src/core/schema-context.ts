@@ -3,11 +3,18 @@ import { Ajv2020, type Options, type Schema, type ValidateFunction } from 'ajv/d
 
 import { type Documents, type Located, formatLocation } from './documents.ts';
 import { encodePointerFragment } from './json-pointer.ts';
+import { compileAccess, registerAccess } from './schema-access.ts';
+import { compileAlternatives } from './schema-alternatives.ts';
+import type { ValidatorOptions } from './types.ts';
 
 type Policy = Pick<
   Options,
   'coerceTypes' | 'useDefaults' | 'removeAdditional' | 'allErrors' | 'validateFormats'
-> & { mode?: 'fast' | 'full' };
+> & {
+  mode?: 'fast' | 'full';
+  formats?: ValidatorOptions['formats'];
+  forbidden?: 'readOnly' | 'writeOnly';
+};
 
 export function compileContext(documents: Documents, policy: Policy = {}): Ajv2020 {
   // Partial files can have keys like "id" or "type" that Ajv would
@@ -15,7 +22,14 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   const resources = new Map<string, Schema>();
   const containers = new Map<string, Map<string, Schema>>();
   const redirects = new Map<string, string>();
-  const entries = documents.schemaEntries.toSorted((a, b) => a.pointer.length - b.pointer.length);
+  const { mode = 'fast', formats, forbidden, ...settings } = policy;
+  // Validators retain schema values such as const. Keep their copies independent
+  // of the caller's document and of the other validation direction.
+  const copies = documents.schemaEntries.map((entry) => structuredClone(entry));
+  if (forbidden) {
+    compileAccess(documents, copies, { forbidden, remove: Boolean(settings.removeAdditional) });
+  }
+  const entries = copies.toSorted((a, b) => a.pointer.length - b.pointer.length);
   for (const entry of entries) {
     if (entry.pointer === '') {
       const schema = readSchema(entry);
@@ -38,7 +52,6 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
     resources.set(url, { $defs: schemas });
   }
 
-  const { mode = 'fast', ...settings } = policy;
   const context = new Ajv2020({
     strict: false,
     // loadSource has checked each schema. Ajv's own check would need every
@@ -52,7 +65,13 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
     ...settings,
   });
   if (policy.validateFormats) {
-    addFormats(context, { mode });
+    registerFormats(context, mode, formats);
+  }
+  if (forbidden) {
+    registerAccess(context, forbidden);
+  }
+  if (settings.useDefaults || settings.coerceTypes || settings.removeAdditional) {
+    compileAlternatives(context);
   }
   const uri = context.opts.uriResolver;
   context.opts.uriResolver = {
@@ -74,14 +93,31 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   return context;
 }
 
-// Validators read object values such as `const` from the schema at request
-// time, so later changes to the caller's document must not reach them.
+function registerFormats(
+  context: Ajv2020,
+  mode: 'fast' | 'full',
+  formats: ValidatorOptions['formats'],
+): void {
+  addFormats(context, { mode });
+  for (const [name, check] of Object.entries(formats ?? {})) {
+    if (check instanceof RegExp) {
+      const pattern = new RegExp(check);
+      context.addFormat(name, (value: string) => {
+        pattern.lastIndex = 0;
+        return pattern.test(value);
+      });
+    } else {
+      context.addFormat(name, check);
+    }
+  }
+}
+
 function readSchema({ url, pointer, value }: Located): Schema {
   if (
     typeof value === 'boolean' ||
     (typeof value === 'object' && value !== null && !Array.isArray(value))
   ) {
-    return structuredClone(value);
+    return value;
   }
   throw new Error(`Invalid schema at ${url}#${pointer}`);
 }

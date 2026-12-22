@@ -107,7 +107,12 @@ export function collectSchemaIssues(
 ): void {
   for (const error of validate.errors ?? []) {
     let path = prefix + error.instancePath.slice('/value'.length);
-    const property: unknown = error.params.missingProperty ?? error.params.additionalProperty;
+    const property: unknown =
+      error.params.missingProperty ??
+      error.params.additionalProperty ??
+      error.params.unevaluatedProperty ??
+      error.params.propertyName ??
+      error.propertyName;
     if (typeof property === 'string' && error.instancePath !== '') {
       path = appendPointer(path, property);
     }

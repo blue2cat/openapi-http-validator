@@ -25,7 +25,7 @@ const validatorChecks = {
   requests: (value) => isBoolean(value) || isOptionsObject(value),
   responses: (value) => isBoolean(value) || isOptionsObject(value),
   security: (value) => isBoolean(value) || isOptionsObject(value),
-  formats: () => false,
+  formats: isOptionsObject,
   validateFormats: (value) => isBoolean(value) || value === 'fast' || value === 'full',
 } satisfies Record<keyof ValidatorOptions, OptionCheck>;
 
@@ -45,6 +45,23 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
 
   const settings = { ...options };
   validateFields(settings, validatorChecks, '');
+  if (settings.formats) {
+    const formats = { ...settings.formats };
+    for (const [name, check] of Object.entries(formats)) {
+      if (typeof check === 'function' || check instanceof RegExp) {
+        continue;
+      }
+      if (
+        !isOptionsObject(check) ||
+        (check.type !== 'number' && check.type !== 'string') ||
+        typeof check.validate !== 'function'
+      ) {
+        throw new TypeError(`Invalid format ${name}`);
+      }
+      formats[name] = { ...check };
+    }
+    settings.formats = formats;
+  }
   if (typeof settings.responses === 'object') {
     const { allErrors, coerceBody, removeAdditional } = requestChecks;
     settings.responses = { ...settings.responses };

@@ -1,0 +1,305 @@
+import { expect, it } from 'vitest';
+
+import { createValidator, type ValidatorOptions } from '../../src/index.ts';
+
+const request = { method: 'post', path: '/', headers: { 'content-type': 'application/json' } };
+const root = { $ref: '#/components/schemas/Root' };
+
+async function compileBody(
+  schema: object,
+  options: ValidatorOptions = {},
+  components: object = {},
+) {
+  const content = { 'application/json': { schema: root } };
+  const post = {
+    requestBody: { required: true, content },
+    responses: { 200: { description: 'OK', content } },
+  };
+  const validator = await createValidator(
+    {
+      openapi: '3.1.0',
+      info: { title: 'Bodies', version: '1' },
+      paths: { '/': { post } },
+      components: { schemas: { Root: schema, ...components } },
+    },
+    options,
+  );
+  const match = validator.match('post', '/');
+  if (match.kind !== 'matched') {
+    throw new Error('Expected a match');
+  }
+  return {
+    request: (body: unknown) => validator.validateRequest({ ...request, body }),
+    response: (body: unknown) => validator.validateResponse(match.operation, { status: 200, body }),
+  };
+}
+
+const transformations = { coerceBody: true, removeAdditional: true };
+
+it('returns coerced primitive roots without inventing absent bodies', async () => {
+  const check = await compileBody(
+    { type: 'integer', default: 3 },
+    {
+      requests: transformations,
+      responses: transformations,
+    },
+  );
+  expect(await check.request('2')).toMatchObject({ kind: 'valid', values: { body: 2 } });
+  expect(check.response('4')).toMatchObject({ kind: 'valid', body: 4 });
+  expect(await check.request(undefined)).toMatchObject({
+    error: { issues: [{ in: 'body', path: '', code: 'required' }] },
+  });
+});
+
+it.each(['oneOf', 'anyOf'])(
+  'isolates defaults, coercion and removal across %s alternatives',
+  async (keyword) => {
+    const first = {
+      type: 'object',
+      properties: { value: { type: 'integer', minimum: 10 }, wrong: { default: true } },
+      additionalProperties: false,
+    };
+    const second = {
+      type: 'object',
+      required: ['keep'],
+      properties: { keep: { type: 'integer' }, value: { const: '2' }, right: { default: true } },
+      additionalProperties: false,
+    };
+    const check = await compileBody(
+      { [keyword]: [first, second] },
+      {
+        requests: transformations,
+        responses: transformations,
+      },
+    );
+    const input = { value: '2', keep: '3', extra: true };
+    const result = await check.request(input);
+    if (result.kind !== 'valid') {
+      throw new Error('Expected a valid request');
+    }
+    expect(result.values.body).toEqual({ value: '2', keep: 3, right: true });
+    expect(check.response(input)).toMatchObject({ kind: 'valid', body: { value: '2', keep: 3 } });
+    expect(input).toEqual({ value: '2', keep: '3', extra: true });
+  },
+);
+
+it('keeps the first successful anyOf transformation on a primitive', async () => {
+  const check = await compileBody(
+    { anyOf: [{ type: 'integer' }, { type: 'string' }] },
+    {
+      requests: transformations,
+    },
+  );
+  expect(await check.request('2')).toMatchObject({ kind: 'valid', values: { body: 2 } });
+});
+
+it('rejects two matching oneOf branches even when a discriminator points to one', async () => {
+  const check = await compileBody(
+    {
+      discriminator: { propertyName: 'kind', mapping: { cat: '#/components/schemas/Cat' } },
+      oneOf: [{ $ref: '#/components/schemas/Cat' }, { required: ['kind'] }],
+    },
+    {},
+    { Cat: { properties: { kind: { const: 'cat' } } } },
+  );
+  expect(await check.request({ kind: 'cat' })).toMatchObject({
+    error: { issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+  });
+});
+
+it('applies allOf transformations at every level of a recursive schema', async () => {
+  const check = await compileBody(
+    {
+      allOf: [
+        {
+          properties: { count: { type: 'integer', default: 1 }, next: root },
+          additionalProperties: false,
+        },
+        { required: ['count'], properties: { count: { minimum: 1 } } },
+      ],
+    },
+    { requests: transformations },
+  );
+  const input = { count: '2', next: { extra: true } };
+  const result = await check.request(input);
+  if (result.kind !== 'valid') {
+    throw new Error('Expected a valid request');
+  }
+  expect(result.values.body).toEqual({ count: 2, next: { count: 1 } });
+  expect(input).toEqual({ count: '2', next: { extra: true } });
+});
+
+it('enforces referenced access annotations and required fields in each direction', async () => {
+  const schema = {
+    required: ['a/b~', 'secret'],
+    properties: {
+      'a/b~': { $ref: '#/components/schemas/Id' },
+      secret: { allOf: [{ $ref: '#/components/schemas/Secret' }] },
+      next: root,
+    },
+  };
+  const check = await compileBody(
+    schema,
+    { responses: true },
+    {
+      Id: { type: 'integer', readOnly: true, default: 5 },
+      Secret: { type: 'string', writeOnly: true },
+    },
+  );
+  expect(await check.request({ secret: 'a' })).toMatchObject({ kind: 'valid' });
+  expect(check.response({ 'a/b~': 1 })).toMatchObject({ kind: 'valid' });
+  expect(await check.request({ secret: 'a', next: { 'a/b~': 1, secret: 'b' } })).toMatchObject({
+    error: { issues: [{ in: 'body', path: '/next/a~1b~0', code: 'readOnly' }] },
+  });
+  expect(check.response({ 'a/b~': 1, secret: 'a' })).toMatchObject({
+    error: { issues: [{ in: 'response', path: '/secret', code: 'writeOnly' }] },
+  });
+  expect(check.response({})).toMatchObject({
+    error: { issues: [{ in: 'response', path: '/a~1b~0', code: 'required' }] },
+  });
+});
+
+it.each([true, 'fast', 'full', false] as const)(
+  'checks date ranges with validateFormats set to %s',
+  async (validateFormats) => {
+    const check = await compileBody({ type: 'string', format: 'date' }, { validateFormats });
+    const result = await check.request('2026-02-31');
+    expect(result.kind).toBe(validateFormats === 'full' ? 'invalid' : 'valid');
+  },
+);
+
+it('overrides built-ins, checks numeric formats and ignores unknown names', async () => {
+  const pattern = /^local$/g;
+  pattern.lastIndex = 2;
+  const formats = {
+    email: pattern,
+    even: { type: 'number', validate: (value: number) => value % 2 === 0 },
+    short: (value: string) => value.length < 4,
+  } as const;
+  const check = await compileBody(
+    {
+      properties: {
+        name: { format: 'email' },
+        count: { format: 'even' },
+        tag: { format: 'short' },
+        other: { format: 'unknown' },
+      },
+    },
+    { formats, responses: true },
+  );
+  const input = { name: 'local', count: 4, tag: 'abc', other: 'ok' };
+  expect(await check.request(input)).toMatchObject({ kind: 'valid' });
+  expect(await check.request(input)).toMatchObject({ kind: 'valid' });
+  expect(pattern.lastIndex).toBe(2);
+  expect(check.response({ count: 3 })).toMatchObject({
+    error: { issues: [{ in: 'response', path: '/count', code: 'format' }] },
+  });
+  expect(await check.request({ tag: 'long' })).toMatchObject({
+    error: { issues: [{ in: 'body', path: '/tag', code: 'format' }] },
+  });
+});
+
+it('removes directional fields on copies without applying their defaults', async () => {
+  const check = await compileBody(
+    {
+      properties: {
+        id: { readOnly: true, default: 10 },
+        secret: { writeOnly: true },
+      },
+    },
+    { requests: transformations, responses: transformations },
+  );
+  const body = { id: 1, secret: 'hidden' };
+  const requestResult = await check.request(body);
+  const responseResult = check.response(body);
+
+  if (requestResult.kind !== 'valid' || responseResult.kind !== 'valid') {
+    throw new Error('Expected a valid request and response');
+  }
+  expect(requestResult.values.body).toEqual({ secret: 'hidden' });
+  expect(responseResult.body).toEqual({ id: 1 });
+  expect(body).toEqual({ id: 1, secret: 'hidden' });
+});
+
+it('escapes unevaluated keys and preserves evaluated properties of valid alternatives', async () => {
+  const check = await compileBody({
+    anyOf: [{ properties: { a: true } }, { properties: { b: true } }],
+    unevaluatedProperties: false,
+  });
+
+  expect(await check.request({ a: 1, b: 2 })).toMatchObject({ kind: 'valid' });
+  expect(await check.request({ a: 1, 'a/~': 2 })).toMatchObject({
+    error: { issues: [{ in: 'body', path: '/a~1~0', code: 'unevaluatedProperties' }] },
+  });
+});
+
+it('checks alternatives on property names without changing the object', async () => {
+  const check = await compileBody({
+    propertyNames: { anyOf: [{ const: 'left' }, { const: 'right' }] },
+  });
+  const result = await check.request({ left: 1 });
+  expect(result).toMatchObject({ kind: 'valid', values: { body: { left: 1 } } });
+});
+
+it('resolves external access annotations through an anchor and a reference chain', async () => {
+  const check = await compileBody(
+    {
+      properties: { id: { $ref: '#/components/schemas/Link' } },
+      required: ['id'],
+    },
+    {
+      baseUrl: 'https://example.org/api.json',
+      readDocument: async () => ({ $anchor: 'Id', type: 'integer', readOnly: true }),
+    },
+    { Link: { $ref: './id.json#Id' } },
+  );
+  expect(await check.request({})).toMatchObject({ kind: 'valid' });
+  expect(await check.request({ id: 1 })).toMatchObject({
+    error: { issues: [{ in: 'body', path: '/id', code: 'readOnly' }] },
+  });
+});
+
+it('skips custom checks when formats are disabled', async () => {
+  const check = await compileBody(
+    { type: 'string', format: 'never' },
+    { validateFormats: false, formats: { never: () => false } },
+  );
+  const result = await check.request('text');
+
+  expect(result.kind).toBe('valid');
+});
+
+it.each(['oneOf', 'anyOf'])('discards a failed %s coercion at the root', async (keyword) => {
+  const check = await compileBody(
+    { [keyword]: [{ type: 'integer', minimum: 3 }, { const: '2' }] },
+    { requests: transformations },
+  );
+  const result = await check.request('2');
+
+  expect(result).toMatchObject({ kind: 'valid', values: { body: '2' } });
+});
+
+it.each(['all', 'failing'] as const)(
+  'isolates %s removal inside nested alternatives',
+  async (removeAdditional) => {
+    const first = {
+      properties: { label: { const: 'first' } },
+      additionalProperties: { type: 'integer' },
+    };
+    const second = {
+      required: ['keep'],
+      properties: { label: { const: 'second' }, keep: { type: 'string' } },
+      additionalProperties: false,
+    };
+    const check = await compileBody(
+      { type: 'array', items: { oneOf: [first, second] } },
+      { requests: { removeAdditional } },
+    );
+    const result = await check.request([{ label: 'second', keep: 'yes', extra: 1 }]);
+
+    if (result.kind !== 'valid') {
+      throw new Error('Expected a valid request');
+    }
+    expect(result.values.body).toEqual([{ label: 'second', keep: 'yes' }]);
+  },
+);
