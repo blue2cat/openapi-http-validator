@@ -172,3 +172,50 @@ it('requires a deepObject parameter with a referenced schema and applies propert
     values: { query: { filter: { count: 2, label: 'new' } } },
   });
 });
+
+const delimitedParameters = [
+  { in: 'query', name: 'spaces', style: 'spaceDelimited', schema: strings },
+  { in: 'query', name: 'pipes', style: 'pipeDelimited', schema: strings },
+  { in: 'query', name: 'filter', style: 'pipeDelimited', schema: filter },
+  { in: 'query', name: 'ids', style: 'spaceDelimited', explode: true, schema: strings },
+];
+const delimitedGet = { parameters: delimitedParameters, responses };
+const delimited = await createValidator({ ...spec, paths: { '/': { get: delimitedGet } } });
+
+it('splits delimited query collections before decoding their items', async () => {
+  const query = 'spaces=a%20b+c%2Bd%2520&pipes=a%7Cb|c+d&filter=count|2|label|a%7Cb&ids=a+b&ids=c';
+  const result = await delimited.validateRequest({ ...request, query });
+
+  expect(result).toMatchObject({
+    kind: 'valid',
+    values: {
+      query: {
+        spaces: ['a', 'b', 'c+d%20'],
+        pipes: ['a|b', 'c d'],
+        filter: { count: 2, label: 'a|b' },
+        ids: ['a b', 'c'],
+      },
+    },
+  });
+});
+
+it.each([
+  ['pipes=a&pipes=b', '/pipes', 'type'],
+  ['filter=count|1|label', '/filter', 'type'],
+  ['spaces=a%20!', '/spaces', 'reserved_character'],
+  ['pipes=', '/pipes', 'empty_value'],
+])('rejects invalid delimited input %s', async (query, path, code) => {
+  const result = await delimited.validateRequest({ ...request, query });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'query', path, code }] },
+  });
+});
+
+it('rejects a delimited scalar at startup', async () => {
+  const parameter = { in: 'query', name: 'id', style: 'pipeDelimited', schema: { type: 'string' } };
+  const get = { parameters: [parameter], responses };
+
+  await expect(createValidator({ ...spec, paths: { '/': { get } } })).rejects.toThrow(TypeError);
+});

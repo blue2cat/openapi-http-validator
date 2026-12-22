@@ -6,7 +6,7 @@ import { parseParameterObject } from './parameter-object.ts';
 import { collectSchemaIssues } from './validation.ts';
 
 export interface QueryCheck {
-  readonly style: 'form' | 'deepObject';
+  readonly style: 'form' | 'deepObject' | 'spaceDelimited' | 'pipeDelimited';
   readonly kind: 'scalar' | 'array' | 'object';
   readonly properties: ReadonlySet<string>;
   readonly additional: boolean;
@@ -201,7 +201,7 @@ function parseValues(check: QueryCheck, values: string[]): Parsed {
   }
   const delimited = !check.explode && check.kind !== 'scalar';
   const [first = ''] = values;
-  const parts = delimited ? first.split(',') : values;
+  const parts = delimited ? splitValues(first, check.style) : values;
   if (!check.allowReserved && parts.some((part) => reserved.test(part))) {
     return { ok: false, code: 'reserved_character' };
   }
@@ -215,4 +215,17 @@ function parseValues(check: QueryCheck, values: string[]): Parsed {
   }
 
   return parseParameterObject(items);
+}
+
+function splitValues(raw: string, style: QueryCheck['style']): string[] {
+  switch (style) {
+    case 'spaceDelimited':
+      return raw.split(/%20|[+ ]/);
+    case 'pipeDelimited':
+      return raw.split('|');
+    case 'form':
+    case 'deepObject':
+    default:
+      return raw.split(',');
+  }
 }
