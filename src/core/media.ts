@@ -2,6 +2,7 @@ import type { ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { SchemaEntry } from './documents.ts';
 import type { Content } from './operations.ts';
+import type { HeaderValues } from './types.ts';
 
 interface MediaType {
   type: string;
@@ -19,7 +20,7 @@ interface Match {
   validate: ValidateFunction | undefined;
 }
 
-type MatchMedia = (header: unknown) => Match | undefined;
+type MatchMedia = (header: HeaderValues[string]) => Match | undefined;
 
 export function compileMedia(
   content: Content | undefined,
@@ -51,7 +52,11 @@ export function compileMedia(
   );
 
   return function matchMedia(header) {
-    const actual = parseMediaType(header);
+    if (header === undefined || (typeof header !== 'string' && header.length !== 1)) {
+      return undefined;
+    }
+    const line = typeof header === 'string' ? header : header[0];
+    const actual = parseMediaType(line);
     if (!actual || actual.type.includes('*')) {
       return undefined;
     }
@@ -94,6 +99,19 @@ function hasParameters(actual: Map<string, string>, required: Map<string, string
   return true;
 }
 
+export function parseParameterMediaType(name: string): string {
+  const parsed = parseMediaType(name);
+  if (!parsed) {
+    throw new TypeError(`Invalid parameter media type ${name}`);
+  }
+  for (const key of parsed.parameters.keys()) {
+    if (key !== 'charset') {
+      throw new TypeError(`Unsupported media type parameter in ${name}`);
+    }
+  }
+  return parsed.type;
+}
+
 const token = /[a-z0-9!#$%&'*+.^_`|~-]+/.source;
 const optionalWhitespace = /[ \t]*/.source;
 const separator = `${optionalWhitespace};${optionalWhitespace}`;
@@ -107,7 +125,7 @@ const parameterPattern = new RegExp(
   'i',
 );
 
-function parseMediaType(value: unknown): MediaType | undefined {
+function parseMediaType(value: string | undefined): MediaType | undefined {
   if (typeof value !== 'string') {
     return undefined;
   }

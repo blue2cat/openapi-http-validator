@@ -48,7 +48,7 @@ try {
 | `message` | `string`        | Human-readable explanation. The wording may change in any release                            |
 
 `in` is `method` for an undocumented method (405) and `response` for a problem
-in the response body or status selection. Response header issues use `header`
+in the response body, status or media type. Response header issues use `header`
 and a lower-case header name in the pointer.
 
 ::: tip

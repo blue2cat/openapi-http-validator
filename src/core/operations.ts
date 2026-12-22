@@ -19,7 +19,7 @@ interface MediaType {
   readonly schema: SchemaEntry | undefined;
 }
 
-interface Parameter extends MediaType {
+export interface Parameter extends MediaType {
   readonly content: Content;
 }
 

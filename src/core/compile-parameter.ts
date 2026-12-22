@@ -1,12 +1,11 @@
 import { type Documents, formatLocation, isList, isRecord, type Located } from './documents.ts';
 import { appendPointer } from './json-pointer.ts';
-import type { OperationDeclarations } from './operations.ts';
+import { parseParameterMediaType } from './media.ts';
+import type { Parameter } from './operations.ts';
 import type { ParameterCheck } from './parameter-value.ts';
 import { createCompiler, isJson } from './validation.ts';
 
-type CompileParameter = (
-  parameter: OperationDeclarations['parameters'][number],
-) => ParameterCheck & ParameterShape;
+type CompileParameter = (parameter: Parameter) => ParameterCheck & ParameterShape;
 
 export function createParameterCompiler(
   documents: Documents,
@@ -24,7 +23,7 @@ export function createParameterCompiler(
     definition,
     schema,
     content,
-  }: OperationDeclarations['parameters'][number]): ParameterCheck & ParameterShape {
+  }: Parameter): ParameterCheck & ParameterShape {
     const required = definition.in === 'path' || definition.required === true;
     if (definition.content === undefined) {
       if (!schema) {
@@ -51,20 +50,6 @@ export function createParameterCompiler(
     // Content occupies one field even when the decoded value is an array or object.
     return { kind: 'scalar', properties: new Set(), additional: false, required, validate, json };
   };
-}
-
-function parseParameterMediaType(name: string): string {
-  const [essence = '', ...parameters] = name.split(';');
-  for (const parameter of parameters) {
-    const [key = ''] = parameter.split('=', 1);
-    const normalizedKey = key.trim().toLowerCase();
-    if (normalizedKey !== 'charset') {
-      throw new TypeError(`Unsupported media type parameter in ${name}`);
-    }
-  }
-
-  const trimmed = essence.trim();
-  return trimmed.toLowerCase();
 }
 
 interface ParameterShape {

@@ -2,7 +2,7 @@ import { createParameterCompiler } from './compile-parameter.ts';
 import type { Documents } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { compileMedia } from './media.ts';
-import type { Content, OperationDeclarations } from './operations.ts';
+import type { Content, OperationDeclarations, Parameter } from './operations.ts';
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
 import type { HeaderValues, HttpResponse, ResponseResult, ValidatorOptions } from './types.ts';
 import { createCompiler, collectSchemaIssues, normalizeHeaders } from './validation.ts';
@@ -38,15 +38,7 @@ export function compileResponses(
   return function prepare({ operation, responses }) {
     const checks = new Map<string, ResponseCheck>();
     for (const [status, response] of responses) {
-      const headers = new Map<string, PathOrHeaderCheck>();
-      for (const [name, header] of response.headers) {
-        const { style, explode } = header.definition;
-        if (style !== undefined && style !== 'simple') {
-          throw new TypeError('Only simple response headers are supported');
-        }
-        const check = compileHeader(header);
-        headers.set(name, { ...check, style: 'simple', explode: explode === true });
-      }
+      const headers = compileHeaders(response.headers, compileHeader);
       checks.set(status, {
         headers,
         hasContent: response.content.size > 0,
@@ -59,13 +51,28 @@ export function compileResponses(
   };
 }
 
+function compileHeaders(
+  declarations: ReadonlyMap<string, Parameter>,
+  compileHeader: ReturnType<typeof createParameterCompiler>,
+): ReadonlyMap<string, PathOrHeaderCheck> {
+  const headers = new Map<string, PathOrHeaderCheck>();
+  for (const [name, header] of declarations) {
+    const { style, explode } = header.definition;
+    if (style !== undefined && style !== 'simple') {
+      throw new TypeError('Only simple response headers are supported');
+    }
+    const check = compileHeader(header);
+    headers.set(name, { ...check, style: 'simple', explode: explode === true });
+  }
+  return headers;
+}
+
 function compileResponse(
   checks: ReadonlyMap<string, ResponseCheck>,
   { method, allErrors }: { method: string; allErrors: boolean },
 ): ValidateResponse {
   return function validateResponse(response) {
-    const status = String(response.status);
-    const check = checks.get(status) ?? checks.get(status[0] + 'XX') ?? checks.get('default');
+    const check = matchResponse(checks, response.status);
     const issues: ValidationIssue[] = [];
     if (!check) {
       return invalid(issues, 'no_response_schema');
@@ -89,6 +96,17 @@ function compileResponse(
     }
     return validateBody(check, { headers, body: response.body }, issues);
   };
+}
+
+function matchResponse(
+  checks: ReadonlyMap<string, ResponseCheck>,
+  status: number,
+): ResponseCheck | undefined {
+  if (!Number.isInteger(status) || status < 100 || status > 599) {
+    return undefined;
+  }
+  const exact = String(status);
+  return checks.get(exact) ?? checks.get(exact[0] + 'XX') ?? checks.get('default');
 }
 
 function resolveFallback(content: Content): string | undefined {

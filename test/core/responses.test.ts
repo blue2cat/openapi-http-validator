@@ -44,6 +44,17 @@ it('selects exact status before range before default, including application erro
   expect(validate({ status: 404, body: false })).toMatchObject(failure('unexpected_body'));
 });
 
+it('rejects invalid status codes before matching a range or default', async () => {
+  const validate = await compile({
+    '2XX': { description: 'Success' },
+    default: { description: 'Other' },
+  });
+
+  for (const status of [20, 99, 200.5, 600, 2000, NaN]) {
+    expect(validate({ status })).toMatchObject(failure('no_response_schema'));
+  }
+});
+
 it('requires a declared status even without a body', async () => {
   const validate = await compile({ 200: { description: 'OK' } });
 
@@ -53,6 +64,7 @@ it('requires a declared status even without a body', async () => {
 
 it.each([
   ['head', 200],
+  ['get', 103],
   ['get', 204],
   ['get', 304],
   ['get', 205],
@@ -159,3 +171,27 @@ it('rejects ambiguous duplicate declarations at startup even for unused statuses
     compile({ 200: { description: 'OK' }, 503: { description: 'Busy', content } }),
   ).rejects.toThrow(TypeError);
 });
+
+it('accepts one Content-Type line and rejects repeated lines across name casing', async () => {
+  const validate = await compile({ 200: { description: 'OK', content: json } });
+  const headers = { 'Content-Type': ['application/json'] };
+  const repeated = { ...headers, 'content-type': 'application/json' };
+
+  const single = validate({ status: 200, headers, body: 1 });
+  const duplicate = validate({ status: 200, headers: repeated, body: 1 });
+
+  expect(single).toMatchObject({
+    kind: 'valid',
+    headers: { 'content-type': ['application/json'] },
+  });
+  expect(duplicate).toMatchObject(failure('no_response_schema'));
+});
+
+it.each(['application/json; charset', 'text/plain; charset=utf-8; Charset=utf-8'])(
+  'rejects malformed response header content %s at startup',
+  async (type) => {
+    const headers = { 'X-Info': { content: { [type]: {} } } };
+
+    await expect(compile({ 200: { description: 'OK', headers } })).rejects.toThrow(TypeError);
+  },
+);

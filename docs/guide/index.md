@@ -127,7 +127,8 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   coercing JSON types. For example, `?filter=%7B%22id%22%3A2%7D` supplies
   `{"id":2}`. Invalid JSON produces `malformed_json`. Use `text/plain` for a
   single text value with ordinary parameter coercion. Other parameter media
-  types reject at startup.
+  types reject at startup. These declarations allow one optional `charset`
+  parameter. Malformed or repeated parameters reject at startup.
 
   Simple arrays use commas (`red,blue`). Simple objects use alternating keys
   and values (`size,2,color,red`) or, with `explode: true`, pairs
@@ -316,7 +317,10 @@ Setting `security: false` bypasses security checks. Security runs even with
 
 ## Request bodies
 
-A present body requires a concrete `Content-Type`, even for a single declared
+For requests and responses, supply one `Content-Type` line as a string or a
+one-element array. Multiple lines count as repeated even across name casing.
+
+A present request body requires a concrete `Content-Type`, even for a single declared
 media type. If the operation declares a request body, a supplied header must
 match even when the body is empty. An absent body without a header is fine
 unless the body is required, in which case validation returns 400 with
@@ -366,8 +370,9 @@ not decode bytes or serialize dates. The adapters currently handle buffered
 JSON responses. Express checks `res.json()` and passes only `Content-Type`
 to the core, so use the core directly to check other Express response headers.
 
-The core selects the exact status, then its range (such as `5XX`), then
-`default`. It checks application errors too. An undeclared status fails with
+The status must be an integer from 100 through 599. The core selects the
+exact status, then its range (such as `5XX`), then
+`default`. It checks application errors too. An invalid or undeclared status fails with
 `no_response_schema`, even for an empty response.
 
 - Declared response headers use case-insensitive names and the same simple
