@@ -4,7 +4,7 @@ import { decodeCookie, parseCookieFields } from '../cookies.ts';
 import type { ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import { parseParameterObject } from './parameter-object.ts';
-import type { HttpRequest } from './types.ts';
+import type { HeaderValues, HttpRequest } from './types.ts';
 import { collectSchemaIssues } from './validation.ts';
 
 export interface FieldCheck {
@@ -36,7 +36,7 @@ export function compileQuery(
 
 type ValidateCookies = (
   cookies: HttpRequest['cookies'],
-  header: unknown,
+  header: HeaderValues[string],
   issues: ValidationIssue[],
 ) => Record<string, unknown>;
 
@@ -54,7 +54,8 @@ export function compileCookies(
     allErrors,
   });
   return (cookies, header, issues) => {
-    const raw = parseCookieFields(header);
+    const combined = typeof header === 'string' ? header : header?.join('; ');
+    const raw = parseCookieFields(combined);
     const fields: Fields = new Map();
     for (const [name, value] of Object.entries(cookies ?? {})) {
       const values = raw.get(name);
@@ -126,7 +127,10 @@ function compileFields(
         inputs.set(name, fields);
         continue;
       }
-      if (options.allowUnknown || isCredential) {
+      // A passthrough field must never supply a declared object's validated value.
+      const allowPassthrough = options.allowUnknown || isCredential;
+      const shadowsObject = allowPassthrough && checks.has(field);
+      if (allowPassthrough && !shadowsObject) {
         const value = location === 'cookie' ? values[0] : values.at(-1);
         parameters.set(field, decodeValue(value ?? ''));
         continue;
@@ -134,8 +138,10 @@ function compileFields(
       issues.push({
         in: location,
         path: appendPointer('', field),
-        code: 'unknown_parameter',
-        message: 'Undeclared query parameter',
+        code: shadowsObject ? 'type' : 'unknown_parameter',
+        message: shadowsObject
+          ? 'Expected separate object properties'
+          : 'Undeclared query parameter',
       });
       if (!options.allErrors) {
         return {};

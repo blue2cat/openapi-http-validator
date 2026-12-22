@@ -219,3 +219,14 @@ it('rejects a delimited scalar at startup', async () => {
 
   await expect(createValidator({ ...spec, paths: { '/': { get } } })).rejects.toThrow(TypeError);
 });
+
+it('keeps unknown fields from supplying an unchecked exploded object', async () => {
+  const requests = { allowUnknownQueryParameters: true };
+  const permissive = await createValidator(spec, { requests });
+  const result = await permissive.validateRequest({ ...request, query: 'search=raw' });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'query', path: '/search', code: 'type' }] },
+  });
+});
