@@ -55,11 +55,15 @@ export const schemaCases: readonly Case[] = [
       status: 201,
       body: polyObject,
     },
-    expect: {
-      status: 201,
-      body: polyObject,
-      validated: {
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches match. EOV selects a branch by discriminator.',
+      eov: {
+        status: 201,
         body: polyObject,
+        validated: {
+          body: polyObject,
+        },
       },
     },
   },
@@ -243,7 +247,18 @@ export const schemaCases: readonly Case[] = [
       url: '/v1/discriminator_implied',
       json: { pet_type: 'DogObject', hunts: true, age: 3 },
     },
-    expect: { status: 400, issues: [{ in: 'body', path: '/bark', code: 'required' }] },
+    expect: {
+      status: 400,
+      issues: [
+        { in: 'body', path: '/bark', code: 'required' },
+        { in: 'body', path: '/pet_type', code: 'enum' },
+        { in: 'body', path: '', code: 'oneOf' },
+      ],
+    },
+    differs: {
+      reason: 'Neither branch matches. EOV reports only the selected branch’s missing field.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/bark', code: 'required' }] },
+    },
   },
   {
     id: 'schema.implicit-invalid',
@@ -254,7 +269,11 @@ export const schemaCases: readonly Case[] = [
       url: '/v1/discriminator_implied',
       json: { pet_type: 'dog', bark: true, breed: 'Dingo' },
     },
-    expect: { status: 400, issues: [{ in: 'body', path: '/pet_type', code: 'discriminator' }] },
+    expect: { status: 200, validated: { body: { pet_type: 'dog', bark: true, breed: 'Dingo' } } },
+    differs: {
+      reason: 'The DogObject enum accepts this value. EOV requires a discriminator mapping.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/pet_type', code: 'discriminator' }] },
+    },
   },
   {
     id: 'schema.mapped-invalid',
@@ -265,7 +284,14 @@ export const schemaCases: readonly Case[] = [
       url: '/v1/pets',
       json: { pet_type: 'DogObject', bark: true, breed: 'Dingo' },
     },
-    expect: { status: 400, issues: [{ in: 'body', path: '/pet_type', code: 'discriminator' }] },
+    expect: {
+      status: 200,
+      validated: { body: { pet_type: 'DogObject', bark: true, breed: 'Dingo' } },
+    },
+    differs: {
+      reason: 'The DogObject enum accepts this value. EOV requires a discriminator mapping.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/pet_type', code: 'discriminator' }] },
+    },
   },
   {
     id: 'schema.mapped-dog',
@@ -318,7 +344,11 @@ export const schemaCases: readonly Case[] = [
       url: '/v1/pets_all',
       json: { pet_type: 'dog', bark: true, breed: 'Dingo' },
     },
-    expect: { status: 400, issues: [{ in: 'body', path: '/pet_type', code: 'discriminator' }] },
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches match. EOV rejects the unmapped discriminator.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/pet_type', code: 'discriminator' }] },
+    },
   },
   {
     id: 'schema.all-dog',
@@ -329,7 +359,11 @@ export const schemaCases: readonly Case[] = [
       url: '/v1/pets_all',
       json: { pet_type: 'Dog', bark: true, breed: 'Dingo' },
     },
-    expect: { status: 200, validated: { body: { pet_type: 'Dog', bark: true, breed: 'Dingo' } } },
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches match. EOV selects a branch by discriminator.',
+      eov: { status: 200, validated: { body: { pet_type: 'Dog', bark: true, breed: 'Dingo' } } },
+    },
   },
   {
     id: 'schema.all-cat',
@@ -340,7 +374,11 @@ export const schemaCases: readonly Case[] = [
       url: '/v1/pets_all',
       json: { pet_type: 'Cat', hunts: true, age: 3 },
     },
-    expect: { status: 200, validated: { body: { pet_type: 'Cat', hunts: true, age: 3 } } },
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches match. EOV selects a branch by discriminator.',
+      eov: { status: 200, validated: { body: { pet_type: 'Cat', hunts: true, age: 3 } } },
+    },
   },
   {
     id: 'schema.create-screen',
@@ -470,7 +508,39 @@ export const schemaCases: readonly Case[] = [
         ],
       },
     },
-    expect: { status: 400, issues: [{ in: 'body', path: '/operations/0', code: 'discriminator' }] },
+    expect: {
+      status: 400,
+      issues: [
+        { in: 'body', path: '/operations/0', code: 'oneOf' },
+        { in: 'body', path: '/operations/0/data/key', code: 'additionalProperties' },
+        { in: 'body', path: '/operations/0/data/key', code: 'additionalProperties' },
+        { in: 'body', path: '/operations/0/data/step', code: 'additionalProperties' },
+        { in: 'body', path: '/operations/0/data/step', code: 'additionalProperties' },
+        {
+          in: 'body',
+          path: '/operations/0/data/titleTranslationKey',
+          code: 'additionalProperties',
+        },
+        {
+          in: 'body',
+          path: '/operations/0/data/titleTranslationKey',
+          code: 'additionalProperties',
+        },
+        { in: 'body', path: '/operations/0/data/type', code: 'additionalProperties' },
+        { in: 'body', path: '/operations/0/data/type', code: 'additionalProperties' },
+        { in: 'body', path: '/operations/0/data/uiElementType', code: 'required' },
+        { in: 'body', path: '/operations/0/data/valueType', code: 'required' },
+        { in: 'body', path: '/operations/0/type', code: 'enum' },
+        { in: 'body', path: '/operations/0/type', code: 'enum' },
+        { in: 'body', path: '/operations/0/type', code: 'enum' },
+        { in: 'body', path: '/operations/0/type', code: 'enum' },
+      ],
+    },
+    differs: {
+      reason:
+        'With allErrors, every failing branch contributes issues. EOV uses the discriminator to skip branches.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/operations/0', code: 'discriminator' }] },
+    },
   },
   {
     id: 'schema.missing-screen-fields',
@@ -486,10 +556,31 @@ export const schemaCases: readonly Case[] = [
     expect: {
       status: 400,
       issues: [
+        { in: 'body', path: '/operations/0', code: 'oneOf' },
+        { in: 'body', path: '/operations/0/data/key', code: 'additionalProperties' },
+        { in: 'body', path: '/operations/0/data/key', code: 'additionalProperties' },
+        { in: 'body', path: '/operations/0/data/uiElementType', code: 'required' },
+        { in: 'body', path: '/operations/0/data/valueType', code: 'required' },
+        { in: 'body', path: '/operations/0/data/step', code: 'required' },
+        { in: 'body', path: '/operations/0/data/titleTranslationKey', code: 'required' },
         { in: 'body', path: '/operations/0/data/titleTranslationKey', code: 'required' },
         { in: 'body', path: '/operations/0/data/type', code: 'required' },
-        { in: 'body', path: '/operations/0/data/step', code: 'required' },
+        { in: 'body', path: '/operations/0/type', code: 'enum' },
+        { in: 'body', path: '/operations/0/type', code: 'enum' },
+        { in: 'body', path: '/operations/0/type', code: 'enum' },
       ],
+    },
+    differs: {
+      reason:
+        'With allErrors, every failing branch contributes issues. EOV uses the discriminator to skip branches.',
+      eov: {
+        status: 400,
+        issues: [
+          { in: 'body', path: '/operations/0/data/titleTranslationKey', code: 'required' },
+          { in: 'body', path: '/operations/0/data/type', code: 'required' },
+          { in: 'body', path: '/operations/0/data/step', code: 'required' },
+        ],
+      },
     },
   },
   {

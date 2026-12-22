@@ -1,5 +1,12 @@
 import type { Case } from './types.ts';
 
+const nestedProduct = {
+  name: 'some name',
+  price: 10.99,
+  password: 'password_value',
+  reviews: [{ rating: 5, review_password: 'review_password_value' }],
+};
+
 export const accessCases: readonly Case[] = [
   {
     id: 'access.any-of-omit-id',
@@ -13,28 +20,58 @@ export const accessCases: readonly Case[] = [
     from: 'oneof.readonly.spec.ts › one.of readonly › post type oneOf (without readonly id) should pass',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'A' } },
-    expect: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    expect: {
+      status: 400,
+      issues: [
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '', code: 'oneOf' },
+      ],
+    },
+    differs: {
+      reason: 'Neither branch accepts A. EOV reports the unmapped discriminator.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    },
   },
   {
     id: 'access.one-of-omit-id',
     from: 'oneof.readonly.spec.ts › one.of readonly › post type oneOf (without readonly id) should pass (2)',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'C' } },
-    expect: { status: 200, validated: { body: { type: 'C' } } },
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches accept C. EOV uses the discriminator to select just one.',
+      eov: { status: 200, validated: { body: { type: 'C' } } },
+    },
   },
   {
     id: 'access.omit-only-required',
     from: 'oneof.readonly.spec.ts › one.of readonly › post type anyof without providing the single required readonly property should pass',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'C' } },
-    expect: { status: 200, validated: { body: { type: 'C' } } },
+    expect: { status: 400, issues: [{ in: 'body', path: '', code: 'oneOf' }] },
+    differs: {
+      reason: 'Both branches accept C. EOV uses the discriminator to select just one.',
+      eov: { status: 200, validated: { body: { type: 'C' } } },
+    },
   },
   {
     id: 'access.invalid-discriminator',
     from: 'oneof.readonly.spec.ts › one.of readonly › should fail if posting anyof with bad discriminator',
     spec: 'eov/oneof.readonly.yaml',
     request: { method: 'POST', url: '/v1/one_of', json: { type: 'A' } },
-    expect: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    expect: {
+      status: 400,
+      issues: [
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '/type', code: 'enum' },
+        { in: 'body', path: '', code: 'oneOf' },
+      ],
+    },
+    differs: {
+      reason: 'Neither branch accepts A. EOV reports the unmapped discriminator.',
+      eov: { status: 400, issues: [{ in: 'body', path: '/type', code: 'discriminator' }] },
+    },
   },
   {
     id: 'access.strip-read-only',
@@ -598,23 +635,20 @@ export const accessCases: readonly Case[] = [
     request: {
       method: 'POST',
       url: '/v1/products/nested',
-      json: {
-        name: 'some name',
-        price: 10.99,
-        password: 'password_value',
-        reviews: [{ rating: 5, review_password: 'review_password_value' }],
-      },
+      json: nestedProduct,
     },
     expect: {
       status: 500,
-      issues: [{ in: 'response', path: '/reviews/0/role_x', code: 'writeOnly' }],
-      validated: {
-        body: {
-          name: 'some name',
-          price: 10.99,
-          password: 'password_value',
-          reviews: [{ rating: 5, review_password: 'review_password_value' }],
-        },
+      issues: [{ in: 'response', path: '/password', code: 'writeOnly' }],
+      validated: { body: nestedProduct },
+    },
+    differs: {
+      reason:
+        'The core checks forbidden keys before descending into reviews. EOV visits reviews first.',
+      eov: {
+        status: 500,
+        issues: [{ in: 'response', path: '/reviews/0/role_x', code: 'writeOnly' }],
+        validated: { body: nestedProduct },
       },
     },
     respond: {

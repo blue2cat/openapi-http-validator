@@ -103,7 +103,8 @@ export interface ResponseOptions {
 }
 
 /**
- * Which properties to remove from a body instead of rejecting it:
+ * Every enabled mode removes read-only request fields and write-only response fields.
+ * The mode also controls removal of undeclared properties.
  * - `false` (default): none.
  * - `true`: undeclared ones, where the schema sets `additionalProperties: false`.
  * - `'failing'`: also those that fail an `additionalProperties` schema.

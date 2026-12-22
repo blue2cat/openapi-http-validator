@@ -38,6 +38,8 @@ export function compileRequests(
   const policy = {
     useDefaults: true,
     allErrors: settings.allErrors ?? false,
+    forbidden: 'readOnly' as const,
+    formats: options.formats,
     validateFormats: options.validateFormats !== false,
     mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
   };
