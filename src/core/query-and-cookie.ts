@@ -1,11 +1,13 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
+import { decodeCookie, parseCookieFields } from '../cookies.ts';
 import type { ValidationIssue } from './errors.ts';
 import { appendPointer } from './json-pointer.ts';
 import { parseParameterObject } from './parameter-object.ts';
+import type { HeaderValues, HttpRequest } from './types.ts';
 import { collectSchemaIssues } from './validation.ts';
 
-export interface QueryCheck {
+export interface FieldCheck {
   readonly style: 'form' | 'deepObject' | 'spaceDelimited' | 'pipeDelimited';
   readonly kind: 'scalar' | 'array' | 'object';
   readonly properties: ReadonlySet<string>;
@@ -24,10 +26,58 @@ type ValidateQuery = (
 ) => Record<string, unknown>;
 
 export function compileQuery(
-  checks: ReadonlyMap<string, QueryCheck>,
+  checks: ReadonlyMap<string, FieldCheck>,
   apiKeys: ReadonlySet<string>,
   options: { allowUnknown: boolean; allErrors: boolean },
 ): ValidateQuery {
+  const validate = compileFields(checks, apiKeys, { ...options, location: 'query' });
+  return (raw = '', issues) => validate(parseFields(raw), issues);
+}
+
+type ValidateCookies = (
+  cookies: HttpRequest['cookies'],
+  header: HeaderValues[string],
+  issues: ValidationIssue[],
+) => Record<string, unknown>;
+
+export function compileCookies(
+  checks: ReadonlyMap<string, FieldCheck>,
+  apiKeys: ReadonlySet<string>,
+  allErrors: boolean,
+): ValidateCookies {
+  if (!checks.size) {
+    return (cookies) => ({ ...cookies });
+  }
+  const validate = compileFields(checks, apiKeys, {
+    location: 'cookie',
+    allowUnknown: true,
+    allErrors,
+  });
+  return (cookies, header, issues) => {
+    const combined = typeof header === 'string' ? header : header?.join('; ');
+    const raw = parseCookieFields(combined);
+    const fields: Fields = new Map();
+    for (const [name, value] of Object.entries(cookies ?? {})) {
+      const values = raw.get(name);
+      const first = values?.[0];
+      // Framework values (including verified signed cookies) take precedence.
+      if (values && first !== undefined && decodeCookie(first) === value) {
+        fields.set(name, values);
+      } else if (typeof value === 'string') {
+        fields.set(name, [value.replaceAll('%', '%25')]);
+      }
+    }
+    return validate(fields, issues);
+  };
+}
+
+function compileFields(
+  checks: ReadonlyMap<string, FieldCheck>,
+  apiKeys: ReadonlySet<string>,
+  options: { location: 'query' | 'cookie'; allowUnknown: boolean; allErrors: boolean },
+): (input: Fields, issues: ValidationIssue[]) => Record<string, unknown> {
+  const { location } = options;
+  const decodeValue = location === 'cookie' ? decodeCookie : decode;
   const owners = new Map<string, string>();
   let additionalOwner: string | undefined;
   for (const [name, check] of checks) {
@@ -38,27 +88,27 @@ export function compileQuery(
     const fields = exploded ? check.properties : [name];
     for (const field of fields) {
       if (owners.has(field)) {
-        throw new TypeError(`Ambiguous query field ${field}`);
+        throw new TypeError(`Ambiguous ${location} field ${field}`);
       }
       owners.set(field, name);
     }
     if (exploded && check.additional) {
       if (additionalOwner !== undefined) {
-        throw new TypeError('Multiple query objects accept additional properties');
+        throw new TypeError('Multiple parameter objects accept additional properties');
       }
       additionalOwner = name;
     }
   }
 
-  return function validateQuery(raw = '', issues) {
+  return function validateFields(input, issues) {
     const parameters = new Map<string, unknown>();
     const inputs = new Map<string, Fields>();
-    for (const [field, values] of parseFields(raw)) {
+    for (const [field, values] of input) {
       const exact = owners.get(field);
       const isCredential = apiKeys.has(field);
       if (exact === undefined && checks.get(field)?.style === 'deepObject') {
         issues.push({
-          in: 'query',
+          in: location,
           path: appendPointer('', field),
           code: 'type',
           message: 'Expected a bracketed query property',
@@ -77,15 +127,21 @@ export function compileQuery(
         inputs.set(name, fields);
         continue;
       }
-      if (options.allowUnknown || isCredential) {
-        parameters.set(field, decode(values.at(-1) ?? ''));
+      // A passthrough field must never supply a declared object's validated value.
+      const allowPassthrough = options.allowUnknown || isCredential;
+      const shadowsObject = allowPassthrough && checks.has(field);
+      if (allowPassthrough && !shadowsObject) {
+        const value = location === 'cookie' ? values[0] : values.at(-1);
+        parameters.set(field, decodeValue(value ?? ''));
         continue;
       }
       issues.push({
-        in: 'query',
+        in: location,
         path: appendPointer('', field),
-        code: 'unknown_parameter',
-        message: 'Undeclared query parameter',
+        code: shadowsObject ? 'type' : 'unknown_parameter',
+        message: shadowsObject
+          ? 'Expected separate object properties'
+          : 'Undeclared query parameter',
       });
       if (!options.allErrors) {
         return {};
@@ -98,13 +154,13 @@ export function compileQuery(
         continue;
       }
       const pointer = appendPointer('', name);
-      const parsed = fields && parseParameter(check, fields);
+      const parsed = fields && parseParameter(check, fields, decodeValue);
       if (parsed && !parsed.ok) {
         issues.push({
-          in: 'query',
+          in: location,
           path: pointer,
           code: parsed.code,
-          message: 'Invalid query parameter',
+          message: 'Invalid parameter',
         });
       } else {
         const parameter = { value: parsed?.value };
@@ -112,7 +168,7 @@ export function compileQuery(
           parameters.set(name, parameter.value);
           continue;
         }
-        collectSchemaIssues(issues, check.validate, 'query', pointer);
+        collectSchemaIssues(issues, check.validate, location, pointer);
       }
       if (!options.allErrors) {
         return {};
@@ -123,7 +179,7 @@ export function compileQuery(
 }
 
 function matchDeepField(
-  checks: ReadonlyMap<string, QueryCheck>,
+  checks: ReadonlyMap<string, FieldCheck>,
   field: string,
 ): { name: string; property: string } | undefined {
   if (!field.endsWith(']')) {
@@ -174,11 +230,15 @@ type Parsed =
 
 const reserved = /[:/?#[\]@!$&'()*,;=]/;
 
-function parseParameter(check: QueryCheck, fields: Fields): Parsed {
+function parseParameter(
+  check: FieldCheck,
+  fields: Fields,
+  decodeValue: (raw: string) => string,
+): Parsed {
   if (check.kind === 'object' && check.explode) {
     const properties = new Map<string, unknown>();
     for (const [field, values] of fields) {
-      const parsed = parseValues(check, values);
+      const parsed = parseValues(check, values, decodeValue);
       if (!parsed.ok) {
         return parsed;
       }
@@ -188,10 +248,14 @@ function parseParameter(check: QueryCheck, fields: Fields): Parsed {
   }
 
   const [values = []] = fields.values();
-  return parseValues(check, values);
+  return parseValues(check, values, decodeValue);
 }
 
-function parseValues(check: QueryCheck, values: string[]): Parsed {
+function parseValues(
+  check: FieldCheck,
+  values: string[],
+  decodeValue: (raw: string) => string,
+): Parsed {
   const repeated = check.kind === 'array' && check.explode;
   if (values.length > 1 && !repeated) {
     return { ok: false, code: 'type' };
@@ -206,7 +270,7 @@ function parseValues(check: QueryCheck, values: string[]): Parsed {
     return { ok: false, code: 'reserved_character' };
   }
 
-  const items = parts.map(decode);
+  const items = parts.map(decodeValue);
   if (check.kind === 'array') {
     return { ok: true, value: items };
   }
@@ -217,7 +281,7 @@ function parseValues(check: QueryCheck, values: string[]): Parsed {
   return parseParameterObject(items);
 }
 
-function splitValues(raw: string, style: QueryCheck['style']): string[] {
+function splitValues(raw: string, style: FieldCheck['style']): string[] {
   switch (style) {
     case 'spaceDelimited':
       return raw.split(/%20|[+ ]/);
