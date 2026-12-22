@@ -1,7 +1,7 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { SchemaEntry } from './documents.ts';
-import type { OperationDeclarations } from './operations.ts';
+import type { Content } from './operations.ts';
 
 interface MediaType {
   type: string;
@@ -21,15 +21,15 @@ interface Match {
 
 type MatchMedia = (header: unknown) => Match | undefined;
 
-export function compileRequestMedia(
-  body: OperationDeclarations['requestBody'],
+export function compileMedia(
+  content: Content | undefined,
   compile: (schema: SchemaEntry) => ValidateFunction,
 ): MatchMedia {
   const declarations: Declaration[] = [];
-  for (const [name, media] of body?.content ?? []) {
+  for (const [name, media] of content ?? []) {
     const parsed = parseMediaType(name);
     if (!parsed) {
-      throw new TypeError(`Invalid request media type ${name}`);
+      throw new TypeError(`Invalid media type ${name}`);
     }
     // Charset affects decoding, not schema selection.
     parsed.parameters.delete('charset');
@@ -40,7 +40,7 @@ export function compileRequestMedia(
         hasParameters(entry.parameters, parsed.parameters),
     );
     if (duplicate) {
-      throw new TypeError(`Duplicate request media type ${name}`);
+      throw new TypeError(`Duplicate media type ${name}`);
     }
     const specificity = resolveSpecificity(parsed.type);
     const validate = media.schema && compile(media.schema);
@@ -82,7 +82,7 @@ function resolveSpecificity(type: string): number {
   if (type.indexOf('*') === type.length - 1 && type.endsWith('/*')) {
     return 1;
   }
-  throw new TypeError(`Invalid request media range ${type}`);
+  throw new TypeError(`Invalid media range ${type}`);
 }
 
 function hasParameters(actual: Map<string, string>, required: Map<string, string>): boolean {

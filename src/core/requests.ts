@@ -1,11 +1,10 @@
-import { type Documents, formatLocation, isList, isRecord, type Located } from './documents.ts';
+import { createParameterCompiler } from './compile-parameter.ts';
+import type { Documents } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
-import { appendPointer } from './json-pointer.ts';
+import { compileMedia } from './media.ts';
 import type { OperationDeclarations } from './operations.ts';
-import type { ParameterCheck } from './parameter-value.ts';
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
 import { compileCookies, compileQuery, type FieldCheck } from './query-and-cookie.ts';
-import { compileRequestMedia } from './request-media.ts';
 import type {
   HttpRequest,
   Operation,
@@ -13,7 +12,7 @@ import type {
   ValidateRequestOptions,
   ValidatorOptions,
 } from './types.ts';
-import { createCompiler, collectSchemaIssues, normalizeHeaders, isJson } from './validation.ts';
+import { createCompiler, collectSchemaIssues, normalizeHeaders } from './validation.ts';
 
 type ValidateRequest = (
   request: HttpRequest,
@@ -29,11 +28,6 @@ export function compileRequests(
   documents: Documents,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
-  const schemas = new Map<string, Located>();
-  for (const entry of documents.schemaEntries) {
-    schemas.set(formatLocation(entry), entry);
-  }
-
   const settings = typeof options.requests === 'object' ? options.requests : {};
   const policy = {
     useDefaults: true,
@@ -43,45 +37,12 @@ export function compileRequests(
     validateFormats: options.validateFormats !== false,
     mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
   };
-  const compileParameter = createCompiler(documents, { ...policy, coerceTypes: true });
-  const compileJson = createCompiler(documents, { ...policy, coerceTypes: false });
+  const compileParameterValue = createParameterCompiler(documents, policy);
   const compileBody = createCompiler(documents, {
     ...policy,
     coerceTypes: settings.coerceBody ?? false,
     removeAdditional: settings.removeAdditional ?? false,
   });
-
-  function compileParameterValue({
-    definition,
-    schema,
-    content,
-  }: OperationDeclarations['parameters'][number]): ParameterCheck & ParameterShape {
-    const required = definition.in === 'path' || definition.required === true;
-    if (definition.content === undefined) {
-      if (!schema) {
-        throw new TypeError('Expected a parameter schema or content');
-      }
-      const shape = resolveShape(schemas, schema);
-      const validate = compileParameter(schema);
-      return { ...shape, required, validate, json: false };
-    }
-
-    const [entry] = content;
-    const hasSerialization = definition.style !== undefined || definition.explode !== undefined;
-    if (!entry || content.size !== 1 || schema || hasSerialization) {
-      throw new TypeError('Expected one parameter media type without schema, style or explode');
-    }
-    const [mediaType, media] = entry;
-    const type = parseParameterMediaType(mediaType);
-    const json = isJson(type);
-    if (!json && type !== 'text/plain') {
-      throw new TypeError('Unsupported parameter media type');
-    }
-    const compile = json ? compileJson : compileParameter;
-    const validate = media.schema && compile(media.schema);
-    // Content occupies one field even when the decoded value is an array or object.
-    return { kind: 'scalar', properties: new Set(), additional: false, required, validate, json };
-  }
 
   return function prepare({ operation, parameters: declarations, requestBody, security }) {
     const cookieChecks = new Map<string, FieldCheck>();
@@ -144,7 +105,7 @@ export function compileRequests(
       });
     }
 
-    const matchMedia = compileRequestMedia(requestBody, compileBody);
+    const matchMedia = compileMedia(requestBody?.content, compileBody);
 
     const cookieKeys = new Set<string>();
     const queryKeys = new Set<string>();
@@ -177,89 +138,6 @@ export function compileRequests(
   };
 }
 
-function parseParameterMediaType(name: string): string {
-  const [essence = '', ...parameters] = name.split(';');
-  for (const parameter of parameters) {
-    const [key = ''] = parameter.split('=', 1);
-    const normalizedKey = key.trim().toLowerCase();
-    if (normalizedKey !== 'charset') {
-      throw new TypeError(`Unsupported media type parameter in ${name}`);
-    }
-  }
-
-  const trimmed = essence.trim();
-  return trimmed.toLowerCase();
-}
-
-interface ParameterShape {
-  kind: 'scalar' | 'array' | 'object';
-  properties: Set<string>;
-  additional: boolean;
-}
-
-function resolveShape(schemas: ReadonlyMap<string, Located>, schema: Located): ParameterShape {
-  const shape: ParameterShape = { kind: 'scalar', properties: new Set(), additional: false };
-  const visited = new Set<string>();
-
-  function visit(at: Located): void {
-    const location = formatLocation(at);
-    if (!isRecord(at.value) || visited.has(location)) {
-      return;
-    }
-    visited.add(location);
-    const declared = at.value.type;
-    const types = isList(declared) ? declared : [declared];
-    for (const type of types) {
-      if (type === 'array' || type === 'object') {
-        shape.kind = type;
-      }
-    }
-    if (isRecord(at.value.properties)) {
-      for (const name of Object.keys(at.value.properties)) {
-        shape.properties.add(name);
-      }
-    }
-    const additional = at.value.additionalProperties;
-    shape.additional ||= additional === true || isRecord(additional);
-
-    const target = resolvePointerReference(schemas, at);
-    if (target) {
-      visit(target);
-    }
-    for (const keyword of ['allOf', 'anyOf', 'oneOf']) {
-      const branches = at.value[keyword];
-      if (!isList(branches)) {
-        continue;
-      }
-      const keywordPointer = appendPointer(at.pointer, keyword);
-      for (const [index, value] of branches.entries()) {
-        const pointer = appendPointer(keywordPointer, index);
-        visit({ url: at.url, pointer, value });
-      }
-    }
-  }
-
-  visit(schema);
-  return shape;
-}
-
-// Anchors and references relative to an embedded `$id` are left to the compiler.
-function resolvePointerReference(
-  schemas: ReadonlyMap<string, Located>,
-  at: Located,
-): Located | undefined {
-  const ref = isRecord(at.value) ? at.value.$ref : undefined;
-  if (typeof ref !== 'string' || !URL.canParse(ref, at.url)) {
-    return undefined;
-  }
-
-  const target = new URL(ref, at.url);
-  const pointer = decodeURIComponent(target.hash.slice(1));
-  target.hash = '';
-  const location = formatLocation({ url: target.href, pointer });
-  return schemas.get(location);
-}
-
 interface RequestChecks {
   validateCookies: ReturnType<typeof compileCookies>;
   queryKeys: ReadonlySet<string>;
@@ -267,7 +145,7 @@ interface RequestChecks {
   operation: Operation;
   pathChecks: ReadonlyMap<string, PathOrHeaderCheck>;
   headerChecks: ReadonlyMap<string, PathOrHeaderCheck>;
-  matchMedia: ReturnType<typeof compileRequestMedia>;
+  matchMedia: ReturnType<typeof compileMedia>;
   hasBodyDeclaration: boolean;
   required: boolean;
   allowUnknown: boolean;

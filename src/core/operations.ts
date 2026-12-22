@@ -12,7 +12,7 @@ import {
 import type { Operation } from './types.ts';
 
 type Definition = Readonly<Record<string, unknown>>;
-type Content = ReadonlyMap<string, MediaType>;
+export type Content = ReadonlyMap<string, MediaType>;
 
 interface MediaType {
   readonly definition: Definition;

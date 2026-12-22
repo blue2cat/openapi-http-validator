@@ -48,7 +48,8 @@ try {
 | `message` | `string`        | Human-readable explanation. The wording may change in any release                            |
 
 `in` is `method` for an undocumented method (405) and `response` for a problem
-in the response body.
+in the response body or status selection. Response header issues use `header`
+and a lower-case header name in the pointer.
 
 ::: tip
 Match on `code`, `in` and `path`, never on `message`.
@@ -75,7 +76,8 @@ such as `type` or `required`. Other failures use these codes:
 | `reserved_character`           | A query parameter contains reserved characters, and it doesn't set `allowReserved`       |
 | `unauthorized`                 | Credentials the operation requires are missing or were rejected                          |
 | `forbidden`                    | A security handler refused the request with 403                                          |
-| `no_response_schema`           | The document declares no response for the status and media type                          |
+| `unexpected_body`              | The method, status or response declaration forbids a body                                |
+| `no_response_schema`           | No declaration matches the response status or the media type cannot be selected          |
 
 ## `DocumentError`
 

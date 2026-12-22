@@ -98,7 +98,7 @@ export interface ResponseOptions {
   readonly coerceBody?: boolean | 'array';
   /** As {@link RequestOptions.removeAdditional}, for response bodies. */
   readonly removeAdditional?: RemoveAdditional;
-  /** As {@link RequestOptions.allErrors}, for response bodies. Default `false`. */
+  /** Collect issues across response headers and body. Default `false`. */
   readonly allErrors?: boolean;
 }
 
@@ -168,7 +168,7 @@ export interface HttpRequest {
 export interface HttpResponse {
   readonly status: number;
   readonly headers?: HeaderValues;
-  /** The body before serialization, e.g. the value passed to `res.json()`. */
+  /** The value before serialization. Only an omitted or undefined body is absent. */
   readonly body?: unknown;
 }
 
@@ -269,7 +269,7 @@ export interface Validator {
   validateRequest(request: HttpRequest, options?: ValidateRequestOptions): Promise<RequestResult>;
   /**
    * Checks a response to an operation from `match` or `validateRequest`.
-   * Without `Content-Type`, uses the single declared media type.
+   * Without `Content-Type`, a present body requires a single concrete declaration.
    * Throws if the validator was created
    * without `responses` or the operation belongs to another validator.
    */

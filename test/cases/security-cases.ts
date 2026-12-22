@@ -74,7 +74,15 @@ export const securityCases: readonly Case[] = [
       method: 'GET',
       url: '/api/v1/x/tweets/search?q=openapi&limit=20',
     },
-    expect: { status: 200, validated: { query: { q: 'openapi', limit: 20 } } },
+    expect: {
+      status: 500,
+      issues: [{ in: 'response', path: '', code: 'required' }],
+      validated: { query: { q: 'openapi', limit: 20 } },
+    },
+    differs: {
+      reason: 'The core requires declared content even when EOV skips an empty response.',
+      eov: { status: 200, validated: { query: { q: 'openapi', limit: 20 } } },
+    },
   },
   {
     id: 'security.public',

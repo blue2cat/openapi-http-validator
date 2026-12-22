@@ -90,15 +90,6 @@ export function normalizeHeaders(request: Pick<HttpRequest, 'headers'>): HeaderV
   return Object.fromEntries(headers);
 }
 
-export function parseContentType(value: unknown): string {
-  if (typeof value !== 'string') {
-    return '';
-  }
-  const [type = ''] = value.split(';', 1);
-  const trimmed = type.trim();
-  return trimmed.toLowerCase();
-}
-
 export function collectSchemaIssues(
   issues: ValidationIssue[],
   validate: ValidateFunction,
