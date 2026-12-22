@@ -64,13 +64,17 @@ export function compileRequests(
         throw new TypeError('Expected a named parameter with a schema');
       }
       if (definition.in === 'query') {
-        if (style !== undefined && style !== 'form') {
-          throw new TypeError('Only form query parameters are supported');
+        if (style !== undefined && style !== 'form' && style !== 'deepObject') {
+          throw new TypeError('Unsupported query parameter style');
         }
         const shape = resolveShape(schemas, schema);
+        if (style === 'deepObject' && (shape.kind !== 'object' || definition.explode === false)) {
+          throw new TypeError('deepObject requires an exploded object');
+        }
         const validate = compileParameter(schema);
         queryChecks.set(name, {
           ...shape,
+          style: style ?? 'form',
           validate,
           required: definition.required === true,
           explode: definition.explode !== false,

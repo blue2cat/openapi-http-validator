@@ -117,7 +117,7 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 `false` or `'array'`.
 
 - Request validation supports simple, label and matrix path parameters,
-  simple header parameters, form query
+  simple header parameters, form and `deepObject` query
   parameters and JSON media types including concrete `+json` types. Cookie
   parameters, parameter content, other styles, wildcard media types and
   non-JSON media types reject at startup. Every declared path parameter must
@@ -164,10 +164,18 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   Bare names and empty values require `allowEmptyValue: true`. Only exploded
   arrays accept repeated names. Brackets in declared names are literal.
 
-  Exploded objects collect their declared properties under the parameter
+  Exploded form objects collect their declared properties under the parameter
   name. Explicit `additionalProperties: true` or an additional property schema
   also collects unclaimed names except query API keys. Overlapping field
   names or multiple objects claiming additional fields reject at startup.
+
+  For a `deepObject` query parameter named `filter`, use
+  `?filter[role]=admin&filter[active]=true`. Percent-encoded brackets work too.
+  The parameter needs an object schema. Set `explode: true` or omit it.
+  Each property takes one value. The object schema controls extra properties.
+  Literal field names take precedence over bracket parsing. Nested objects
+  and indexed arrays such as `filter[ids][0]` are unsupported.
+
   Undeclared query parameters fail unless allowed with
   `requests.allowUnknownQueryParameters` or the operation extension
   `x-eov-allow-unknown-query-parameters`.
