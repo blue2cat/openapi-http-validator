@@ -251,7 +251,6 @@ export const schemaCases: readonly Case[] = [
       status: 400,
       issues: [
         { in: 'body', path: '/bark', code: 'required' },
-        { in: 'body', path: '/breed', code: 'required' },
         { in: 'body', path: '/pet_type', code: 'enum' },
         { in: 'body', path: '', code: 'oneOf' },
       ],

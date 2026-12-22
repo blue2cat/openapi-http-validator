@@ -345,6 +345,8 @@ describe('createValidator', () => {
     { wildcardPaths: 'yes' },
     { validateFormats: 'strict' },
     { formats: [] },
+    { formats: { broken: async () => false } },
+    { formats: { broken: { type: 'number', validate: async () => false } } },
     { formats: { broken: null } },
     { formats: { broken: { type: 'integer', validate: () => true } } },
     { responses: null },

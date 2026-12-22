@@ -1,4 +1,4 @@
-import type { RequestOptions, ValidatorOptions } from './types.ts';
+import type { FormatCheck, RequestOptions, ValidatorOptions } from './types.ts';
 
 type OptionCheck = (value: unknown) => boolean;
 
@@ -46,21 +46,7 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
   const settings = { ...options };
   validateFields(settings, validatorChecks, '');
   if (settings.formats) {
-    const formats = { ...settings.formats };
-    for (const [name, check] of Object.entries(formats)) {
-      if (typeof check === 'function' || check instanceof RegExp) {
-        continue;
-      }
-      if (
-        !isOptionsObject(check) ||
-        (check.type !== 'number' && check.type !== 'string') ||
-        typeof check.validate !== 'function'
-      ) {
-        throw new TypeError(`Invalid format ${name}`);
-      }
-      formats[name] = { ...check };
-    }
-    settings.formats = formats;
+    settings.formats = validateFormats(settings.formats);
   }
   if (typeof settings.responses === 'object') {
     const { allErrors, coerceBody, removeAdditional } = requestChecks;
@@ -87,6 +73,36 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
     return { ...settings, requests };
   }
   return settings;
+}
+
+function validateFormats(
+  formats: Readonly<Record<string, FormatCheck>>,
+): Record<string, FormatCheck> {
+  const checks = { ...formats };
+  for (const [name, check] of Object.entries(checks)) {
+    if (check instanceof RegExp) {
+      continue;
+    }
+    if (typeof check === 'function') {
+      validateCallback(name, check);
+      continue;
+    }
+    if (!isOptionsObject(check) || (check.type !== 'number' && check.type !== 'string')) {
+      throw new TypeError(`Invalid format ${name}`);
+    }
+    validateCallback(name, check.validate);
+    checks[name] = { ...check };
+  }
+  return checks;
+}
+
+function validateCallback(name: string, callback: unknown): void {
+  if (
+    typeof callback !== 'function' ||
+    Object.prototype.toString.call(callback) !== '[object Function]'
+  ) {
+    throw new TypeError(`Expected a synchronous format check for ${name}`);
+  }
 }
 
 function validateFields(

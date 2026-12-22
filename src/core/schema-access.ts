@@ -15,25 +15,31 @@ type Access = 'readOnly' | 'writeOnly';
 
 export function registerAccess(context: Ajv2020, keyword: Access): void {
   context.removeKeyword(keyword);
-  if (!context.opts.removeAdditional) {
-    context.addKeyword({ keyword, before: '$ref', code: (check) => check.fail() });
-    return;
-  }
-
-  // Strip before validating property values, even if the value is malformed.
+  // Check the owning object. Ajv skips some property names (e.g. __proto__),
+  // and a reference to a property schema can also validate a whole body.
   context.addKeyword({
     keyword,
     type: 'object',
-    before: 'required',
+    before: 'maxProperties',
+    error: {
+      message: 'Forbidden property',
+      params: ({ params }) => _`{propertyName: ${params.propertyName}}`,
+    },
     code(check) {
       const names: unknown = check.schema;
       if (!isList(names)) {
         return;
       }
       for (const name of names) {
-        if (typeof name === 'string') {
-          check.gen.code(_`delete ${check.data}[${name}]`);
+        if (typeof name !== 'string') {
+          continue;
         }
+        if (context.opts.removeAdditional) {
+          check.gen.code(_`delete ${check.data}[${name}]`);
+          continue;
+        }
+        check.setParams({ propertyName: name });
+        check.fail(_`Object.hasOwn(${check.data}, ${name})`);
       }
     },
   });
@@ -42,9 +48,8 @@ export function registerAccess(context: Ajv2020, keyword: Access): void {
 export function compileAccess(
   documents: Documents,
   copies: readonly SchemaEntry[],
-  policy: { forbidden: Access; remove: boolean },
+  forbidden: Access,
 ): void {
-  const { forbidden, remove } = policy;
   const schemas = new Map<string, Located>();
   for (const entry of documents.schemaEntries) {
     index(entry);
@@ -108,16 +113,11 @@ export function compileAccess(
       }
       excluded.add(name);
       Reflect.deleteProperty(property.value, 'default');
-      if (!remove) {
-        Reflect.set(property.value, forbidden, true);
-      }
     }
     if (!excluded.size) {
       return;
     }
-    if (remove) {
-      Reflect.set(at.value, forbidden, [...excluded]);
-    }
+    Reflect.set(at.value, forbidden, [...excluded]);
     if (isList(at.value.required)) {
       const required = at.value.required.filter(
         (name) => typeof name !== 'string' || !excluded.has(name),

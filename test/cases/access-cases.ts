@@ -1,5 +1,12 @@
 import type { Case } from './types.ts';
 
+const nestedProduct = {
+  name: 'some name',
+  price: 10.99,
+  password: 'password_value',
+  reviews: [{ rating: 5, review_password: 'review_password_value' }],
+};
+
 export const accessCases: readonly Case[] = [
   {
     id: 'access.any-of-omit-id',
@@ -628,23 +635,20 @@ export const accessCases: readonly Case[] = [
     request: {
       method: 'POST',
       url: '/v1/products/nested',
-      json: {
-        name: 'some name',
-        price: 10.99,
-        password: 'password_value',
-        reviews: [{ rating: 5, review_password: 'review_password_value' }],
-      },
+      json: nestedProduct,
     },
     expect: {
       status: 500,
-      issues: [{ in: 'response', path: '/reviews/0/role_x', code: 'writeOnly' }],
-      validated: {
-        body: {
-          name: 'some name',
-          price: 10.99,
-          password: 'password_value',
-          reviews: [{ rating: 5, review_password: 'review_password_value' }],
-        },
+      issues: [{ in: 'response', path: '/password', code: 'writeOnly' }],
+      validated: { body: nestedProduct },
+    },
+    differs: {
+      reason:
+        'The core checks forbidden keys before descending into reviews. EOV visits reviews first.',
+      eov: {
+        status: 500,
+        issues: [{ in: 'response', path: '/reviews/0/role_x', code: 'writeOnly' }],
+        validated: { body: nestedProduct },
       },
     },
     respond: {

@@ -27,7 +27,7 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   // of the caller's document and of the other validation direction.
   const copies = documents.schemaEntries.map((entry) => structuredClone(entry));
   if (forbidden) {
-    compileAccess(documents, copies, { forbidden, remove: Boolean(settings.removeAdditional) });
+    compileAccess(documents, copies, forbidden);
   }
   const entries = copies.toSorted((a, b) => a.pointer.length - b.pointer.length);
   for (const entry of entries) {
@@ -71,7 +71,7 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
     registerAccess(context, forbidden);
   }
   if (settings.useDefaults || settings.coerceTypes || settings.removeAdditional) {
-    compileAlternatives(context);
+    compileAlternatives(context, copies);
   }
   const uri = context.opts.uriResolver;
   context.opts.uriResolver = {
@@ -106,10 +106,24 @@ function registerFormats(
         pattern.lastIndex = 0;
         return pattern.test(value);
       });
+      continue;
+    }
+    if (typeof check === 'function') {
+      context.addFormat(name, compileFormat(check));
+    } else if (check.type === 'number') {
+      context.addFormat(name, {
+        type: 'number',
+        validate: compileFormat(check.validate),
+      });
     } else {
-      context.addFormat(name, check);
+      context.addFormat(name, compileFormat(check.validate));
     }
   }
+}
+
+// JavaScript callbacks can return a truthy non-boolean, including a Promise.
+function compileFormat<T>(check: (value: T) => unknown): (value: T) => boolean {
+  return (value) => check(value) === true;
 }
 
 function readSchema({ url, pointer, value }: Located): Schema {

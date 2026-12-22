@@ -303,3 +303,99 @@ it.each(['all', 'failing'] as const)(
     expect(result.values.body).toEqual([{ label: 'second', keep: 'yes' }]);
   },
 );
+
+it('checks forbidden own keys even when property validation skips the name', async () => {
+  const check = await compileBody(
+    { properties: { ['__proto__']: { writeOnly: true } } },
+    { responses: true },
+  );
+
+  expect(check.response({})).toMatchObject({ kind: 'valid' });
+  expect(check.response({ ['__proto__']: 'hidden' })).toMatchObject({
+    error: { issues: [{ in: 'response', path: '/__proto__', code: 'writeOnly' }] },
+  });
+});
+
+it('counts properties after stripping forbidden fields', async () => {
+  const check = await compileBody(
+    { minProperties: 1, properties: { secret: { writeOnly: true } } },
+    { responses: { removeAdditional: true } },
+  );
+
+  expect(check.response({ secret: 'hidden' })).toMatchObject({
+    error: { issues: [{ in: 'response', path: '', code: 'minProperties' }] },
+  });
+});
+
+it('stops at the first invalid item in each alternative by default', async () => {
+  const check = await compileBody({
+    anyOf: [{ type: 'array', items: { type: 'integer' } }, { type: 'string' }],
+  });
+
+  expect(await check.request(['a', 'b'])).toMatchObject({
+    error: {
+      issues: [
+        { in: 'body', path: '/0', code: 'type' },
+        { in: 'body', path: '', code: 'type' },
+        { in: 'body', path: '', code: 'anyOf' },
+      ],
+    },
+  });
+});
+
+it('keeps object values intact when propertyNames references alternatives', async () => {
+  const check = await compileBody(
+    { propertyNames: { $ref: '#/components/schemas/Key' } },
+    {},
+    {
+      Key: { anyOf: [{ $ref: '#/components/schemas/Left' }, { const: 'right' }] },
+      Left: { const: 'left' },
+    },
+  );
+  const result = await check.request({ left: 1 });
+  if (result.kind !== 'valid') {
+    throw new Error('Expected a valid request');
+  }
+  expect(result.values.body).toEqual({ left: 1 });
+});
+
+it('reports invalid property names with escaped pointers', async () => {
+  const check = await compileBody({
+    propertyNames: { anyOf: [{ const: 'left' }, { const: 'right' }] },
+  });
+
+  expect(await check.request({ 'a/~': 1 })).toMatchObject({
+    error: {
+      issues: [
+        { in: 'body', path: '/a~1~0', code: 'const' },
+        { in: 'body', path: '/a~1~0', code: 'const' },
+        { in: 'body', path: '/a~1~0', code: 'anyOf' },
+        { in: 'body', path: '/a~1~0', code: 'propertyNames' },
+      ],
+    },
+  });
+});
+
+it('rejects truthy non-boolean results from JavaScript format checks', async () => {
+  const check = await compileBody(
+    { type: 'string', format: 'custom' },
+    // @ts-expect-error JavaScript callers can return a Promise from an ordinary function.
+    { formats: { custom: () => Promise.resolve(false) } },
+  );
+
+  expect(await check.request('text')).toMatchObject({
+    error: { issues: [{ in: 'body', path: '', code: 'format' }] },
+  });
+});
+
+it('leaves defaults out of unrelated contains trials', async () => {
+  const check = await compileBody({
+    contains: { properties: { extra: { default: true } } },
+  });
+
+  const result = await check.request([{}]);
+  if (result.kind !== 'valid') {
+    throw new Error('Expected a valid request');
+  }
+  expect(result.values.body).toEqual([{}]);
+});

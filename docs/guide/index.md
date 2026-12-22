@@ -250,6 +250,8 @@ by EOV's `ajvFormats.mode`. Unknown format names are ignored.
 
 Use `formats` to add or replace checks. A regular expression or synchronous
 function checks strings. The object form can also check numbers.
+Callbacks must return the boolean `true` to accept a value. Async functions
+are rejected at startup.
 
 ```ts
 const validator = await createValidator(spec, {
