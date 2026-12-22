@@ -1,0 +1,230 @@
+/* oxlint-disable no-param-reassign -- Express middleware installs hooks on the outgoing response. */
+import { staleBodyHeaders } from './body.ts';
+import { ValidationError } from './core/errors.ts';
+import type { HttpResponse, ResponseResult } from './core/types.ts';
+import { isJson } from './core/validation.ts';
+
+interface Check {
+  validate: (response: HttpResponse) => ResponseResult;
+  report: ((error: ValidationError, body: unknown) => void) | undefined;
+  next: (error: unknown) => void;
+}
+
+const pending: unique symbol = Symbol('response checks');
+
+export interface ExpressResponse {
+  locals: Record<string, unknown>;
+  statusCode: number;
+  headersSent: boolean;
+  getHeaders(): Record<string, string | string[] | number | undefined>;
+  setHeader(name: string, value: string): void;
+  removeHeader(name: string): void;
+  json(body?: unknown): ExpressResponse;
+  send(body?: unknown): ExpressResponse;
+  end(...args: unknown[]): ExpressResponse;
+}
+
+interface PendingResponse extends ExpressResponse {
+  [pending]?: Check[];
+}
+
+export function cancelResponse(response: PendingResponse): void {
+  delete response[pending];
+}
+
+type Method = 'json' | 'send' | 'end';
+
+export function interceptResponse(response: PendingResponse, check: Check): void {
+  if (response[pending]) {
+    response[pending].push(check);
+    return;
+  }
+  response[pending] = [check];
+  const json = response.json.bind(response);
+  const send = response.send.bind(response);
+  const end = response.end.bind(response);
+
+  // Express delegates json to send and send to end. Consume the checks before
+  // dispatch so these calls and any error handler can use the same methods.
+  function dispatch(method: Method, args: unknown[]): ExpressResponse {
+    const checks = response[pending];
+    cancelResponse(response);
+    if (checks && !response.headersSent) {
+      const last = checks.at(-1);
+      let output;
+      try {
+        output = validateOutput(response, checks, { method, value: args[0] });
+      } catch (error) {
+        clearBodyHeaders(response);
+        response.removeHeader('content-type');
+        response.removeHeader('content-encoding');
+        response.removeHeader('set-cookie');
+        last?.next(error);
+        return response;
+      }
+      if (output) {
+        clearBodyHeaders(response);
+        if (output.type !== undefined) {
+          response.setHeader('content-type', output.type);
+        }
+        if (output.json) {
+          return json(output.value);
+        }
+        args[0] = output.value;
+      }
+    }
+    if (method === 'end') {
+      return end(...args);
+    }
+    return method === 'json' ? json(args[0]) : send(args[0]);
+  }
+
+  response.json = (body) => dispatch('json', [body]);
+  response.send = (body) => {
+    // Express 4 treats a number as a status. Let Express choose json or end.
+    if (typeof body === 'number') {
+      return send(body);
+    }
+    return dispatch('send', [body]);
+  };
+  response.end = (...args) => dispatch('end', args);
+}
+
+function clearBodyHeaders(response: ExpressResponse): void {
+  for (const name of staleBodyHeaders) {
+    response.removeHeader(name);
+  }
+}
+
+interface Input {
+  method: Method;
+  value: unknown;
+}
+
+interface Output {
+  json: boolean;
+  type: string | undefined;
+  value: unknown;
+}
+
+function validateOutput(
+  response: ExpressResponse,
+  checks: Check[],
+  input: Input,
+): Output | undefined {
+  const status = response.statusCode;
+  const headers = collectHeaders(response);
+  const { method, value } = input;
+  const json = method === 'json' || (method === 'send' && isJsonValue(value));
+  let body = resolveBody(input);
+  if (!json && body !== undefined) {
+    headers['content-type'] ??= resolveType(method, body);
+  }
+  const media = normalizeType(headers['content-type']);
+  if (!json && body instanceof Uint8Array && media.startsWith('text/')) {
+    body = new TextDecoder().decode(body);
+  }
+  const rawJson = !json && body !== undefined && isJson(media);
+  if (rawJson) {
+    const parsed = parseJson(body, checks);
+    if (!parsed.ok) {
+      return undefined;
+    }
+    body = parsed.body;
+  }
+
+  let checked = false;
+  for (const check of checks) {
+    const result = check.validate({ status, headers, body });
+    if (result.kind === 'invalid') {
+      reportFailure(check, result.error, value);
+      continue;
+    }
+    checked = true;
+    headers['content-type'] = result.headers['content-type'];
+    body = result.body;
+  }
+  if (!checked || body === undefined) {
+    return undefined;
+  }
+
+  const type = headers['content-type'];
+  const output = json ? body : serializeBody(body, rawJson);
+  return { json, type: typeof type === 'string' ? type : undefined, value: output };
+}
+
+function collectHeaders(response: ExpressResponse) {
+  const headers: Record<string, string | readonly string[] | undefined> = {};
+  for (const [name, value] of Object.entries(response.getHeaders())) {
+    headers[name] = typeof value === 'number' ? String(value) : value;
+  }
+  return headers;
+}
+
+function isJsonValue(value: unknown): boolean {
+  return (
+    value !== null && value !== undefined && typeof value !== 'string' && !ArrayBuffer.isView(value)
+  );
+}
+
+function resolveBody({ method, value }: Input): unknown {
+  if (method === 'end' && (typeof value === 'function' || value === null)) {
+    return undefined;
+  }
+  if (method === 'send' && value === null) {
+    return '';
+  }
+  return value;
+}
+
+function resolveType(method: Method, body: unknown): string {
+  if (typeof body !== 'string') {
+    return 'application/octet-stream';
+  }
+  return method === 'send' ? 'text/html' : 'text/plain';
+}
+
+function parseJson(value: unknown, checks: Check[]): { ok: true; body: unknown } | { ok: false } {
+  const text = value instanceof Uint8Array ? new TextDecoder().decode(value) : String(value);
+  try {
+    return { ok: true, body: JSON.parse(text) as unknown };
+  } catch {
+    const error = new ValidationError(500, [
+      { in: 'response', path: '', code: 'malformed_json', message: 'Invalid JSON response' },
+    ]);
+    for (const check of checks) {
+      reportFailure(check, error, value);
+    }
+    return { ok: false };
+  }
+}
+
+function serializeBody(body: unknown, rawJson: boolean): unknown {
+  if (rawJson || Array.isArray(body)) {
+    return JSON.stringify(body);
+  }
+  if (body instanceof Uint8Array) {
+    return Buffer.from(body);
+  }
+  if (typeof body === 'number' || typeof body === 'boolean' || body === null) {
+    return String(body);
+  }
+  return body;
+}
+
+function reportFailure(check: Check, error: ValidationError, value: unknown): void {
+  if (!check.report) {
+    throw error;
+  }
+  check.report(error, value);
+}
+
+function normalizeType(header: string | readonly string[] | undefined): string {
+  const line = typeof header === 'string' ? header : header?.[0];
+  if (line === undefined) {
+    return '';
+  }
+  const [name = ''] = line.split(';', 1);
+  const trimmed = name.trim();
+  return trimmed.toLowerCase();
+}
