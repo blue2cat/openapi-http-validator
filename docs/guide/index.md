@@ -210,7 +210,7 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
 - With `requests: false`, a matched request returns `unchecked` with its
   operation and base path. Routing still runs.
 - Dynamic references in validation are unsupported.
-- Use the adapters for buffered JSON responses. Streaming and compressed bodies are unsupported.
+- Use the adapters for buffered JSON responses. Express also checks buffered text. Streaming and compressed bodies are unsupported.
 
 ## Schema validation and transformations
 
@@ -366,9 +366,7 @@ if (checked.kind === 'invalid') {
 
 Send the returned `headers` and `body` so the client receives any transformations.
 The core checks parsed values such as JSON objects and text strings. It does
-not decode bytes or serialize dates. The adapters currently handle buffered
-JSON responses. Express checks `res.json()` and passes only `Content-Type`
-to the core, so use the core directly to check other Express response headers.
+not decode bytes or serialize dates. See [Express](#express-4-and-5) for how the adapter checks headers and buffered bodies.
 
 The status must be an integer from 100 through 599. The core selects the
 exact status, then its range (such as `5XX`), then
@@ -439,14 +437,60 @@ the adapter reads the stream itself. A drained stream without a parsed value
 returns 400 with `body_consumed`.
 Set `writeBack: true` to replace `req.body`, `req.query` and current path
 parameters. Express can replace `req.params` again when entering another router.
-Response checking covers `res.json()`. On validation failure the adapter clears
-pending cookies before forwarding the error to `next`.
 
 Express uses `req.cookies` when available and merges in `req.signedCookies`,
 giving signed values precedence. For compatibility with EOV, a bearer scheme
 with a nonstandard `name` field can use that cookie when `Authorization` is
 absent. The handler can read it from `request.cookies`. This fallback is
 exclusive to Express. Prefer a standard cookie API key scheme for new specs.
+
+#### Express responses
+
+Set `responses: true` to check buffered replies, including application 5xx
+responses. Set declared headers before sending. The adapter checks the status
+and headers available at the first call to `res.json()`, `res.send()` or
+`res.end()`. Headers added later by Express, such as an automatic ETag,
+are unavailable during validation.
+
+- Use `res.json(value)` or `res.send(object)` for JSON. The adapter sends the
+  checked value, including any coercion or property removal.
+- For serialized JSON, set a JSON `Content-Type` before calling `send` or
+  `end`. The adapter parses the input, reports `malformed_json` on a syntax
+  error and serializes the checked value again.
+- For text, set the media type explicitly, e.g. `res.type('text').send('OK')`.
+  A string without a type defaults to `text/html` for `send` and `text/plain`
+  for `end`. For `res.end(string, encoding)`, the adapter checks the resulting
+  bytes as UTF-8 for text and JSON. Use `res.end()` for an absent body,
+  including HEAD and 204.
+- Express 4's legacy two-argument `send` and `json` calls let Express resolve
+  the status before validation. Prefer `res.status(code).json(value)` for
+  compatibility with Express 5.
+- Streams pass through unchecked once a write or header flush commits the
+  response. Use buffered replies when validation is required.
+
+Each matching middleware checks the reply once in registration order.
+On failure, the adapter clears pending cookies and representation headers
+and calls `next(error)`. Error handlers can send a replacement response
+without triggering the checks again.
+
+For reporting only, use the Express option `responses.onError` (EOV's
+`validateResponses.onError`). Returning from this synchronous callback allows
+the original reply through, including fields that failed validation. Throw
+to forward the error to Express instead.
+
+```ts
+const validate = middleware({
+  apiSpec,
+  responses: {
+    onError(error, _body, request) {
+      console.warn(
+        request.method,
+        error.issues.map((issue) => issue.code),
+      );
+    },
+  },
+});
+```
 
 ### Fetch
 

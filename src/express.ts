@@ -1,18 +1,26 @@
-import { bodyError, resolveParser, readBytes, resolveLimit, staleBodyHeaders } from './body.ts';
+import { bodyError, resolveParser, readBytes, resolveLimit } from './body.ts';
 /* oxlint-disable no-param-reassign -- Express exposes validated values and response hooks through mutable middleware arguments. */
 import { parseCookies } from './cookies.ts';
+import type { ValidationError } from './core/errors.ts';
 import type {
   HeaderValues,
   HttpRequest,
   OpenApiDocument,
   ValidatorOptions,
   Validator,
-  Operation,
+  ResponseOptions,
 } from './core/types.ts';
 import { compileValidator } from './core/validator.ts';
+import { interceptResponse, cancelResponse, type ExpressResponse } from './express-response.ts';
 import { loadFileSource } from './file-documents.ts';
 
 export interface ExpressOptions extends ValidatorOptions {
+  readonly responses?:
+    | boolean
+    | (ResponseOptions & {
+        /** Observe a validation failure and allow the original response through. */
+        readonly onError?: (error: ValidationError, body: unknown, request: Request) => void;
+      });
   readonly apiSpec: OpenApiDocument | string;
   readonly writeBack?: boolean;
   readonly maxBodyBytes?: number;
@@ -32,17 +40,9 @@ interface Request {
   destroyed?: boolean;
   iterator(options: { destroyOnReturn: boolean }): AsyncIterable<Uint8Array>;
 }
-interface Response {
-  locals: Record<string, unknown>;
-  statusCode: number;
-  getHeader(name: string): unknown;
-  setHeader(name: string, value: string): void;
-  removeHeader(name: string): void;
-  json: (body?: unknown) => Response;
-}
 type Next = (error?: unknown) => void;
 export interface Middleware {
-  (request: Request, response: Response, next: Next): void;
+  (request: Request, response: ExpressResponse, next: Next): void;
   readonly ready: Promise<Validator>;
 }
 
@@ -57,11 +57,25 @@ export function middleware(options: ExpressOptions): Middleware {
   const followsExpressCase = options.caseSensitivePaths === undefined;
   const settings = followsExpressCase ? { ...rest, caseSensitivePaths: false } : rest;
   const limit = resolveLimit(maxBodyBytes);
+  const responses = settings.responses;
+  const onError =
+    typeof responses === 'object' && responses !== null ? responses.onError : undefined;
+  if (
+    onError !== undefined &&
+    (typeof onError !== 'function' ||
+      Object.prototype.toString.call(onError) !== '[object Function]')
+  ) {
+    throw new TypeError('Expected a synchronous responses.onError callback');
+  }
+  if (responses && typeof responses === 'object' && 'onError' in responses) {
+    const { onError: _onError, ...core } = responses;
+    settings.responses = core;
+  }
   const ready = start(apiSpec, settings);
   // A request can arrive long after startup rejected.
   void ready.catch(() => undefined);
 
-  async function handle(request: Request, response: Response, next: Next) {
+  async function handle(request: Request, response: ExpressResponse, next: Next) {
     const validator = await ready;
     if (followsExpressCase && request.app.enabled('case sensitive routing')) {
       next(new TypeError('Set caseSensitivePaths to match case sensitive routing'));
@@ -115,13 +129,24 @@ export function middleware(options: ExpressOptions): Middleware {
       }
     }
     if (settings.responses) {
-      checkJson(response, next, validator, result.operation);
+      const { operation } = result;
+      interceptResponse(response, {
+        validate: (output) => validator.validateResponse(operation, output),
+        report: onError && ((error, output) => onError(error, output, request)),
+        next,
+      });
     }
     next();
   }
 
-  function validate(request: Request, response: Response, next: Next) {
-    void handle(request, response, next).catch(next);
+  function validate(request: Request, response: ExpressResponse, next: Next) {
+    function proceed(error?: unknown) {
+      if (error !== undefined) {
+        cancelResponse(response);
+      }
+      next(error);
+    }
+    void handle(request, response, proceed).catch(proceed);
   }
   return Object.assign(validate, { ready });
 }
@@ -168,33 +193,5 @@ function compileBearerCookie(scheme: Readonly<Record<string, unknown>>) {
     }
     const token = cookies[name];
     return typeof token === 'string' ? `Bearer ${token}` : '';
-  };
-}
-
-function checkJson(response: Response, next: Next, validator: Validator, operation: Operation) {
-  const json = response.json;
-  response.json = function send(body) {
-    response.json = json;
-    const type = response.getHeader('content-type');
-    const headers = typeof type === 'string' ? { 'content-type': type } : {};
-    const result = validator.validateResponse(operation, {
-      status: response.statusCode,
-      headers,
-      body,
-    });
-    for (const name of staleBodyHeaders) {
-      response.removeHeader(name);
-    }
-    if (result.kind === 'invalid') {
-      response.removeHeader('content-type');
-      response.removeHeader('set-cookie');
-      next(result.error);
-      return response;
-    }
-    const contentType = result.headers['content-type'];
-    if (typeof contentType === 'string') {
-      response.setHeader('content-type', contentType);
-    }
-    return response.json(result.body);
   };
 }
