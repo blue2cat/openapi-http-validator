@@ -94,6 +94,14 @@ as a new option, issue code or adapter, update the matching page in the same
 pull request. Preview it with `pnpm docs:dev`. `pnpm docs:build` fails on
 dead links.
 
+Give each page a `title` and `description` in its frontmatter. Search
+engines and link previews show them. The sidebar and heading are separate.
+
+Set `DOCS_URL` to the public site URL when building for deployment, such as
+`DOCS_URL=https://docs.example.com pnpm docs:build`. It adds canonical links,
+the share image, `sitemap.xml` and `robots.txt`, and sets the base path when
+the URL has one. Build from a full git clone so the sitemap's dates are right.
+
 ## Opening a pull request
 
 Target `main` and explain the behavior change and how you tested it.
