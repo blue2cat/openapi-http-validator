@@ -97,11 +97,33 @@ or modifying code. Apply them to new and changed code, including tests.
   when multiple boolean arguments would be hard to tell apart.
 - Keep a function's steps at the same level of detail. Give nontrivial
   steps names that explain their purpose.
-- Separate a function's phases with blank lines, and put one after a guard
-  clause that returns, throws or continues.
 - Keep private helpers near their callers. Name shared modules after the
   behavior they provide.
 - Prefer straightforward functions to speculative abstractions.
+
+## Function layout
+
+A function should read as a short sequence of named steps. `handle` in
+`src/express.ts` and `prepare` in `src/core/requests.ts` are examples.
+
+- Split a function into phases, such as building the input, validating it
+  and acting on the result. Put one blank line between phases and one after
+  each guard clause that returns, throws or continues.
+- Extract a step into a named function when the body runs past about 15
+  lines without a blank line, or when one block handles its own concern.
+  Put the helper after its caller and name it for what it returns or
+  decides, as in `toHttpRequest`, `groupFields` and `compileFieldCheck`.
+- Prefer helpers at module level to functions declared inside another
+  function. Nest one only when it must capture state, such as the
+  request-time function that a `compile` function returns.
+- Return a new value instead of writing to a parameter's properties. oxlint
+  enforces `no-param-reassign` with `props`.
+- Name a condition that has more than two parts, as in
+  `isLegacyStatusCall`. Use `&&` and `||` only for booleans. For an
+  optional value, write `value === undefined ? undefined : read(value)`.
+- When refactoring, keep behavior identical: the same errors in the same
+  order, the same issue order and the same key order in returned objects.
+  Run `pnpm verify` and check that `test/parity/ledger.json` is unchanged.
 
 ## Core naming
 
@@ -118,6 +140,10 @@ or modifying code. Apply them to new and changed code, including tests.
 - Comment the reasons a reader can't get from the code: the OpenAPI rule,
   EOV behavior, framework quirk or constraint that a line handles. Don't
   restate the code.
+- Name the source of a reason, such as "OpenAPI 3.0 ignores…", "RFC 6901…"
+  or "Express 5…". Add only reasons you can confirm from the spec, the
+  tests, `docs/` or git history. A guessed reason misleads more than no
+  comment.
 - Use JSDoc (`/** ... */`) when the comment should appear in IntelliSense
   where the item is used, such as on exported functions, types and their
   members. Use `//` for everything else.
