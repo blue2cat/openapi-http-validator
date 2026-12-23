@@ -39,6 +39,10 @@ Send one Content-Type header matching the document whenever a body is
 present. Missing or unmatched media types produce 415. A missing required
 body produces 400. An empty stream counts as absent. JSON `null` is a value.
 
+If a GET, HEAD or DELETE operation declares no `requestBody`, the validator
+ignores any body and leaves the validated `body` undefined. Other methods
+reject an undeclared body with 415.
+
 The adapters read uncompressed UTF-8 bodies.
 
 | Content-Type                                  | Validated input                                         |

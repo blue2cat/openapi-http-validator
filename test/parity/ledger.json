@@ -2086,9 +2086,9 @@
     "eov-express5": "pass"
   },
   "routing/server-variables-as-segments-other-values": {
-    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
-    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
-    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "core": "pass",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2100,9 +2100,9 @@
     "eov-express5": "pass"
   },
   "routing/server-variables-in-one-segment-other-values": {
-    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
-    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
-    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "core": "pass",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

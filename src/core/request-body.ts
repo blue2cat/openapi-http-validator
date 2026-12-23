@@ -21,10 +21,24 @@ export interface RequestBody {
   ): Promise<BodyInput>;
 }
 
+// RFC 9110 gives content in these requests no defined meaning, and some clients
+// send an empty JSON object with every request.
+const methodsWithoutContent: ReadonlySet<string> = new Set(['GET', 'HEAD', 'DELETE']);
+
+const ignoredBody: RequestBody = {
+  async read() {
+    return { ok: true, validate: () => undefined };
+  },
+};
+
 export function compileRequestBody(
-  declaration: OperationDeclarations['requestBody'],
+  { operation, requestBody: declaration }: OperationDeclarations,
   compile: CompileSchema,
 ): RequestBody {
+  if (declaration === undefined && methodsWithoutContent.has(operation.method)) {
+    return ignoredBody;
+  }
+
   const matchMedia = compileMedia(declaration?.content, compile);
   const isDeclared = declaration !== undefined;
   const required = declaration?.required === true;
