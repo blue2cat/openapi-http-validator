@@ -32,6 +32,63 @@ const spec = {
 const validator = await createValidator(spec, { requests: { allErrors: true } });
 const request = { method: 'GET', path: '/' };
 
+const tags = { type: 'array', items: { type: 'integer' } };
+const schemas = {
+  Tags: { ...tags, $anchor: 'tags' },
+  Embedded: { ...tags, $id: 'https://example.com/tags' },
+  Filters: { $defs: { Filter: { ...filter, $anchor: 'filter' } } },
+};
+
+function querySpec(name: string, schema: object) {
+  const parameter = { in: 'query', name, style: 'form', schema };
+  const get = { parameters: [parameter], responses };
+  return { ...spec, components: { schemas }, paths: { '/': { get } } };
+}
+
+it.each([
+  ['inline', tags],
+  ['component pointer', { $ref: '#/components/schemas/Tags' }],
+  ['anchor', { $ref: '#tags' }],
+  ['embedded resource', { $ref: 'https://example.com/tags' }],
+  ['external reference chain', { $ref: './schemas/list.json' }],
+] as const)('parses form arrays with %s', async (_, schema) => {
+  const source = querySpec('tag', schema);
+  const external = new Map<string, object>([
+    [
+      'file:///api/schemas/list.json',
+      { $id: 'file:///api/schemas/list.json', $ref: './tags.json#tags' },
+    ],
+    ['file:///api/schemas/tags.json', schemas.Tags],
+  ]);
+  const compiled = await createValidator(source, {
+    baseUrl: 'file:///api/openapi.yaml',
+    readDocument: async (url) => external.get(url),
+  });
+
+  const valid = await compiled.validateRequest({ ...request, query: 'tag=1&tag=2' });
+  const invalid = await compiled.validateRequest({ ...request, query: 'tag=1&tag=bad' });
+
+  expect(valid).toMatchObject({ kind: 'valid', values: { query: { tag: [1, 2] } } });
+  expect(invalid).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'query', path: '/tag/1', code: 'type' }] },
+  });
+});
+
+it('collects exploded object properties through a nested anchor', async () => {
+  const source = querySpec('filter', { allOf: [{ $ref: '#filter' }] });
+  const compiled = await createValidator(source);
+
+  const valid = await compiled.validateRequest({ ...request, query: 'count=2' });
+  const invalid = await compiled.validateRequest({ ...request, query: 'count=bad' });
+
+  expect(valid).toMatchObject({ kind: 'valid', values: { query: { filter: { count: 2 } } } });
+  expect(invalid).toMatchObject({
+    kind: 'invalid',
+    error: { issues: [{ in: 'query', path: '/filter/count', code: 'type' }] },
+  });
+});
+
 it('splits only raw form delimiters and groups decoded names', async () => {
   const query = 'ids=a%2Cb,c+d&tags=a%26b&%74ags=c%3Dd&filter=count,2,label,a%2Cb&count=3';
   const result = await validator.validateRequest({ ...request, query });
