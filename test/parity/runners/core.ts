@@ -50,12 +50,13 @@ export async function runCore(c: Case): Promise<Outcome | StartupRejection> {
   const result = await validator.validateRequest(request);
 
   if (result.kind === 'invalid') {
+    const { error } = result;
     return {
-      status: result.error.status,
-      issues: result.error.issues.map(toExpected),
+      status: error.status,
+      issues: error.issues.map(toExpected),
       validated: undefined,
       route: undefined,
-      headers: lowerCaseKeys(result.error.headers ?? {}),
+      headers: lowerCaseKeys(error.headers ?? {}),
       body: undefined,
     };
   }
@@ -68,12 +69,13 @@ export async function runCore(c: Case): Promise<Outcome | StartupRejection> {
     const response = { status, headers, body };
     const checked = validator.validateResponse(result.operation, deepFreeze(response), request);
     if (checked.kind === 'invalid') {
+      const { error } = checked;
       return {
-        status: checked.error.status,
-        issues: checked.error.issues.map(toExpected),
+        status: error.status,
+        issues: error.issues.map(toExpected),
         validated,
         route,
-        headers: lowerCaseKeys(checked.error.headers ?? {}),
+        headers: lowerCaseKeys(error.headers ?? {}),
         body: undefined,
       };
     }

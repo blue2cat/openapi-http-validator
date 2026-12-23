@@ -46,14 +46,15 @@ export function compileMedia(
       return undefined;
     }
 
-    const family = actual.type.slice(0, actual.type.indexOf('/'));
+    const { type, parameters } = actual;
+    const family = type.slice(0, type.indexOf('/'));
     for (const entry of declarations) {
       const isTypeCovered =
-        entry.type === actual.type || entry.type === family + '/*' || entry.type === '*/*';
-      if (isTypeCovered && hasParameters(actual.parameters, entry.parameters)) {
+        entry.type === type || entry.type === family + '/*' || entry.type === '*/*';
+      if (isTypeCovered && hasParameters(parameters, entry.parameters)) {
         return {
-          type: actual.type,
-          charset: actual.parameters.get('charset'),
+          type,
+          charset: parameters.get('charset'),
           validate: entry.validate,
         };
       }
@@ -76,19 +77,20 @@ function compileDeclarations(
       throw new TypeError(`Invalid media type ${name}`);
     }
 
+    const { type, parameters } = parsed;
     // Charset affects decoding, not schema selection.
-    parsed.parameters.delete('charset');
+    parameters.delete('charset');
     const duplicate = declarations.some(
       (entry) =>
-        entry.type === parsed.type &&
-        entry.parameters.size === parsed.parameters.size &&
-        hasParameters(entry.parameters, parsed.parameters),
+        entry.type === type &&
+        entry.parameters.size === parameters.size &&
+        hasParameters(entry.parameters, parameters),
     );
     if (duplicate) {
       throw new TypeError(`Duplicate media type ${name}`);
     }
 
-    const specificity = resolveSpecificity(parsed.type);
+    const specificity = resolveSpecificity(type);
     const validate = media.schema ? compile(media.schema) : undefined;
     declarations.push({ ...parsed, specificity, validate });
   }
@@ -130,12 +132,13 @@ export function parseParameterMediaType(name: string): string {
     throw new TypeError(`Invalid parameter media type ${name}`);
   }
 
-  for (const key of parsed.parameters.keys()) {
+  const { type, parameters } = parsed;
+  for (const key of parameters.keys()) {
     if (key !== 'charset') {
       throw new TypeError(`Unsupported media type parameter in ${name}`);
     }
   }
-  return parsed.type;
+  return type;
 }
 
 const token = /[a-z0-9!#$%&'*+.^_`|~-]+/.source;

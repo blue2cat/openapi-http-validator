@@ -66,7 +66,7 @@ function normalizeKeywords(
 ): Record<string, unknown> {
   const schema = { ...value };
   // Ajv also interprets nullable in 3.1, where it has no validation semantics.
-  const nullable = schema.nullable;
+  const { nullable } = schema;
   delete schema.nullable;
 
   if (version === '3.1') {

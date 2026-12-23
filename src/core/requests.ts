@@ -32,20 +32,22 @@ export function compileRequests(
   documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
-  const settings = typeof options.requests === 'object' ? options.requests : {};
+  const { formats, requests, validateFormats } = options;
+  const settings = typeof requests === 'object' ? requests : {};
+  const { allErrors = false, coerceBody = false, removeAdditional = false } = settings;
   const policy = {
     useDefaults: true,
-    allErrors: settings.allErrors ?? false,
+    allErrors,
     access: { forbidden: 'readOnly' as const, schemas: documents.schemas },
-    formats: options.formats,
-    validateFormats: options.validateFormats !== false,
-    mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
+    formats,
+    validateFormats: validateFormats !== false,
+    mode: validateFormats === 'full' ? ('full' as const) : ('fast' as const),
   };
   const compileParameterValue = createParameterCompiler(documents, policy);
   const compileBody = createCompiler(documents, {
     ...policy,
-    coerceTypes: settings.coerceBody ?? false,
-    removeAdditional: settings.removeAdditional ?? false,
+    coerceTypes: coerceBody,
+    removeAdditional,
   });
 
   return function prepare({ operation, parameters, requestBody, security }) {
@@ -61,13 +63,13 @@ export function compileRequests(
       pathChecks: checks.path,
       headerChecks: checks.header,
       queryChecks: checks.query,
-      validateCookies: compileCookies(checks.cookie, apiKeys.cookie, policy.allErrors),
+      validateCookies: compileCookies(checks.cookie, apiKeys.cookie, allErrors),
       queryKeys: apiKeys.query,
       matchMedia,
       hasBodyDeclaration: requestBody !== undefined,
       required: requestBody?.required === true,
       allowUnknown: allowUnknown === true,
-      allErrors: policy.allErrors,
+      allErrors,
     });
   };
 }
@@ -94,9 +96,9 @@ function compileParameterChecks(
   };
   for (const parameter of parameters) {
     const { definition } = parameter;
-    const { name } = definition;
+    const { in: location, name } = definition;
     const header =
-      definition.in === 'header' && typeof name === 'string' ? name.toLowerCase() : undefined;
+      location === 'header' && typeof name === 'string' ? name.toLowerCase() : undefined;
     // OpenAPI says these declarations SHALL be ignored. Media and security checks cover them.
     if (header === 'accept' || header === 'content-type' || header === 'authorization') {
       continue;
@@ -107,17 +109,17 @@ function compileParameterChecks(
     }
 
     const check = compileParameterValue(parameter);
-    if (definition.in === 'query') {
+    if (location === 'query') {
       checks.query.set(name, compileFieldCheck(definition, check));
       continue;
     }
 
-    if (definition.in === 'cookie') {
+    if (location === 'cookie') {
       checks.cookie.set(name, compileFieldCheck(definition, check));
       continue;
     }
 
-    if (definition.in === 'path') {
+    if (location === 'path') {
       checks.path.set(name, compilePathOrHeaderCheck(definition, check));
       continue;
     }
@@ -135,8 +137,8 @@ function compileFieldCheck(
   definition: Parameter['definition'],
   check: ParameterValueCheck,
 ): FieldCheck {
-  const { style } = definition;
-  const isCookie = definition.in === 'cookie';
+  const { in: location, style, explode } = definition;
+  const isCookie = location === 'cookie';
   if (isCookie && style !== undefined && style !== 'form') {
     throw new TypeError('Cookie parameters require form style');
   }
@@ -150,14 +152,14 @@ function compileFieldCheck(
     throw new TypeError('Delimited query parameters require an array or object');
   }
 
-  if (style === 'deepObject' && (check.kind !== 'object' || definition.explode === false)) {
+  if (style === 'deepObject' && (check.kind !== 'object' || explode === false)) {
     throw new TypeError('deepObject requires an exploded object');
   }
 
   return {
     ...check,
     style: style ?? 'form',
-    explode: isDelimited ? definition.explode === true : definition.explode !== false,
+    explode: isDelimited ? explode === true : explode !== false,
     allowEmpty: isCookie || definition.allowEmptyValue === true,
     allowReserved: isCookie || definition.allowReserved === true,
   };
@@ -186,11 +188,12 @@ function collectApiKeyNames(security: OperationDeclarations['security']): {
   const names = { cookie: new Set<string>(), query: new Set<string>() };
   for (const group of security) {
     for (const { scheme } of group) {
-      if (scheme.type === 'apiKey' && scheme.in === 'cookie' && typeof scheme.name === 'string') {
-        names.cookie.add(scheme.name);
+      const { in: location, name, type } = scheme;
+      if (type === 'apiKey' && location === 'cookie' && typeof name === 'string') {
+        names.cookie.add(name);
       }
-      if (scheme.type === 'apiKey' && scheme.in === 'query' && typeof scheme.name === 'string') {
-        names.query.add(scheme.name);
+      if (type === 'apiKey' && location === 'query' && typeof name === 'string') {
+        names.query.add(name);
       }
     }
   }
@@ -230,14 +233,13 @@ function compileRequest({
 
   const validateQuery = compileQuery(queryChecks, queryKeys, { allowUnknown, allErrors });
 
-  return async function validateRequest(request, captures, basePath, readBody) {
+  return async function validateRequest(request, { rawParams, pathParams }, basePath, readBody) {
+    let { body: input } = request;
     const normalized = normalizeHeaders(request);
     const header = normalized['content-type'];
     const media = matchMedia(header);
     const needsMedia =
-      readBody !== undefined ||
-      request.body !== undefined ||
-      (hasBodyDeclaration && header !== undefined);
+      readBody !== undefined || input !== undefined || (hasBodyDeclaration && header !== undefined);
     if (needsMedia && !media) {
       return invalid(415, [
         {
@@ -249,7 +251,6 @@ function compileRequest({
       ]);
     }
 
-    let input = request.body;
     if (readBody && media) {
       try {
         input = await readBody(media.type, media.charset);
@@ -273,8 +274,8 @@ function compileRequest({
       {
         location: 'path',
         checks: pathChecks,
-        raw: captures.rawParams,
-        decoded: captures.pathParams,
+        raw: rawParams,
+        decoded: pathParams,
         allErrors,
       },
       issues,

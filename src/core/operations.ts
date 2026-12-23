@@ -93,11 +93,8 @@ export function compileOperations<T>(
 
 function createContext({ schemas, ...source }: Source): Context {
   const documents = copyDocuments(source);
-  const root = {
-    url: documents.rootUrl,
-    pointer: '',
-    value: documents.byUrl.get(documents.rootUrl),
-  };
+  const { byUrl, rootUrl } = documents;
+  const root = { url: rootUrl, pointer: '', value: byUrl.get(rootUrl) };
 
   const components = child(root, 'components');
   const schemes = child(components, 'securitySchemes');
@@ -119,7 +116,7 @@ function copyDocuments(source: Documents): Documents {
 }
 
 function* collectOperations(context: Context): Generator<OperationDeclarations> {
-  const { root } = context;
+  const { documents, root } = context;
   const servers = resolveServers(child(root, 'servers')) ?? [{ url: '/' }];
   const security = resolveSecurity(context, child(root, 'security')) ?? [];
   const paths = child(root, 'paths');
@@ -130,7 +127,7 @@ function* collectOperations(context: Context): Generator<OperationDeclarations> 
     }
 
     const item = child(paths, path);
-    const fields = context.documents.pathItems.get(formatLocation(item));
+    const fields = documents.pathItems.get(formatLocation(item));
 
     if (fields === undefined) {
       throw invalid(item);
@@ -166,6 +163,7 @@ function resolveOperationDeclarations(
   defaults: PathDefaults,
 ): OperationDeclarations {
   const definition = object(at);
+  const { operationId } = definition;
   const requestBody = resolveRequestBody(context, child(at, 'requestBody'));
   const overrides = resolveParameters(context, child(at, 'parameters'));
   const parameters = mergeParameters(defaults.parameters, overrides);
@@ -173,7 +171,7 @@ function resolveOperationDeclarations(
   const operation: Operation = {
     path: defaults.path,
     method: method.toUpperCase(),
-    operationId: typeof definition.operationId === 'string' ? definition.operationId : undefined,
+    operationId: typeof operationId === 'string' ? operationId : undefined,
     requestMediaTypes: requestBody === undefined ? [] : [...requestBody.content.keys()],
     definition,
   };
@@ -222,15 +220,16 @@ function resolveServers(at: Located | undefined): readonly Definition[] | undefi
 }
 
 function resolveSecurity(context: Context, at: Located): SecurityAlternatives | undefined {
-  if (at.value === undefined) {
+  const { value } = at;
+  if (value === undefined) {
     return undefined;
   }
 
-  if (!isList(at.value)) {
+  if (!isList(value)) {
     throw invalid(at);
   }
 
-  return at.value.map((_, index) => resolveRequirement(context, child(at, index)));
+  return value.map((_, index) => resolveRequirement(context, child(at, index)));
 }
 
 function resolveRequirement(context: Context, at: Located): SecurityRequirement[] {
@@ -239,15 +238,15 @@ function resolveRequirement(context: Context, at: Located): SecurityRequirement[
 
   for (const [name, scopes] of Object.entries(definition)) {
     const reference = child(context.schemes, name);
-    const scheme = resolveReference(context.documents, reference);
+    const { value: scheme } = resolveReference(context.documents, reference);
 
-    if (!isRecord(scheme.value) || !isScopeList(scopes)) {
+    if (!isRecord(scheme) || !isScopeList(scopes)) {
       throw invalid(child(at, name));
     }
 
     freezeMetadata(scopes);
-    freezeMetadata(scheme.value);
-    requirements.push({ name, scopes, scheme: scheme.value });
+    freezeMetadata(scheme);
+    requirements.push({ name, scopes, scheme });
   }
 
   return requirements;
@@ -313,9 +312,10 @@ function resolveParameter(context: Context, at: Located): Parameter {
 }
 
 function resolveMediaType(context: Context, at: Located): MediaType {
+  const { documents, schemas } = context;
   const schema = child(at, 'schema');
-  const position = context.schemas.entryPosition(schema);
-  const entry = position === undefined ? undefined : context.documents.schemaEntries[position];
+  const position = schemas.entryPosition(schema);
+  const entry = position === undefined ? undefined : documents.schemaEntries[position];
   if (schema.value !== undefined && entry === undefined) {
     throw invalid(schema);
   }
@@ -394,11 +394,12 @@ function keys(at: Located): string[] {
 }
 
 function object(at: Located): Definition {
-  if (!isRecord(at.value)) {
+  const { value } = at;
+  if (!isRecord(value)) {
     throw invalid(at);
   }
 
-  return at.value;
+  return value;
 }
 
 function invalid(at: Located): DocumentError {

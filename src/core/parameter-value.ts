@@ -15,6 +15,7 @@ export function validateValue(
   target: { location: 'header' | 'path' | 'query' | 'cookie'; pointer: string },
   issues: ValidationIssue[],
 ): { ok: true; value: unknown } | { ok: false } {
+  const { json, validate } = check;
   const { location, pointer } = target;
   const parameter = { value: input };
   if (input === undefined) {
@@ -22,7 +23,7 @@ export function validateValue(
     return { ok: false };
   }
 
-  if (check.json && typeof input === 'string') {
+  if (json && typeof input === 'string') {
     try {
       parameter.value = JSON.parse(input) as unknown;
     } catch {
@@ -36,8 +37,8 @@ export function validateValue(
     }
   }
 
-  if (check.validate && !check.validate(parameter)) {
-    collectSchemaIssues(issues, check.validate, location, pointer);
+  if (validate && !validate(parameter)) {
+    collectSchemaIssues(issues, validate, location, pointer);
     return { ok: false };
   }
 

@@ -69,7 +69,7 @@ for (const path of ['/pets/42', '/pets/abc']) {
   }
 
   if (result.kind === 'invalid') {
-    const issue = result.error.issues[0];
+    const [issue] = result.error.issues;
     console.log(result.error.status, issue.in, issue.path, issue.code);
   }
 }

@@ -64,7 +64,8 @@ function rebuildResponse(
 ): Response {
   // The stream may have changed response.headers since the initial checks.
   const headers = toHeaders(result.headers);
-  const init = { status: response.status, statusText: response.statusText, headers };
+  const { status, statusText } = response;
+  const init = { status, statusText, headers };
   const length = headers.get('content-length');
   if (length !== null && length !== String(bytes.byteLength)) {
     headers.delete('content-length');
@@ -123,9 +124,10 @@ function checkEncoding(
 }
 
 function cancelBody(response: Response): void {
-  if (response.body && !response.body.locked) {
+  const { body } = response;
+  if (body && !body.locked) {
     // A tee may wait for its other branch. Cancellation is best effort.
-    void response.body.cancel().catch(() => undefined);
+    void body.cancel().catch(() => undefined);
   }
 }
 
@@ -133,7 +135,7 @@ async function readResponse(
   response: Response,
   limit: number,
 ): Promise<ArrayBuffer | ValidationError> {
-  const stream = response.body;
+  const { body: stream } = response;
   if (!stream || response.bodyUsed || stream.locked) {
     return responseError('body_consumed');
   }

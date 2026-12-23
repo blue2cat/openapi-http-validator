@@ -51,20 +51,21 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
 
   const settings = { ...options };
   validateFields(settings, validatorChecks, '');
-  if (settings.formats) {
-    settings.formats = validateFormats(settings.formats);
+  const { formats, requests, responses, security } = settings;
+  if (formats) {
+    settings.formats = validateFormats(formats);
   }
 
-  if (typeof settings.responses === 'object') {
-    settings.responses = validateResponseOptions(settings.responses);
+  if (typeof responses === 'object') {
+    settings.responses = validateResponseOptions(responses);
   }
 
-  if (typeof settings.security === 'object') {
-    settings.security = validateSecurityOptions(settings.security);
+  if (typeof security === 'object') {
+    settings.security = validateSecurityOptions(security);
   }
 
-  if (typeof settings.requests === 'object') {
-    settings.requests = validateRequestOptions(settings.requests);
+  if (typeof requests === 'object') {
+    settings.requests = validateRequestOptions(requests);
   }
 
   return settings;

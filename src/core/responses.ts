@@ -34,34 +34,35 @@ export function compileResponses(
   documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => PrepareResponse {
-  const settings = typeof options.responses === 'object' ? options.responses : {};
+  const { formats, responses, validateFormats } = options;
+  const settings = typeof responses === 'object' ? responses : {};
+  const { allErrors = false, coerceBody = false, removeAdditional = false } = settings;
   const policy = {
-    allErrors: settings.allErrors ?? false,
+    allErrors,
     access: { forbidden: 'writeOnly' as const, schemas: documents.schemas },
-    formats: options.formats,
-    validateFormats: options.validateFormats !== false,
-    mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),
+    formats,
+    validateFormats: validateFormats !== false,
+    mode: validateFormats === 'full' ? ('full' as const) : ('fast' as const),
   };
   const compileHeader = createParameterCompiler(documents, policy);
   const compileBody = createCompiler(documents, {
     ...policy,
-    coerceTypes: settings.coerceBody ?? false,
-    removeAdditional: settings.removeAdditional ?? false,
+    coerceTypes: coerceBody,
+    removeAdditional,
   });
 
-  return function prepare({ operation, responses }) {
+  return function prepare({ operation, responses: declarations }) {
     const checks = new Map<string, ResponseCheck>();
-    for (const [status, response] of responses) {
-      const headers = compileHeaders(response.headers, compileHeader);
+    for (const [status, { headers, content }] of declarations) {
       checks.set(status, {
-        headers,
-        hasContent: response.content.size > 0,
-        fallback: resolveFallback(response.content),
-        matchMedia: compileMedia(response.content, compileBody),
+        headers: compileHeaders(headers, compileHeader),
+        hasContent: content.size > 0,
+        fallback: resolveFallback(content),
+        matchMedia: compileMedia(content, compileBody),
       });
     }
 
-    return compileResponse(checks, { method: operation.method, allErrors: policy.allErrors });
+    return compileResponse(checks, { method: operation.method, allErrors });
   };
 }
 
@@ -87,7 +88,8 @@ function compileResponse(
   { method, allErrors }: { method: string; allErrors: boolean },
 ): PrepareResponse {
   return function prepareResponse(response, hasBody) {
-    const check = matchResponse(checks, response.status);
+    const { status } = response;
+    const check = matchResponse(checks, status);
     const issues: ValidationIssue[] = [];
     if (!check) {
       return invalid(issues, 'no_response_schema');
@@ -102,7 +104,7 @@ function compileResponse(
       return invalid(issues);
     }
 
-    const noBody = method === 'HEAD' || isBodylessStatus(response.status) || !check.hasContent;
+    const noBody = method === 'HEAD' || isBodylessStatus(status) || !check.hasContent;
     if (noBody) {
       if (hasBody) {
         return invalid(issues, 'unexpected_body');
@@ -149,21 +151,23 @@ function prepareBody(
   headers: HeaderValues,
   issues: ValidationIssue[],
 ): PreparedResponse {
+  const { fallback, matchMedia } = check;
   const actual = headers['content-type'];
-  const media = check.matchMedia(actual ?? check.fallback);
+  const media = matchMedia(actual ?? fallback);
   if (!media) {
     return invalid(issues, 'no_response_schema');
   }
 
-  const checked = actual === undefined ? { ...headers, 'content-type': check.fallback } : headers;
+  const { type, charset, validate } = media;
+  const checked = actual === undefined ? { ...headers, 'content-type': fallback } : headers;
   return {
     kind: 'body',
-    type: media.type,
-    charset: media.charset,
+    type,
+    charset,
     validateBody(body) {
       const copy = { value: structuredClone(body) };
-      if (media.validate && !media.validate(copy)) {
-        collectSchemaIssues(issues, media.validate, 'response', '');
+      if (validate && !validate(copy)) {
+        collectSchemaIssues(issues, validate, 'response', '');
       }
 
       if (issues.length) {

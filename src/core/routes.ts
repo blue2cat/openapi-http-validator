@@ -105,7 +105,7 @@ function addSegment<T>(
   const literals = caseSensitive ? parts : parts.map((part) => part.toLowerCase());
 
   if (literals.length === 1) {
-    const normalized = literals[0] ?? '';
+    const [normalized = ''] = literals;
     let next = routes.literals.get(normalized);
 
     if (!next) {
@@ -167,12 +167,13 @@ export function matchRoute<T>(
   raw: string[],
   index = 0,
 ): Candidate<T> | undefined {
+  const { literals, templates, wildcard, endpoint } = routes;
   const segment = segments[index];
   if (segment === undefined) {
-    return routes.endpoint ? { endpoint: routes.endpoint, captures: [] } : undefined;
+    return endpoint ? { endpoint, captures: [] } : undefined;
   }
 
-  const literal = routes.literals.get(segment);
+  const literal = literals.get(segment);
   if (literal) {
     const candidate = matchRoute(literal, segments, raw, index + 1);
     if (candidate) {
@@ -180,7 +181,7 @@ export function matchRoute<T>(
     }
   }
 
-  for (const template of routes.templates) {
+  for (const template of templates) {
     const captures = matchSegment(template.literals, segment, raw[index] ?? '');
     if (!captures) {
       continue;
@@ -192,16 +193,16 @@ export function matchRoute<T>(
     }
   }
 
-  if (routes.wildcard?.endpoint && segment !== '') {
+  if (wildcard?.endpoint && segment !== '') {
     const remaining = raw.slice(index);
-    return { endpoint: routes.wildcard.endpoint, captures: [remaining.join('/')] };
+    return { endpoint: wildcard.endpoint, captures: [remaining.join('/')] };
   }
 
   return undefined;
 }
 
 function matchSegment(literals: string[], segment: string, raw: string): string[] | undefined {
-  const prefix = literals[0] ?? '';
+  const [prefix = ''] = literals;
   const suffix = literals.at(-1) ?? '';
   if (!segment.startsWith(prefix) || !segment.endsWith(suffix)) {
     return undefined;

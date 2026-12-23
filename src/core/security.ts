@@ -59,13 +59,13 @@ function compileRequirements(
 ): Check[] {
   const checks: Check[] = [];
   for (const requirement of group) {
-    const { name } = requirement;
+    const { name, scheme } = requirement;
     const handler = handlers && Object.hasOwn(handlers, name) ? handlers[name] : undefined;
     if (handlers && !handler) {
       throw new TypeError(`Missing security handler for ${name}`);
     }
 
-    const fallback = compileFallback?.(requirement.scheme);
+    const fallback = compileFallback?.(scheme);
     checks.push(compileCredential(requirement, handler, fallback));
   }
   return checks;
@@ -149,16 +149,16 @@ async function authenticateGroup(group: readonly Check[], request: HttpRequest, 
 }
 
 function resolveCredential({ scheme }: Requirement): Credential {
-  if (scheme.type === 'apiKey' && typeof scheme.name === 'string' && scheme.name) {
-    const location = scheme.in;
+  const { in: location, name, type } = scheme;
+  if (type === 'apiKey' && typeof name === 'string' && name) {
     if (location === 'header' || location === 'query' || location === 'cookie') {
-      const key = location === 'header' ? scheme.name.toLowerCase() : scheme.name;
+      const key = location === 'header' ? name.toLowerCase() : name;
       return { location, key };
     }
   }
 
   const authorization = { location: 'header', key: 'authorization' } as const;
-  if (scheme.type === 'http' && typeof scheme.scheme === 'string') {
+  if (type === 'http' && typeof scheme.scheme === 'string') {
     switch (scheme.scheme.toLowerCase()) {
       case 'basic':
         return { ...authorization, pattern: /^Basic +\S+$/i };
@@ -167,7 +167,7 @@ function resolveCredential({ scheme }: Requirement): Credential {
     }
   }
 
-  if (scheme.type === 'oauth2' || scheme.type === 'openIdConnect') {
+  if (type === 'oauth2' || type === 'openIdConnect') {
     return { ...authorization, pattern: /^Bearer +\S+$/i };
   }
 
