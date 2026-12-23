@@ -28,6 +28,17 @@ sample:
     - { in: query, path: /debug, code: unknown_parameter }
     - { in: body, path: /items/0/name, code: required }
 
+stacks:
+  Runtimes:
+    - { name: Node.js, icon: nodedotjs, link: /guide/#compatibility }
+    - { name: Bun, icon: bun, link: /guide/fetch }
+    - { name: Deno, icon: deno, link: /guide/fetch }
+    - { name: Cloudflare Workers, icon: cloudflareworkers, link: /guide/fetch }
+  Integrations:
+    - { name: Express, icon: express, link: /guide/express }
+    - { name: Hono, icon: hono, link: /guide/hono }
+    - { name: Fetch, icon: fetch, link: /guide/fetch }
+
 features:
   - icon: <svg viewBox="0 0 24 24"><path d="M8 4Q5.5 4 5.5 6.5v3Q5.5 12 3.5 12q2 0 2 2.5v3Q5.5 20 8 20M16 4q2.5 0 2.5 2.5v3q0 2.5 2 2.5-2 0-2 2.5v3Q18.5 20 16 20M9.5 9h5M9.5 12h5M9.5 15h3"/></svg>
     title: Request validation

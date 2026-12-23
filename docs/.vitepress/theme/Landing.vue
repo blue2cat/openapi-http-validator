@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useData } from 'vitepress';
+import { useData, withBase } from 'vitepress';
 import { VPButton, VPLink } from 'vitepress/theme';
 import { computed } from 'vue';
 
@@ -27,6 +27,12 @@ interface Sample {
   issues: Issue[];
 }
 
+interface Stack {
+  name: string;
+  icon: string;
+  link: string;
+}
+
 interface Feature {
   icon?: string;
   title: string;
@@ -37,6 +43,7 @@ interface Feature {
 const { frontmatter } = useData();
 const hero = computed(() => frontmatter.value.hero as Hero);
 const sample = computed(() => frontmatter.value.sample as Sample | undefined);
+const stacks = computed(() => frontmatter.value.stacks as Record<string, Stack[]> | undefined);
 const features = computed(() => (frontmatter.value.features ?? []) as Feature[]);
 </script>
 
@@ -85,6 +92,27 @@ const features = computed(() => (frontmatter.value.features ?? []) as Feature[])
             </table>
           </div>
         </figure>
+      </div>
+    </section>
+
+    <section
+      v-if="stacks"
+      class="stacks oav-ticks"
+      aria-label="Supported runtimes and integrations"
+    >
+      <div
+        v-for="(group, name) in stacks"
+        :key="name"
+        class="stack-group"
+        role="group"
+        :aria-label="name"
+      >
+        <VPLink v-for="stack in group" :key="stack.icon" class="stack" :href="stack.link" no-icon>
+          <svg aria-hidden="true" width="28" height="28">
+            <use :href="withBase(`/stacks.svg#${stack.icon}`)" />
+          </svg>
+          {{ stack.name }}
+        </VPLink>
       </div>
     </section>
 
@@ -320,6 +348,46 @@ const features = computed(() => (frontmatter.value.features ?? []) as Feature[])
 }
 
 .sample-issues .sample-code {
+  color: var(--vp-c-brand-1);
+}
+
+/* Runtimes and integrations */
+
+.stacks,
+.stack-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem clamp(1.5rem, 4vw, 4rem);
+}
+
+.stacks {
+  padding: 2rem 1rem;
+}
+
+@media (max-width: 36rem) {
+  .stack-group {
+    column-gap: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .stack svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-family: var(--oav-font-heading);
+  font-weight: 550;
+  color: var(--vp-c-text-1);
+}
+
+.stack:hover,
+.stack:focus-visible {
   color: var(--vp-c-brand-1);
 }
 

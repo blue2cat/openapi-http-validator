@@ -61,6 +61,7 @@ export default defineConfig({
         items: [
           { text: 'Getting started', link: '/guide/' },
           { text: 'Express', link: '/guide/express' },
+          { text: 'Express Openapi Validator', link: '/guide/migrate-from-eov' },
           { text: 'Fetch', link: '/guide/fetch' },
           { text: 'Hono', link: '/guide/hono' },
           { text: 'Authentication', link: '/guide/authentication' },
