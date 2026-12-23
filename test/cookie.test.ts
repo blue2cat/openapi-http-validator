@@ -1,5 +1,8 @@
+import express from 'express';
+import supertest from 'supertest';
 import { expect, it } from 'vitest';
 
+import { middleware } from '../src/express.ts';
 import { createMiddleware } from '../src/fetch.ts';
 import { createValidator } from '../src/index.ts';
 
@@ -34,6 +37,20 @@ it('validates parsed cookies without modifying them or decoding them twice', asy
     kind: 'valid',
     values: { cookies: { id: 3, saved: { dark: false }, prefs: { dark: true }, other: 'a+b%20' } },
   });
+});
+
+it('uses verified Express cookies in preference to the raw signed value', async () => {
+  const app = express();
+  app.use((input, _response, next) => {
+    Object.assign(input, { signedCookies: { id: '3' } });
+    next();
+  });
+  app.use(middleware({ apiSpec: spec }));
+  app.get('/', (_input, response) => response.json(response.locals.openapi));
+
+  const result = await supertest(app).get('/').set('Cookie', 'id=s%3Asigned').expect(200);
+
+  expect(result.body).toMatchObject({ cookies: { id: 3 } });
 });
 
 it('preserves repeated cookie fields and encoded commas through Fetch', async () => {

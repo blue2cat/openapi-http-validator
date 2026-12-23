@@ -1,10 +1,10 @@
 import { formatLocation, isList, isRecord, type Located } from './documents.ts';
+import { isJson, parseParameterMediaType } from './http/media.ts';
 import { appendPointer } from './json-pointer.ts';
-import { parseParameterMediaType } from './media.ts';
 import type { Parameter } from './operations.ts';
 import type { ParameterCheck } from './parameter-value.ts';
+import { createCompiler } from './schema/compiler.ts';
 import type { SchemaIndex, Source } from './source.ts';
-import { createCompiler, isJson } from './validation.ts';
 
 type CompileParameter = (parameter: Parameter) => ParameterCheck & ParameterShape;
 

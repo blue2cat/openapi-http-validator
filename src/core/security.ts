@@ -1,8 +1,8 @@
 import { ValidationError } from './errors.ts';
+import { normalizeHeaders } from './http/headers.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
 import type { HeaderValues, HttpRequest, SecurityHandler, ValidatorOptions } from './types.ts';
-import { normalizeHeaders } from './validation.ts';
 
 type Requirement = OperationDeclarations['security'][number][number];
 type Authenticate = (

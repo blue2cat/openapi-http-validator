@@ -128,6 +128,15 @@ describe.each([4, 5])('Express %i', (version) => {
     });
   });
 
+  it('replaces malformed UTF-8 before validating buffered text', async () => {
+    const bytes = Buffer.from([97, 255, 98]);
+    const client = serve((response) => response.status(202).type('text').end(bytes));
+
+    const result = await client.get('/').expect(202);
+
+    expect(result.text).toBe('a\uFFFDb');
+  });
+
   it('validates a buffered JSON byte sequence and numeric headers', async () => {
     const client = serve((response) => {
       response.status(201).type('json');

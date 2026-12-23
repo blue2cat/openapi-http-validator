@@ -79,8 +79,8 @@ const apiSpec = document({
   'text/*': { schema: { type: 'string' } },
   [form]: { schema: { type: 'object', required: ['name'] } },
 });
-const formData = 'name=A+B&tag=x%26y&tag=&__proto__=ok';
-const fields = { name: 'A B', tag: ['x&y', ''], ['__proto__']: 'ok' };
+const formData = 'name=A+B&tag=x%26y&tag=&tag=x%26y&__proto__=ok';
+const fields = { name: 'A B', tag: ['x&y', '', 'x&y'], ['__proto__']: 'ok' };
 
 const optional = await createValidator(document({ 'application/json': {} }, false));
 

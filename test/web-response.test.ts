@@ -46,7 +46,7 @@ async function honoHandler(options: WebOptions) {
   };
 }
 
-const cookies = ['a=1; Expires=Wed, 21 Oct 2037 07:28:00 GMT', 'b=2; HttpOnly'];
+const cookies = ['a=1; Expires=Wed, 21 Oct 2037 07:28:00 GMT', 'b=2; HttpOnly', 'b=2; HttpOnly'];
 const metadata = {
   'content-encoding': 'identity',
   etag: '"original"',
@@ -254,6 +254,18 @@ describe.each([
     expect(original.body?.locked).toBe(true);
     reader?.releaseLock();
     await expectFailure(response, 'body_consumed');
+  });
+
+  it('rejects malformed UTF-8 even inside a JSON string', async () => {
+    const send = await create(options);
+    const bytes = new Uint8Array([34, 255, 34]);
+
+    const response = await send(new Response(bytes));
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      issues: [{ in: 'response', path: '', code: 'malformed_utf8' }],
+    });
   });
 
   it('reports malformed input and stream failures', async () => {
