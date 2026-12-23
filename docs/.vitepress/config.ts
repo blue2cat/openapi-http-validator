@@ -53,22 +53,30 @@ export default defineConfig({
     logo: '/logo.svg',
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '^/guide/' },
-      { text: 'Reference', link: '/reference/options', activeMatch: '^/reference/' },
+      { text: 'API reference', link: '/reference/options', activeMatch: '^/reference/' },
     ],
     sidebar: [
       {
-        text: 'Guide',
+        text: 'Getting started',
+        collapsed: false,
         items: [
-          { text: 'Getting started', link: '/guide/' },
+          { text: 'Quick start', link: '/guide/' },
           { text: 'Express', link: '/guide/express' },
-          { text: 'Express Openapi Validator', link: '/guide/migrate-from-eov' },
           { text: 'Fetch', link: '/guide/fetch' },
           { text: 'Hono', link: '/guide/hono' },
-          { text: 'Authentication', link: '/guide/authentication' },
         ],
       },
       {
-        text: 'Reference',
+        text: 'Guides',
+        collapsed: true,
+        items: [
+          { text: 'Authentication', link: '/guide/authentication' },
+          { text: 'Migrate from EOV', link: '/guide/migrate-from-eov' },
+        ],
+      },
+      {
+        text: 'API reference',
+        collapsed: true,
         items: [
           { text: 'Options', link: '/reference/options' },
           { text: 'Core API', link: '/reference/core' },

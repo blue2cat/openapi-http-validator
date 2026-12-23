@@ -215,6 +215,21 @@
   color: var(--vp-c-text-2);
 }
 
+.VPSidebarItem.level-0.has-active > .item > .text,
+.VPSidebarItem.level-0 > .item:hover > .text {
+  color: var(--vp-c-brand-1);
+}
+
+.VPSidebarItem.level-0 > .items {
+  margin-inline-start: 0.25rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid var(--vp-c-divider);
+}
+
+.VPSidebarItem.level-1.is-active > .item > .indicator {
+  background-color: var(--vp-c-brand-1);
+}
+
 .VPSidebarItem .link > .text {
   font-weight: 500;
 }
