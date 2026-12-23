@@ -10,7 +10,7 @@ response usually make the best starting point.
 2. Create a branch from the latest `main` in your fork or local clone.
 3. Run `pnpm install --frozen-lockfile`, then `pnpm test`.
 
-See the [README](README.md#development) for individual checks. Run
+See [Development](#development) for individual checks. Run
 `pnpm verify` before each commit. If formatting fails, run `pnpm format`
 and review the diff.
 
@@ -99,3 +99,36 @@ dead links.
 Target `main` and explain the behavior change and how you tested it.
 Use a short imperative commit subject, such as "Add query parameter tests".
 Mention any compatibility implications for existing users.
+
+## Development
+
+Requires Node.js 22.18+ (for tsdown) and pnpm. The package itself supports
+Node 22.12+.
+
+| Command              | What it does                                                   |
+| -------------------- | -------------------------------------------------------------- |
+| `pnpm install`       | Install dependencies                                           |
+| `pnpm test`          | Run unit tests (vitest)                                        |
+| `pnpm lint`          | Lint with type information (oxlint)                            |
+| `pnpm format`        | Format files (oxfmt)                                           |
+| `pnpm typecheck`     | Type-check with TypeScript 7                                   |
+| `pnpm build`         | Build ESM, CJS and type declarations into `dist/` (tsdown)     |
+| `pnpm check:package` | Check the packed package's exports and types (publint, attw)   |
+| `pnpm check:old-ts`  | Compile a consumer against the built types with TypeScript 5.0 |
+| `pnpm smoke`         | Load the built package from CJS and ESM, as consumers would    |
+| `pnpm docs:dev`      | Serve the documentation site with live reload (VitePress)      |
+| `pnpm docs:build`    | Build the documentation site; fails on dead links              |
+| `pnpm verify`        | All of the above, in CI order                                  |
+
+The script is called `verify` because `pnpm ci` is pnpm's own clean-install
+command, not a script.
+
+## Layout
+
+```
+src/core/     framework-independent validation
+src/*.ts      entry points: index, express, fetch, hono
+test/         unit tests (vitest)
+test/smoke/   checks against the built package
+docs/         documentation site (VitePress)
+```
