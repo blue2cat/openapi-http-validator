@@ -459,7 +459,12 @@ are unavailable during validation.
   error and serializes the checked value again.
 - For text, set the media type explicitly, e.g. `res.type('text').send('OK')`.
   A string without a type defaults to `text/html` for `send` and `text/plain`
-  for `end`. Use `res.end()` for an absent body, including HEAD and 204.
+  for `end`. For `res.end(string, encoding)`, the adapter checks the resulting
+  bytes as UTF-8 for text and JSON. Use `res.end()` for an absent body,
+  including HEAD and 204.
+- Express 4's legacy two-argument `send` and `json` calls let Express resolve
+  the status before validation. Prefer `res.status(code).json(value)` for
+  compatibility with Express 5.
 - Streams pass through unchecked once a write or header flush commits the
   response. Use buffered replies when validation is required.
 

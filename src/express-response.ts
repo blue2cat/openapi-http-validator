@@ -19,8 +19,8 @@ export interface ExpressResponse {
   getHeaders(): Record<string, string | string[] | number | undefined>;
   setHeader(name: string, value: string): void;
   removeHeader(name: string): void;
-  json(body?: unknown): ExpressResponse;
-  send(body?: unknown): ExpressResponse;
+  json(...args: unknown[]): ExpressResponse;
+  send(...args: unknown[]): ExpressResponse;
   end(...args: unknown[]): ExpressResponse;
 }
 
@@ -47,13 +47,20 @@ export function interceptResponse(response: PendingResponse, check: Check): void
   // Express delegates json to send and send to end. Consume the checks before
   // dispatch so these calls and any error handler can use the same methods.
   function dispatch(method: Method, args: unknown[]): ExpressResponse {
+    // Let Express resolve legacy status arguments before its nested json, send or end call.
+    if (method === 'json' && args.length === 2) {
+      return json(...args);
+    }
+    if (method === 'send' && (args.length === 2 || typeof args[0] === 'number')) {
+      return send(...args);
+    }
     const checks = response[pending];
     cancelResponse(response);
     if (checks && !response.headersSent) {
       const last = checks.at(-1);
       let output;
       try {
-        output = validateOutput(response, checks, { method, value: args[0] });
+        output = validateOutput(response, checks, { method, value: args[0], encoding: args[1] });
       } catch (error) {
         clearBodyHeaders(response);
         response.removeHeader('content-type');
@@ -71,6 +78,9 @@ export function interceptResponse(response: PendingResponse, check: Check): void
           return json(output.value);
         }
         args[0] = output.value;
+        if (method === 'end' && typeof args[1] === 'string') {
+          args[1] = 'utf8';
+        }
       }
     }
     if (method === 'end') {
@@ -79,14 +89,8 @@ export function interceptResponse(response: PendingResponse, check: Check): void
     return method === 'json' ? json(args[0]) : send(args[0]);
   }
 
-  response.json = (body) => dispatch('json', [body]);
-  response.send = (body) => {
-    // Express 4 treats a number as a status. Let Express choose json or end.
-    if (typeof body === 'number') {
-      return send(body);
-    }
-    return dispatch('send', [body]);
-  };
+  response.json = (...args) => dispatch('json', args);
+  response.send = (...args) => dispatch('send', args);
   response.end = (...args) => dispatch('end', args);
 }
 
@@ -98,6 +102,7 @@ function clearBodyHeaders(response: ExpressResponse): void {
 
 interface Input {
   method: Method;
+  encoding: unknown;
   value: unknown;
 }
 
@@ -118,7 +123,7 @@ function validateOutput(
   const json = method === 'json' || (method === 'send' && isJsonValue(value));
   let body = resolveBody(input);
   if (!json && body !== undefined) {
-    headers['content-type'] ??= resolveType(method, body);
+    headers['content-type'] ??= resolveType(method, value);
   }
   const media = normalizeType(headers['content-type']);
   if (!json && body instanceof Uint8Array && media.startsWith('text/')) {
@@ -167,7 +172,13 @@ function isJsonValue(value: unknown): boolean {
   );
 }
 
-function resolveBody({ method, value }: Input): unknown {
+function resolveBody({ method, value, encoding }: Input): unknown {
+  if (method === 'end' && typeof value === 'string' && typeof encoding === 'string') {
+    if (!Buffer.isEncoding(encoding)) {
+      throw new TypeError('Invalid response encoding');
+    }
+    return Buffer.from(value, encoding);
+  }
   if (method === 'end' && (typeof value === 'function' || value === null)) {
     return undefined;
   }

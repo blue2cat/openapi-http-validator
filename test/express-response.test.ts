@@ -141,6 +141,41 @@ describe.each([4, 5])('Express %i', (version) => {
     expect(result.headers['x-count']).toBe('2');
   });
 
+  it('checks the bytes decoded by end and preserves its callback', async () => {
+    const done = vi.fn<() => void>();
+    const bytes = Buffer.from('{"id":"4","extra":true}');
+    const encoded = bytes.toString('base64');
+    const client = serve((response) => response.type('json').end(encoded, 'base64', done));
+
+    await client.get('/').expect(200, { id: 4 });
+
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('checks the decoded length of encoded text', async () => {
+    const client = serve((response) => response.status(202).type('text').end('6162', 'hex'));
+
+    const result = await client.get('/').expect(500);
+
+    expect(result.body).toMatchObject({
+      issues: [{ in: 'response', path: '', code: 'minLength' }],
+    });
+  });
+
+  it.each(['send', 'json'] as const)(
+    'preserves how Express handles a second status argument to %s',
+    async (method) => {
+      const client = serve((response) => {
+        Reflect.apply(response[method], response, [{ id: '4' }, 503]);
+      });
+
+      const result = await client.get('/');
+
+      expect(result.status).toBe(version === 4 ? 503 : 200);
+      expect(result.body).toEqual({ id: 4 });
+    },
+  );
+
   it('checks UTF-8 text bytes passed directly to end', async () => {
     const client = serve((response) => {
       response.status(202).type('text').end(Buffer.from('café'));
