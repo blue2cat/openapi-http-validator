@@ -58,21 +58,7 @@ export function addRoute<T>(
     throw new DocumentError('invalid_document', location, 'Duplicate path parameter');
   }
 
-  // A declared path parameter that the path lacks would fail every request.
-  for (const { definition } of entry.parameters) {
-    const { name } = definition;
-    if (definition.in !== 'path' || typeof name !== 'string') {
-      continue;
-    }
-    if (!unique.has(name)) {
-      throw new DocumentError(
-        'invalid_document',
-        location,
-        `Path parameter ${name} isn't in the path`,
-      );
-    }
-  }
-
+  checkDeclaredPathParameters(entry, unique, location);
   const { operation } = entry;
   routes.endpoint ??= { path: operation.path, names, methods: new Map() };
 
@@ -85,6 +71,28 @@ export function addRoute<T>(
   }
 
   routes.endpoint.methods.set(operation.method, entry);
+}
+
+// A declared path parameter that the path lacks would fail every request.
+function checkDeclaredPathParameters<T>(
+  entry: CompiledOperation<T>,
+  names: ReadonlySet<string>,
+  location: string,
+): void {
+  for (const { definition } of entry.parameters) {
+    const { name } = definition;
+    if (definition.in !== 'path' || typeof name !== 'string') {
+      continue;
+    }
+
+    if (!names.has(name)) {
+      throw new DocumentError(
+        'invalid_document',
+        location,
+        `Path parameter ${name} isn't in the path`,
+      );
+    }
+  }
 }
 
 function addSegment<T>(
@@ -134,6 +142,7 @@ function parseSegment(segment: string, names: string[], location: string): strin
         'Adjacent path parameters need a delimiter',
       );
     }
+
     names.push(placeholder.name);
     literals.push(segment.slice(start, placeholder.start));
     start = placeholder.end;
@@ -160,7 +169,7 @@ export function matchRoute<T>(
 ): Candidate<T> | undefined {
   const segment = segments[index];
   if (segment === undefined) {
-    return routes.endpoint && { endpoint: routes.endpoint, captures: [] };
+    return routes.endpoint ? { endpoint: routes.endpoint, captures: [] } : undefined;
   }
 
   const literal = routes.literals.get(segment);
@@ -206,6 +215,7 @@ function matchSegment(literals: string[], segment: string, raw: string): string[
     if (end < 0) {
       return undefined;
     }
+
     captures.push(raw.slice(start, end));
     start = end + delimiter.length;
   }

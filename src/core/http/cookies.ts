@@ -3,11 +3,13 @@ export function parseCookieFields(header: unknown): Map<string, string[]> {
   if (typeof header !== 'string') {
     return fields;
   }
+
   for (const pair of header.split(';')) {
     const index = pair.indexOf('=');
     if (index < 1) {
       continue;
     }
+
     const name = pair.slice(0, index).trim();
     const raw = pair.slice(index + 1).trim();
     const values = fields.get(name) ?? [];

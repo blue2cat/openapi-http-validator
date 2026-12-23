@@ -8,6 +8,7 @@ export function compileAlternatives(context: Ajv2020, schemas: readonly Located[
   if (context.opts.useDefaults) {
     registerBranchDefaults(context, schemas, () => branchDepth > 0);
   }
+
   for (const keyword of ['oneOf', 'anyOf']) {
     context.removeKeyword(keyword);
     context.addKeyword({
@@ -21,6 +22,7 @@ export function compileAlternatives(context: Ajv2020, schemas: readonly Located[
       },
     });
   }
+
   context.removeKeyword('propertyNames');
   context.addKeyword({
     keyword: 'propertyNames',
@@ -72,9 +74,11 @@ function compileBranches(check: KeywordCxt): void {
   );
   const selected = gen.let('selected', original);
   const matches = gen.let('matches', 0);
+
   for (const schemaProp of schema.keys()) {
     gen.assign(data, _`${needsCopy} ? structuredClone(${original}) : ${original}`);
     gen.assign(slot, data);
+
     const valid = gen.name('valid');
     // A failed trial must stop only its own branch unless allErrors is on.
     const branch = check.subschema({ keyword, schemaProp, compositeRule: true }, valid);
@@ -84,6 +88,8 @@ function compileBranches(check: KeywordCxt): void {
     });
     check.mergeValidEvaluated(branch, valid);
   }
+
+  // Keep the first matching branch's changes, or restore the original on failure.
   const success = keyword === 'oneOf' ? _`${matches} === 1` : _`${matches} > 0`;
   gen.assign(data, _`${success} ? ${selected} : ${original}`);
   gen.assign(slot, data);
@@ -113,22 +119,25 @@ function registerBranchDefaults(
     },
   });
 
-  function prepare(at: Located): void {
-    if (!isRecord(at.value)) {
-      return;
-    }
-    const { properties } = at.value;
-    if (isRecord(properties)) {
-      const values = Object.values(properties);
-      if (values.some((value) => isRecord(value) && value.default !== undefined)) {
-        Reflect.set(at.value, keyword, true);
-      }
-    }
-    for (const nested of childSchemas(at)) {
-      prepare(nested);
+  for (const schema of schemas) {
+    markBranchDefaults(schema, keyword);
+  }
+}
+
+function markBranchDefaults(at: Located, keyword: string): void {
+  if (!isRecord(at.value)) {
+    return;
+  }
+
+  const { properties } = at.value;
+  if (isRecord(properties)) {
+    const values = Object.values(properties);
+    if (values.some((value) => isRecord(value) && value.default !== undefined)) {
+      Reflect.set(at.value, keyword, true);
     }
   }
-  for (const schema of schemas) {
-    prepare(schema);
+
+  for (const nested of childSchemas(at)) {
+    markBranchDefaults(nested, keyword);
   }
 }

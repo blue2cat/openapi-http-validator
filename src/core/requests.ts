@@ -1,3 +1,5 @@
+import type { ValidateFunction } from 'ajv/dist/2020.js';
+
 import { createParameterCompiler } from './compile-parameter.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { normalizeHeaders } from './http/headers.ts';
@@ -255,14 +257,17 @@ function compileRequest({
         if (error instanceof ValidationError) {
           return { kind: 'invalid', operation, error };
         }
+
         if (error instanceof SyntaxError) {
           return invalid(400, [
             { in: 'body', path: '', code: 'malformed_json', message: 'Invalid JSON' },
           ]);
         }
+
         throw error;
       }
     }
+
     const issues: ValidationIssue[] = [];
     const path = validateParameters(
       {
@@ -296,25 +301,31 @@ function compileRequest({
       return invalid(400, issues);
     }
 
-    const body = { value: structuredClone(input) };
-    const validate = media?.validate;
-    if (body.value === undefined && required) {
-      issues.push({ in: 'body', path: '', code: 'required', message: 'Missing request body' });
-    }
-    if (body.value !== undefined && validate && !validate(body)) {
-      collectSchemaIssues(issues, validate, 'body', '');
-    }
+    const body = validateBody(input, media?.validate, required, issues);
     if (issues.length) {
       return invalid(400, issues);
     }
 
-    const values = {
-      path,
-      query,
-      headers,
-      cookies,
-      body: body.value,
-    };
+    const values = { path, query, headers, cookies, body };
     return { kind: 'valid', operation, basePath, values };
   };
+}
+
+// Defaults, coercion and removeAdditional change the value, so validate a copy.
+function validateBody(
+  input: unknown,
+  validate: ValidateFunction | undefined,
+  required: boolean,
+  issues: ValidationIssue[],
+): unknown {
+  const body = { value: structuredClone(input) };
+  if (body.value === undefined && required) {
+    issues.push({ in: 'body', path: '', code: 'required', message: 'Missing request body' });
+  }
+
+  if (body.value !== undefined && validate && !validate(body)) {
+    collectSchemaIssues(issues, validate, 'body', '');
+  }
+
+  return body.value;
 }

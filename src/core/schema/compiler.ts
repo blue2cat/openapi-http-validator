@@ -16,6 +16,7 @@ export function checkSchema(at: Located): void {
   if (!isRecord(at.value)) {
     return;
   }
+
   if (Object.hasOwn(at.value, '$dynamicRef') || Object.hasOwn(at.value, '$async')) {
     throw new DocumentError(
       'schema_compilation_failed',
@@ -23,6 +24,7 @@ export function checkSchema(at: Located): void {
       'Dynamic references and asynchronous schemas are unsupported',
     );
   }
+
   for (const child of childSchemas(at)) {
     checkSchema(child);
   }
@@ -41,6 +43,7 @@ export function createCompiler(
     if (existing) {
       return existing;
     }
+
     try {
       context ??= compileContext(documents, policy);
       const validate = compileValue(context, reference);

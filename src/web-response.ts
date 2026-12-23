@@ -2,7 +2,7 @@ import { isIdentityEncoding, isUtf8, readBytes, staleBodyHeaders } from './body.
 import { ValidationError } from './core/errors.ts';
 import { isJson } from './core/http/media.ts';
 import type { PreparedResponse } from './core/responses.ts';
-import type { ResponseResult } from './core/types.ts';
+import type { HeaderValues, ResponseResult } from './core/types.ts';
 
 export function errorResponse(error: ValidationError): Response {
   const issues = error.issues.map(({ in: location, path, code }) => ({ in: location, path, code }));
@@ -18,6 +18,7 @@ export async function validateResponse(
     cancelBody(response);
     return errorResponse(prepared.error);
   }
+
   if (prepared.kind === 'valid') {
     return response;
   }
@@ -33,6 +34,7 @@ export async function validateResponse(
   if (bytes instanceof ValidationError) {
     return errorResponse(bytes);
   }
+
   const body = parseBody(bytes, json);
   if (body instanceof ValidationError) {
     return errorResponse(body);
@@ -43,12 +45,14 @@ export async function validateResponse(
     if (result.kind === 'invalid') {
       return errorResponse(result.error);
     }
+
     return rebuildResponse(response, result, { bytes, body, json });
   } catch (error) {
     // Deep JSON can exhaust the stack during cloning, validation or serialization.
     if (json && error instanceof RangeError) {
       return errorResponse(responseError('body_read_failed'));
     }
+
     throw error;
   }
 }
@@ -59,16 +63,7 @@ function rebuildResponse(
   { bytes, body, json }: { bytes: ArrayBuffer; body: unknown; json: boolean },
 ): Response {
   // The stream may have changed response.headers since the initial checks.
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(result.headers)) {
-    if (typeof value === 'string') {
-      headers.set(name, value);
-      continue;
-    }
-    for (const line of value ?? []) {
-      headers.append(name, line);
-    }
-  }
+  const headers = toHeaders(result.headers);
   const init = { status: response.status, statusText: response.statusText, headers };
   const length = headers.get('content-length');
   if (length !== null && length !== String(bytes.byteLength)) {
@@ -78,6 +73,7 @@ function rebuildResponse(
   if (body === result.body) {
     return new Response(bytes, init);
   }
+
   // The core validates a copy. Equal JSON values can have different wire bytes.
   const output = json ? JSON.stringify(result.body) : String(result.body);
   const original = json ? JSON.stringify(body) : body;
@@ -92,6 +88,21 @@ function rebuildResponse(
   return new Response(output, init);
 }
 
+function toHeaders(values: HeaderValues): Headers {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(values)) {
+    if (typeof value === 'string') {
+      headers.set(name, value);
+      continue;
+    }
+
+    for (const line of value ?? []) {
+      headers.append(name, line);
+    }
+  }
+  return headers;
+}
+
 function checkEncoding(
   response: Response,
   { type, charset }: Extract<PreparedResponse, { kind: 'body' }>,
@@ -101,11 +112,13 @@ function checkEncoding(
   if (!isIdentityEncoding(encoding)) {
     return responseError('unsupported_content_encoding');
   }
+
   const utf8 = isUtf8(charset);
   const text = type.startsWith('text/') && type !== 'text/event-stream';
   if (!utf8 || (!json && !text)) {
     return responseError('unsupported_media_type');
   }
+
   return undefined;
 }
 
@@ -133,6 +146,7 @@ async function readResponse(
     if (error instanceof ValidationError && error.status === 413) {
       return responseError('body_too_large');
     }
+
     return responseError('body_read_failed');
   }
 }
@@ -144,9 +158,11 @@ function parseBody(bytes: ArrayBuffer, json: boolean): unknown {
   } catch {
     return responseError('malformed_utf8');
   }
+
   if (!json) {
     return text;
   }
+
   try {
     return JSON.parse(text) as unknown;
   } catch {

@@ -75,6 +75,7 @@ function compileHeaders(
     if (style !== undefined && style !== 'simple') {
       throw new TypeError('Only simple response headers are supported');
     }
+
     const check = compileHeader(header);
     headers.set(name, { ...check, style: 'simple', explode: explode === true });
   }
@@ -106,11 +107,14 @@ function compileResponse(
       if (hasBody) {
         return invalid(issues, 'unexpected_body');
       }
+
       return issues.length ? invalid(issues) : { kind: 'valid', headers, body: undefined };
     }
+
     if (!hasBody) {
       return invalid(issues, 'required');
     }
+
     return prepareBody(check, headers, issues);
   };
 }
@@ -122,6 +126,7 @@ function matchResponse(
   if (!Number.isInteger(status) || status < 100 || status > 599) {
     return undefined;
   }
+
   const exact = String(status);
   return checks.get(exact) ?? checks.get(exact[0] + 'XX') ?? checks.get('default');
 }
@@ -130,6 +135,7 @@ function resolveFallback(content: Content): string | undefined {
   if (content.size !== 1) {
     return undefined;
   }
+
   const [name] = content.keys();
   return name;
 }
@@ -159,9 +165,11 @@ function prepareBody(
       if (media.validate && !media.validate(copy)) {
         collectSchemaIssues(issues, media.validate, 'response', '');
       }
+
       if (issues.length) {
         return invalid(issues);
       }
+
       return { kind: 'valid', headers: checked, body: copy.value };
     },
   };
@@ -179,5 +187,6 @@ function invalid(
     };
     issues.push({ in: 'response', path: '', code, message: messages[code] });
   }
+
   return { kind: 'invalid', error: new ValidationError(500, issues) };
 }

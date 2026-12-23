@@ -63,7 +63,8 @@ export function compileRouter<T>(
       }
 
       const suffix = normalizeSlash(relative, strictTrailingSlash);
-      const raw = suffix.slice(1).split('/');
+      const joinedSegments = suffix.slice(1);
+      const raw = joinedSegments.split('/');
       const segments = caseSensitivePaths ? raw : raw.map((segment) => segment.toLowerCase());
 
       const candidate = matchRoute(routes, segments, raw);
@@ -157,6 +158,7 @@ function normalizeSlash(path: string, strict: boolean): string {
   if (!strict && path.length > 1 && path.endsWith('/')) {
     return path.slice(0, -1);
   }
+
   return path;
 }
 
@@ -168,6 +170,8 @@ function matchMounts<T>(mounts: Mount<T>[], path: string) {
       matches.push({ routes, length });
     }
   }
+
+  // Try the longest base path first.
   matches.sort((a, b) => b.length - a.length);
   return matches;
 }

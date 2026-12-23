@@ -18,11 +18,6 @@ type Policy = Pick<
 };
 
 export function compileContext(documents: Documents, policy: Policy = {}): Ajv2020 {
-  // Partial files can have keys like "id" or "type" that Ajv would
-  // interpret as keywords. Register their schemas under $defs instead.
-  const resources = new Map<string, Schema>();
-  const containers = new Map<string, Map<string, Schema>>();
-  const redirects = new Map<string, string>();
   const { mode = 'fast', formats, access, ...settings } = policy;
   // Validators retain schema values such as const. Keep their copies independent
   // of the caller's document and of the other validation direction.
@@ -30,29 +25,8 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   if (access) {
     compileAccess(access.schemas, copies, access.forbidden);
   }
-  const entries = copies.toSorted((a, b) => a.pointer.length - b.pointer.length);
-  for (const entry of entries) {
-    if (entry.pointer === '') {
-      const schema = readSchema(entry);
-      resources.set(entry.url, schema);
-      // Ajv indexes anchors below a resource root, but skips the root itself.
-      if (typeof schema === 'object' && typeof schema.$anchor === 'string') {
-        redirects.set(entry.url + '#' + schema.$anchor, entry.url);
-      }
-      continue;
-    }
-    if (resources.has(entry.url)) {
-      continue;
-    }
-    const definitions = containers.get(entry.url) ?? new Map<string, Schema>();
-    addEntry(definitions, redirects, entry);
-    containers.set(entry.url, definitions);
-  }
-  for (const [url, definitions] of containers) {
-    const schemas = Object.fromEntries(definitions);
-    resources.set(url, { $defs: schemas });
-  }
 
+  const { resources, redirects } = collectResources(copies);
   const context = new Ajv2020({
     strict: false,
     // loadSource has checked each schema. Ajv's own check would need every
@@ -68,14 +42,71 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   if (policy.validateFormats) {
     registerFormats(context, mode, formats);
   }
+
   if (access) {
     registerAccess(context, access.forbidden);
   }
+
   if (settings.useDefaults || settings.coerceTypes || settings.removeAdditional) {
     compileAlternatives(context, copies);
   }
-  const uri = context.opts.uriResolver;
-  context.opts.uriResolver = {
+
+  context.opts.uriResolver = createRedirectResolver(context.opts.uriResolver, redirects);
+  for (const [url, resource] of resources) {
+    context.addSchema(resource, url);
+  }
+  return context;
+}
+
+interface Resources {
+  /** Schemas to register with Ajv, keyed by document URL. */
+  readonly resources: Map<string, Schema>;
+  /** Where Ajv finds a schema that isn't registered at its own location. */
+  readonly redirects: Map<string, string>;
+}
+
+// Partial files can have keys like "id" or "type" that Ajv would
+// interpret as keywords. Register their schemas under $defs instead.
+function collectResources(entries: readonly Located[]): Resources {
+  const resources = new Map<string, Schema>();
+  const containers = new Map<string, Map<string, Schema>>();
+  const redirects = new Map<string, string>();
+  const ordered = entries.toSorted((a, b) => a.pointer.length - b.pointer.length);
+  for (const entry of ordered) {
+    if (entry.pointer === '') {
+      const schema = readSchema(entry);
+      resources.set(entry.url, schema);
+
+      // Ajv indexes anchors below a resource root, but skips the root itself.
+      if (typeof schema === 'object' && typeof schema.$anchor === 'string') {
+        redirects.set(entry.url + '#' + schema.$anchor, entry.url);
+      }
+      continue;
+    }
+
+    if (resources.has(entry.url)) {
+      continue;
+    }
+
+    const definitions = containers.get(entry.url) ?? new Map<string, Schema>();
+    addEntry(definitions, redirects, entry);
+    containers.set(entry.url, definitions);
+  }
+
+  for (const [url, definitions] of containers) {
+    const schemas = Object.fromEntries(definitions);
+    resources.set(url, { $defs: schemas });
+  }
+  return { resources, redirects };
+}
+
+type UriResolver = Ajv2020['opts']['uriResolver'];
+
+function createRedirectResolver(
+  uri: UriResolver,
+  redirects: ReadonlyMap<string, string>,
+): UriResolver {
+  return {
     ...uri,
     resolve(base, ref) {
       const resolved = uri.resolve(base, ref);
@@ -83,15 +114,12 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
       if (index < 0) {
         return redirects.get(resolved) ?? resolved;
       }
+
       const pointer = decodeURIComponent(resolved.slice(index + 1));
       const key = resolved.slice(0, index + 1) + encodePointerFragment(pointer);
       return redirects.get(key) ?? resolved;
     },
   };
-  for (const [url, resource] of resources) {
-    context.addSchema(resource, url);
-  }
-  return context;
 }
 
 function registerFormats(
@@ -109,6 +137,7 @@ function registerFormats(
       });
       continue;
     }
+
     if (typeof check === 'function') {
       context.addFormat(name, compileFormat(check));
     } else if (check.type === 'number') {
@@ -134,6 +163,7 @@ function readSchema({ url, pointer, value }: Located): Schema {
   ) {
     return value;
   }
+
   throw new Error(`Invalid schema at ${url}#${pointer}`);
 }
 
@@ -154,6 +184,7 @@ function addEntry(
       redirects.set(source, ancestor + fragment.slice(end));
       return;
     }
+
     end = fragment.lastIndexOf('/', end - 1);
   }
 

@@ -36,18 +36,24 @@ export async function createMiddleware(
     Object.assign(context, { res: response });
     // Hono merges downstream headers, which may have changed during the read.
     if (downstream && context.res !== response) {
-      const merged = context.res.headers;
-      for (const name of downstream.headers.keys()) {
-        merged.delete(name);
-      }
-      for (const [name, value] of response.headers) {
-        if (downstream.headers.has(name)) {
-          merged.append(name, value);
-        }
-      }
+      restoreHeaders(context.res.headers, downstream, response);
     }
+
     return context.res;
   };
+}
+
+// Put back the validated response's values for headers Hono copied from downstream.
+function restoreHeaders(merged: Headers, downstream: Response, response: Response): void {
+  for (const name of downstream.headers.keys()) {
+    merged.delete(name);
+  }
+
+  for (const [name, value] of response.headers) {
+    if (downstream.headers.has(name)) {
+      merged.append(name, value);
+    }
+  }
 }
 
 // Hono routes on a decoded path that keeps %25 and escaped delimiters, so

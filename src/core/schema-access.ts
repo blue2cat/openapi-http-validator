@@ -30,14 +30,17 @@ export function registerAccess(context: Ajv2020, keyword: Access): void {
       if (!isList(names)) {
         return;
       }
+
       for (const name of names) {
         if (typeof name !== 'string') {
           continue;
         }
+
         if (context.opts.removeAdditional) {
           check.gen.code(_`delete ${check.data}[${name}]`);
           continue;
         }
+
         check.setParams({ propertyName: name });
         check.fail(_`Object.hasOwn(${check.data}, ${name})`);
       }
@@ -55,14 +58,17 @@ export function compileAccess(
     if (visited.has(key) || !isRecord(at.value)) {
       return false;
     }
+
     visited.add(key);
     if (at.value[forbidden] === true) {
       return true;
     }
+
     const target = schemas.resolveTarget(at);
     if (target && isForbidden(target, visited)) {
       return true;
     }
+
     const branches = child(at, 'allOf');
     if (isList(branches.value)) {
       for (const position of branches.value.keys()) {
@@ -72,6 +78,7 @@ export function compileAccess(
         }
       }
     }
+
     return false;
   }
 
@@ -79,16 +86,19 @@ export function compileAccess(
     if (!isRecord(at.value)) {
       return;
     }
+
     // Only property positions enforce the annotation. A referenced schema
     // can also be used as a complete body or an array item.
     Reflect.deleteProperty(at.value, forbidden);
     for (const nested of childSchemas(at)) {
       prepare(nested);
     }
+
     const properties = child(at, 'properties');
     if (!isRecord(properties.value)) {
       return;
     }
+
     const excluded = new Set<string>();
     for (const name of Object.keys(properties.value)) {
       const property = child(properties, name);
@@ -96,13 +106,18 @@ export function compileAccess(
       if (!original || !isRecord(property.value) || !isForbidden(original, new Set())) {
         continue;
       }
+
       excluded.add(name);
       Reflect.deleteProperty(property.value, 'default');
     }
+
     if (!excluded.size) {
       return;
     }
+
     Reflect.set(at.value, forbidden, [...excluded]);
+    // OpenAPI applies `required` to a readOnly property only in responses,
+    // and to a writeOnly one only in requests.
     if (isList(at.value.required)) {
       const required = at.value.required.filter(
         (name) => typeof name !== 'string' || !excluded.has(name),

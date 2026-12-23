@@ -34,7 +34,10 @@ const BRAND = Symbol.for(`${name}@${version}.ValidationError`);
 export class ValidationError extends Error {
   static override [Symbol.hasInstance](value: unknown): boolean {
     // Subclasses keep normal instanceof.
-    if (this !== ValidationError) return Function.prototype[Symbol.hasInstance].call(this, value);
+    if (this !== ValidationError) {
+      return Function.prototype[Symbol.hasInstance].call(this, value);
+    }
+
     return isValidationError(value);
   }
 
@@ -65,7 +68,10 @@ export function isValidationError(value: unknown): value is ValidationError {
 
 function summarize(issues: readonly ValidationIssue[]): string {
   const [first] = issues;
-  if (!first) return 'Validation failed';
+  if (!first) {
+    return 'Validation failed';
+  }
+
   const more = issues.length > 1 ? ` (and ${issues.length - 1} more)` : '';
   return `${first.in}${first.path}: ${first.message}${more}`;
 }

@@ -209,9 +209,11 @@ function resolveServers(at: Located | undefined): readonly Definition[] | undefi
   if (at?.value === undefined) {
     return undefined;
   }
+
   if (!isList(at.value)) {
     throw invalid(at);
   }
+
   if (at.value.length === 0) {
     return undefined;
   }
@@ -223,6 +225,7 @@ function resolveSecurity(context: Context, at: Located): SecurityAlternatives | 
   if (at.value === undefined) {
     return undefined;
   }
+
   if (!isList(at.value)) {
     throw invalid(at);
   }
@@ -271,6 +274,7 @@ function resolveParameters(context: Context, at: Located | undefined): Map<strin
   if (at?.value === undefined) {
     return parameters;
   }
+
   if (!isList(at.value)) {
     throw invalid(at);
   }
@@ -368,6 +372,7 @@ function resolveHeaders(context: Context, at: Located): ReadonlyMap<string, Para
 
   for (const name of keys(at)) {
     const key = name.toLowerCase();
+    // OpenAPI says a response header named Content-Type SHALL be ignored.
     if (key === 'content-type') {
       continue;
     }

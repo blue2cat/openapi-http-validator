@@ -44,27 +44,39 @@ export function compileCookies(
   if (!checks.size) {
     return (cookies) => ({ ...cookies });
   }
+
   const validate = compileFields(checks, apiKeys, {
     location: 'cookie',
     allowUnknown: true,
     allErrors,
   });
   return (cookies, header, issues) => {
-    const combined = typeof header === 'string' ? header : header?.join('; ');
-    const raw = parseCookieFields(combined);
-    const fields: Fields = new Map();
-    for (const [name, value] of Object.entries(cookies ?? {})) {
-      const values = raw.get(name);
-      const first = values?.[0];
-      // Framework values (including verified signed cookies) take precedence.
-      if (values && first !== undefined && decodeCookie(first) === value) {
-        fields.set(name, values);
-      } else if (typeof value === 'string') {
-        fields.set(name, [value.replaceAll('%', '%25')]);
-      }
-    }
+    const fields = collectCookieFields(cookies, header);
     return validate(fields, issues);
   };
+}
+
+// Framework values (including verified signed cookies) take precedence. A raw
+// header value that decodes to the same value keeps its encoded delimiters
+// and repetitions.
+function collectCookieFields(
+  cookies: HttpRequest['cookies'],
+  header: HeaderValues[string],
+): Fields {
+  const combined = typeof header === 'string' ? header : header?.join('; ');
+  const raw = parseCookieFields(combined);
+  const fields: Fields = new Map();
+  for (const [name, value] of Object.entries(cookies ?? {})) {
+    const values = raw.get(name);
+    const first = values?.[0];
+    if (values && first !== undefined && decodeCookie(first) === value) {
+      fields.set(name, values);
+    } else if (typeof value === 'string') {
+      // Escape `%` so decoding gives back the framework's value.
+      fields.set(name, [value.replaceAll('%', '%25')]);
+    }
+  }
+  return fields;
 }
 
 function compileFields(
@@ -172,6 +184,7 @@ function groupFields(
       if (!context.allErrors) {
         return undefined;
       }
+
       continue;
     }
 
@@ -252,6 +265,7 @@ function validateDeclaredFields(
       if (!context.allErrors) {
         return undefined;
       }
+
       continue;
     }
 
@@ -272,18 +286,22 @@ function matchDeepField(
   if (!field.endsWith(']')) {
     return undefined;
   }
+
   const start = field.lastIndexOf('[');
   if (start < 1) {
     return undefined;
   }
+
   const name = field.slice(0, start);
   if (checks.get(name)?.style !== 'deepObject') {
     return undefined;
   }
+
   const property = field.slice(start + 1, -1);
   if (!property || property.includes(']')) {
     return undefined;
   }
+
   return { name, property };
 }
 
@@ -294,6 +312,7 @@ function parseFields(raw: string): Fields {
     if (!pair) {
       continue;
     }
+
     const index = pair.indexOf('=');
     const key = index < 0 ? pair : pair.slice(0, index);
     const name = decode(key);
@@ -329,6 +348,7 @@ function parseParameter(
       if (!parsed.ok) {
         return parsed;
       }
+
       properties.set(field, parsed.value);
     }
     return { ok: true, value: Object.fromEntries(properties) };
@@ -347,9 +367,11 @@ function parseValues(
   if (values.length > 1 && !repeated) {
     return { ok: false, code: 'type' };
   }
+
   if (!check.allowEmpty && values.includes('')) {
     return { ok: false, code: 'empty_value' };
   }
+
   const delimited = !check.explode && check.kind !== 'scalar';
   const [first = ''] = values;
   const parts = delimited ? splitValues(first, check.style) : values;
@@ -361,6 +383,7 @@ function parseValues(
   if (check.kind === 'array') {
     return { ok: true, value: items };
   }
+
   if (check.kind !== 'object' || check.explode) {
     return { ok: true, value: items[0] };
   }

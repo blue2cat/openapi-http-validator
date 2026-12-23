@@ -16,6 +16,7 @@ export function resolveLimit(limit = 1048576, name = 'maxBodyBytes'): number {
   if (!Number.isSafeInteger(limit) || limit < 0) {
     throw new TypeError(`Invalid ${name}`);
   }
+
   return limit;
 }
 
@@ -52,10 +53,12 @@ export function resolveParser(
       },
     ]);
   }
+
   const utf8 = isUtf8(charset);
   const json = isJson(type);
   const form = type === 'application/x-www-form-urlencoded';
-  if (!utf8 || (!json && !form && !type.startsWith('text/'))) {
+  const isParseable = json || form || type.startsWith('text/');
+  if (!utf8 || !isParseable) {
     throw new ValidationError(415, [
       {
         in: 'header',
@@ -65,14 +68,17 @@ export function resolveParser(
       },
     ]);
   }
+
   return function parseBody(bytes) {
     if (!bytes.byteLength) {
       return undefined;
     }
+
     const text = decodeText(bytes);
     if (json) {
       return JSON.parse(text) as unknown;
     }
+
     return form ? parseForm(text) : text;
   };
 }
@@ -101,10 +107,12 @@ export async function readBytes(
     if (!(chunk instanceof Uint8Array)) {
       throw new TypeError('Expected a byte stream');
     }
+
     const nextSize = size + chunk.byteLength;
     if (nextSize > limit) {
       throw bodyError(413, 'body_too_large');
     }
+
     // Copy as we read so tiny slices cannot retain arbitrarily large buffers.
     if (nextSize > bytes.length) {
       const capacity = Math.max(nextSize, bytes.length * 2);
@@ -112,6 +120,7 @@ export async function readBytes(
       expanded.set(bytes);
       bytes = expanded;
     }
+
     bytes.set(chunk, size);
     size = nextSize;
   }
