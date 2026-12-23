@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { createValidator, type ValidatorOptions } from '../../src/index.ts';
+import { deepFreeze } from '../parity/helpers.ts';
 
 const request = { method: 'post', path: '/', headers: { 'content-type': 'application/json' } };
 const root = { $ref: '#/components/schemas/Root' };
@@ -127,6 +128,33 @@ it('applies allOf transformations at every level of a recursive schema', async (
   }
   expect(result.values.body).toEqual({ count: 2, next: { count: 1 } });
   expect(input).toEqual({ count: '2', next: { extra: true } });
+});
+
+it('keeps nested access annotations independent across directions on a frozen schema', async () => {
+  const schema = deepFreeze({
+    $defs: {
+      id: { $anchor: 'Id', readOnly: true },
+      secret: { $anchor: 'Secret', writeOnly: true },
+    },
+    required: ['id', 'secret'],
+    properties: {
+      id: { $ref: '#Id' },
+      secret: { $ref: '#Secret' },
+      next: root,
+    },
+  });
+  const check = await compileBody(schema, { responses: true });
+
+  expect(check.response({ id: 1, next: { id: 2 } })).toMatchObject({ kind: 'valid' });
+  expect(await check.request({ secret: 'a', next: { secret: 'b' } })).toMatchObject({
+    kind: 'valid',
+  });
+  expect(check.response({ id: 1, secret: 'a' })).toMatchObject({
+    error: { issues: [{ in: 'response', path: '/secret', code: 'writeOnly' }] },
+  });
+  expect(await check.request({ id: 1, secret: 'a' })).toMatchObject({
+    error: { issues: [{ in: 'body', path: '/id', code: 'readOnly' }] },
+  });
 });
 
 it('enforces referenced access annotations and required fields in each direction', async () => {

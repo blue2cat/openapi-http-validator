@@ -9,6 +9,7 @@ import {
   resolveReference,
   type SchemaEntry,
 } from './documents.ts';
+import type { SchemaIndex, Source } from './source.ts';
 import type { Operation } from './types.ts';
 
 type Definition = Readonly<Record<string, unknown>>;
@@ -59,12 +60,12 @@ export interface Operations<T> {
 interface Context {
   readonly root: Located;
   readonly documents: Documents;
-  readonly schemas: ReadonlyMap<string, SchemaEntry>;
+  readonly schemas: SchemaIndex;
   readonly schemes: Located;
 }
 
 export function compileOperations<T>(
-  source: Documents,
+  source: Source,
   prepare: (declarations: OperationDeclarations) => T,
 ): Operations<T> {
   const context = createContext(source);
@@ -90,18 +91,13 @@ export function compileOperations<T>(
   return { rootUrl: source.rootUrl, entries, resolveOperation };
 }
 
-function createContext(source: Documents): Context {
+function createContext({ schemas, ...source }: Source): Context {
   const documents = copyDocuments(source);
   const root = {
     url: documents.rootUrl,
     pointer: '',
     value: documents.byUrl.get(documents.rootUrl),
   };
-
-  const schemas = new Map<string, SchemaEntry>();
-  for (const schema of documents.schemaEntries) {
-    schemas.set(formatLocation(schema), schema);
-  }
 
   const components = child(root, 'components');
   const schemes = child(components, 'securitySchemes');
@@ -314,7 +310,8 @@ function resolveParameter(context: Context, at: Located): Parameter {
 
 function resolveMediaType(context: Context, at: Located): MediaType {
   const schema = child(at, 'schema');
-  const entry = context.schemas.get(formatLocation(schema));
+  const position = context.schemas.entryPosition(schema);
+  const entry = position === undefined ? undefined : context.documents.schemaEntries[position];
   if (schema.value !== undefined && entry === undefined) {
     throw invalid(schema);
   }

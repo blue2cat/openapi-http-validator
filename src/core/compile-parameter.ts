@@ -1,35 +1,17 @@
-import {
-  childSchemas,
-  type Documents,
-  formatLocation,
-  isList,
-  isRecord,
-  type Located,
-} from './documents.ts';
+import { formatLocation, isList, isRecord, type Located } from './documents.ts';
 import { appendPointer } from './json-pointer.ts';
 import { parseParameterMediaType } from './media.ts';
 import type { Parameter } from './operations.ts';
 import type { ParameterCheck } from './parameter-value.ts';
+import type { SchemaIndex, Source } from './source.ts';
 import { createCompiler, isJson } from './validation.ts';
 
 type CompileParameter = (parameter: Parameter) => ParameterCheck & ParameterShape;
 
 export function createParameterCompiler(
-  documents: Documents,
+  documents: Source,
   policy: Parameters<typeof createCompiler>[1],
 ): CompileParameter {
-  const schemas = new Map<string, Located>();
-  for (const entry of documents.schemaEntries) {
-    indexSchema(entry);
-  }
-
-  function indexSchema(at: Located): void {
-    schemas.set(formatLocation(at), at);
-    for (const nested of childSchemas(at)) {
-      indexSchema(nested);
-    }
-  }
-
   const compileParameter = createCompiler(documents, { ...policy, coerceTypes: true });
   const compileJson = createCompiler(documents, { ...policy, coerceTypes: false });
 
@@ -43,7 +25,7 @@ export function createParameterCompiler(
       if (!schema) {
         throw new TypeError('Expected a parameter schema or content');
       }
-      const shape = resolveShape(schemas, documents.schemaTargets, schema);
+      const shape = resolveShape(documents.schemas, schema);
       const validate = compileParameter(schema);
       return { ...shape, required, validate, json: false };
     }
@@ -72,11 +54,7 @@ interface ParameterShape {
   additional: boolean;
 }
 
-function resolveShape(
-  schemas: ReadonlyMap<string, Located>,
-  targets: Documents['schemaTargets'],
-  schema: Located,
-): ParameterShape {
+function resolveShape(schemas: SchemaIndex, schema: Located): ParameterShape {
   const shape: ParameterShape = { kind: 'scalar', properties: new Set(), additional: false };
   const visited = new Set<string>();
 
@@ -101,8 +79,7 @@ function resolveShape(
     const additional = at.value.additionalProperties;
     shape.additional ||= additional === true || isRecord(additional);
 
-    const reference = targets.get(location);
-    const target = reference && schemas.get(formatLocation(reference));
+    const target = schemas.resolveTarget(at);
     if (target) {
       visit(target);
     }
