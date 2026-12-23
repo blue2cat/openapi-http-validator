@@ -165,6 +165,7 @@ function prepareBody(
       if (media.validate && !media.validate(copy)) {
         collectSchemaIssues(issues, media.validate, 'response', '');
       }
+
       if (issues.length) {
         return invalid(issues);
       }
@@ -186,5 +187,6 @@ function invalid(
     };
     issues.push({ in: 'response', path: '', code, message: messages[code] });
   }
+
   return { kind: 'invalid', error: new ValidationError(500, issues) };
 }

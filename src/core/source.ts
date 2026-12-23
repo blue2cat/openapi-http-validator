@@ -64,6 +64,7 @@ function indexSchemas(
   for (const [position, schema] of entries.entries()) {
     locations.set(formatLocation(schema), { schema, position });
   }
+
   for (const entry of entries) {
     indexChildren(entry);
   }
@@ -86,7 +87,7 @@ function indexSchemas(
 
   function resolveTarget(at: SchemaLocation): Located | undefined {
     const target = targets.get(formatLocation(at));
-    return target && lookup(target);
+    return target === undefined ? undefined : lookup(target);
   }
 
   function entryPosition(at: SchemaLocation): number | undefined {
@@ -346,7 +347,7 @@ function validate(
 
   const error = check.errors?.[0];
   let pointer = at.pointer + (error?.instancePath ?? '');
-  const property = error && errorProperty(error);
+  const property = error === undefined ? undefined : errorProperty(error);
   if (typeof property === 'string') {
     pointer = appendPointer(pointer, property);
   }

@@ -185,23 +185,35 @@ export function resolveReference(documents: Documents, at: Located): Located {
   const overrides: ReferenceOverrides = {};
   const resolved = resolveReferenceChain(references, at, { version, overrides });
   const target = resolved?.target ?? at;
-
   if (!isRecord(target.value)) {
     return target;
   }
 
-  let value = target.value;
+  const value = applyOverrides(target.value, overrides, context);
+  return value === target.value ? target : { ...target, value };
+}
+
+// An OpenAPI 3.1 Reference Object's summary and description replace the
+// target's, but only where the target's type has that field.
+function applyOverrides(
+  value: Readonly<Record<string, unknown>>,
+  overrides: ReferenceOverrides,
+  context: ReferenceContext | undefined,
+): Readonly<Record<string, unknown>> {
+  let result = value;
   const supportsDescription =
     context === undefined ? Object.hasOwn(value, 'description') : context.kind !== 'callback';
   if (overrides.description !== undefined && supportsDescription) {
-    value = { ...value, description: overrides.description };
+    result = { ...result, description: overrides.description };
   }
+
   const supportsSummary =
     context === undefined ? Object.hasOwn(value, 'summary') : context.kind === 'pathItem';
   if (overrides.summary !== undefined && supportsSummary) {
-    value = { ...value, summary: overrides.summary };
+    result = { ...result, summary: overrides.summary };
   }
-  return value === target.value ? target : { ...target, value };
+
+  return result;
 }
 
 function normalizeBaseUrl(baseUrl: string): string {
@@ -359,6 +371,7 @@ function resolveShape(
       return target === undefined ? undefined : { target, version };
     }
   }
+
   if (typeof shape === 'string' && referenceable.has(shape)) {
     return resolveObject(walk, at, { version, kind: shape });
   }
@@ -378,6 +391,7 @@ function resolveObject(
   if (isReference(at.value)) {
     walk.referenceContexts.set(formatLocation(at), context);
   }
+
   return resolveReferenceChain(walk, at, context);
 }
 
@@ -387,7 +401,9 @@ function* childFields(at: Located, shape: OpenApiShape): Generator<[Located, Sha
       return;
     }
 
-    for (const index of at.value.keys()) yield [child(at, index), shape.list];
+    for (const index of at.value.keys()) {
+      yield [child(at, index), shape.list];
+    }
     return;
   }
 
@@ -525,47 +541,63 @@ function walkSchema(walk: Walk, at: Located, context: SchemaScope): void {
   }
 
   const ref = readReference(at);
-  let base = context.base;
-  let unresolvedId = context.unresolvedId;
-  if (version === '3.1') {
-    const id = own(at.value, '$id');
-    if (typeof id === 'string') {
-      const url = resolveUrl(id, base);
-      if (url === undefined) {
-        unresolvedId = id;
-      } else {
-        base = url;
-        unresolvedId = undefined;
-        registerSchema(walk, base, at);
-      }
-    }
-    for (const keyword of ['$anchor', '$dynamicAnchor']) {
-      const name = own(at.value, keyword);
-      if (typeof name === 'string') {
-        walk.anchors.set(`${base}#${name}`, at);
-      }
-    }
-    const dynamic = readReference(at, '$dynamicRef');
-    if (dynamic !== undefined) {
-      walk.schemaReferences.push({
-        version,
-        from: at,
-        ref: dynamic,
-        ...parseSchemaReference(dynamic, { version, base, unresolvedId }, at),
-      });
-    }
-  }
+  const scope = version === '3.1' ? walkSchemaIdentifiers(walk, at, at.value, context) : context;
   if (ref !== undefined) {
-    const target = parseSchemaReference(ref, { version, base, unresolvedId }, at);
+    const target = parseSchemaReference(ref, scope, at);
     walk.schemaReferences.push({ version, from: at, ref, ...target });
+    // OpenAPI 3.0 ignores every other field of a Reference Object.
     if (version === '3.0') {
       return;
     }
   }
 
   for (const schema of childSchemas(at)) {
-    walkSchema(walk, schema, { version, base, unresolvedId });
+    walkSchema(walk, schema, scope);
   }
+}
+
+// Registers the schema's own `$id`, anchors and `$dynamicRef`, which only 3.1 has.
+function walkSchemaIdentifiers(
+  walk: Walk,
+  at: Located,
+  schema: Readonly<Record<string, unknown>>,
+  context: SchemaScope,
+): SchemaScope {
+  const scope = resolveSchemaScope(walk, at, schema, context);
+  for (const keyword of ['$anchor', '$dynamicAnchor']) {
+    const name = own(schema, keyword);
+    if (typeof name === 'string') {
+      walk.anchors.set(`${scope.base}#${name}`, at);
+    }
+  }
+
+  const dynamic = readReference(at, '$dynamicRef');
+  if (dynamic !== undefined) {
+    const target = parseSchemaReference(dynamic, scope, at);
+    walk.schemaReferences.push({ version: scope.version, from: at, ref: dynamic, ...target });
+  }
+
+  return scope;
+}
+
+function resolveSchemaScope(
+  walk: Walk,
+  at: Located,
+  schema: Readonly<Record<string, unknown>>,
+  context: SchemaScope,
+): SchemaScope {
+  const id = own(schema, '$id');
+  if (typeof id !== 'string') {
+    return { version: context.version, base: context.base, unresolvedId: context.unresolvedId };
+  }
+
+  const url = resolveUrl(id, context.base);
+  if (url === undefined) {
+    return { version: context.version, base: context.base, unresolvedId: id };
+  }
+
+  registerSchema(walk, url, at);
+  return { version: context.version, base: url, unresolvedId: undefined };
 }
 
 // The compiler resolves a relative reference against the schema's `$id`.
@@ -612,12 +644,14 @@ function registerSchema(walk: Walk, url: string, at: Located): void {
 
   walk.embeddedSchemas.set(url, at);
   const pending = walk.pendingSchemas.get(url);
-  if (pending !== undefined) {
-    for (const reference of pending) {
-      walk.schemaReferences.push(reference);
-    }
-    walk.pendingSchemas.delete(url);
+  if (pending === undefined) {
+    return;
   }
+
+  for (const reference of pending) {
+    walk.schemaReferences.push(reference);
+  }
+  walk.pendingSchemas.delete(url);
 }
 
 export function* childSchemas(at: Located): Generator<Located> {
@@ -631,9 +665,10 @@ export function* childSchemas(at: Located): Generator<Located> {
     }
 
     const schema = child(at, keyword);
-
     if (isList(schema.value)) {
-      for (const index of schema.value.keys()) yield child(schema, index);
+      for (const index of schema.value.keys()) {
+        yield child(schema, index);
+      }
     } else {
       yield schema;
     }
@@ -649,7 +684,9 @@ export function* childSchemas(at: Located): Generator<Located> {
       continue;
     }
 
-    for (const key of Object.keys(map.value)) yield child(map, key);
+    for (const key of Object.keys(map.value)) {
+      yield child(map, key);
+    }
   }
 }
 
@@ -824,6 +861,7 @@ function resolveReferenceChain(
       return { target: current, version };
     }
 
+    // The first Reference Object in the chain wins.
     if (version === '3.1' && overrides !== undefined && isRecord(current.value)) {
       for (const key of ['description', 'summary'] as const) {
         const value = own(current.value, key);
@@ -912,6 +950,7 @@ function walkPathItem(walk: Walk, at: Located, version: Version): void {
   if (isReference(at.value)) {
     walk.referenceContexts.set(location, context);
   }
+
   const parts: ResolvedShape[] = [];
   const resolved = resolveReferenceChain(walk, at, { ...context, parts });
   if (resolved === undefined) {
@@ -930,6 +969,7 @@ function walkPathItem(walk: Walk, at: Located, version: Version): void {
       addPathField(declarations, name, field);
       walkShape(walk, field, shape, part.version);
     }
+
     const servers = child(part.target, 'servers');
     if (servers.value !== undefined) {
       addPathField(declarations, 'servers', servers);

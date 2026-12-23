@@ -2,7 +2,13 @@ import { ValidationError } from './errors.ts';
 import { normalizeHeaders } from './http/headers.ts';
 import { appendPointer } from './json-pointer.ts';
 import type { OperationDeclarations } from './operations.ts';
-import type { HeaderValues, HttpRequest, SecurityHandler, ValidatorOptions } from './types.ts';
+import type {
+  HeaderValues,
+  HttpRequest,
+  SecurityHandler,
+  SecurityOptions,
+  ValidatorOptions,
+} from './types.ts';
 
 type Requirement = OperationDeclarations['security'][number][number];
 type Authenticate = (
@@ -30,32 +36,39 @@ export function compileSecurity(
   }
 
   const handlers = typeof options.security === 'object' ? options.security.handlers : undefined;
+  // An empty Security Requirement Object makes security optional.
   const optional = security.some((group) => !group.length);
   const alternatives: Check[][] = [];
   for (const group of security) {
-    if (!group.length) {
-      continue;
+    if (group.length) {
+      alternatives.push(compileRequirements(group, handlers, compileFallback));
     }
-
-    const checks = [];
-    for (const requirement of group) {
-      const { name } = requirement;
-      const handler = handlers && Object.hasOwn(handlers, name) ? handlers[name] : undefined;
-      if (handlers && !handler) {
-        throw new TypeError(`Missing security handler for ${name}`);
-      }
-
-      const fallback = compileFallback?.(requirement.scheme);
-      const check = compileCredential(requirement, handler, fallback);
-      checks.push(check);
-    }
-    alternatives.push(checks);
   }
+
   if (!alternatives.length) {
     return undefined;
   }
 
   return compileAlternatives(alternatives, optional);
+}
+
+function compileRequirements(
+  group: readonly Requirement[],
+  handlers: SecurityOptions['handlers'],
+  compileFallback: CompileFallback | undefined,
+): Check[] {
+  const checks: Check[] = [];
+  for (const requirement of group) {
+    const { name } = requirement;
+    const handler = handlers && Object.hasOwn(handlers, name) ? handlers[name] : undefined;
+    if (handlers && !handler) {
+      throw new TypeError(`Missing security handler for ${name}`);
+    }
+
+    const fallback = compileFallback?.(requirement.scheme);
+    checks.push(compileCredential(requirement, handler, fallback));
+  }
+  return checks;
 }
 
 function compileAlternatives(alternatives: readonly Check[][], optional: boolean): Authenticate {
@@ -73,6 +86,7 @@ function compileAlternatives(alternatives: readonly Check[][], optional: boolean
           incomplete ??= check;
         }
       }
+
       if (incomplete) {
         missing ??= incomplete;
         continue;
@@ -84,10 +98,13 @@ function compileAlternatives(alternatives: readonly Check[][], optional: boolean
         return undefined;
       }
 
-      if (!failure || denied.status >= 500 || (failure.status === 401 && denied.status === 403)) {
+      const isMoreSevere =
+        !failure || denied.status >= 500 || (failure.status === 401 && denied.status === 403);
+      if (isMoreSevere) {
         failure = denied;
       }
     }
+
     if (optional && !supplied) {
       return undefined;
     }
@@ -139,6 +156,7 @@ function resolveCredential({ scheme }: Requirement): Credential {
       return { location, key };
     }
   }
+
   const authorization = { location: 'header', key: 'authorization' } as const;
   if (scheme.type === 'http' && typeof scheme.scheme === 'string') {
     switch (scheme.scheme.toLowerCase()) {
@@ -148,6 +166,7 @@ function resolveCredential({ scheme }: Requirement): Credential {
         return { ...authorization, pattern: /^Bearer +\S+$/i };
     }
   }
+
   if (scheme.type === 'oauth2' || scheme.type === 'openIdConnect') {
     return { ...authorization, pattern: /^Bearer +\S+$/i };
   }
@@ -162,15 +181,18 @@ function compileCredential(
 ) {
   const { location, key, pattern } = resolveCredential(requirement);
   const path = appendPointer('', key);
+
   function error(status: number) {
     const code = status === 403 ? 'forbidden' : 'unauthorized';
     return new ValidationError(status, [
       { in: location, path, code, message: 'Authentication failed' },
     ]);
   }
+
   function isPresent(value: unknown) {
     return typeof value === 'string' && value.trim() !== '' && (!pattern || pattern.test(value));
   }
+
   async function validate(request: HttpRequest, context: unknown) {
     if (!handler) {
       return undefined;
@@ -187,6 +209,7 @@ function compileCredential(
       return error(cause.status);
     }
   }
+
   return { location, key, isPresent, validate, error, fallback };
 }
 

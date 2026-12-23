@@ -78,6 +78,7 @@ export function compileAccess(
         }
       }
     }
+
     return false;
   }
 
@@ -92,6 +93,7 @@ export function compileAccess(
     for (const nested of childSchemas(at)) {
       prepare(nested);
     }
+
     const properties = child(at, 'properties');
     if (!isRecord(properties.value)) {
       return;
@@ -108,11 +110,14 @@ export function compileAccess(
       excluded.add(name);
       Reflect.deleteProperty(property.value, 'default');
     }
+
     if (!excluded.size) {
       return;
     }
 
     Reflect.set(at.value, forbidden, [...excluded]);
+    // OpenAPI applies `required` to a readOnly property only in responses,
+    // and to a writeOnly one only in requests.
     if (isList(at.value.required)) {
       const required = at.value.required.filter(
         (name) => typeof name !== 'string' || !excluded.has(name),

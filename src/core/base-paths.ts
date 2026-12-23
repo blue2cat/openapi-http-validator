@@ -26,7 +26,6 @@ export function compileBasePath(
   }
 
   const parts = compileServerParts(server, server.url, location);
-
   if (!caseSensitive) {
     for (const [index, values] of parts.entries()) {
       parts[index] = values.map((value) => value.toLowerCase());
@@ -74,6 +73,7 @@ function compileTemplate(server: Server, template: string, location: string): st
     if (placeholder.start > start) {
       parts.push([template.slice(start, placeholder.start)]);
     }
+
     const values = resolveVariableValues(server, placeholder.name, location);
     parts.push(values);
     start = placeholder.end;
@@ -88,14 +88,8 @@ function compileTemplate(server: Server, template: string, location: string): st
 
 function resolveVariableValues(server: Server, name: string, location: string): string[] {
   const variables = server.variables;
-
-  let variable: unknown;
-  if (isRecord(variables) && Object.hasOwn(variables, name)) {
-    variable = variables[name];
-  } else {
-    variable = undefined;
-  }
-
+  const variable =
+    isRecord(variables) && Object.hasOwn(variables, name) ? variables[name] : undefined;
   if (!isRecord(variable) || typeof variable.default !== 'string') {
     throw new DocumentError(
       'invalid_document',
@@ -105,7 +99,6 @@ function resolveVariableValues(server: Server, name: string, location: string): 
   }
 
   const values = variable.enum ?? [variable.default];
-
   if (
     !isList(values) ||
     !values.every((value) => typeof value === 'string') ||
@@ -150,7 +143,6 @@ export function matchBasePaths(parts: BasePath, path: string): number[] {
   }
 
   const lengths = new Set<number>();
-
   for (const offset of offsets) {
     if (target[offset - 1] === '/') {
       lengths.add(offset - 1);

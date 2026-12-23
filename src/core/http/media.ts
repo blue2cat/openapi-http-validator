@@ -33,6 +33,42 @@ export function compileMedia(
   content: Content | undefined,
   compile: (schema: SchemaEntry) => ValidateFunction,
 ): MatchMedia {
+  const declarations = compileDeclarations(content, compile);
+
+  return function matchMedia(header) {
+    if (header === undefined || (typeof header !== 'string' && header.length !== 1)) {
+      return undefined;
+    }
+
+    const line = typeof header === 'string' ? header : header[0];
+    const actual = parseMediaType(line);
+    if (!actual || actual.type.includes('*')) {
+      return undefined;
+    }
+
+    const family = actual.type.slice(0, actual.type.indexOf('/'));
+    for (const entry of declarations) {
+      const isTypeCovered =
+        entry.type === actual.type || entry.type === family + '/*' || entry.type === '*/*';
+      if (isTypeCovered && hasParameters(actual.parameters, entry.parameters)) {
+        return {
+          type: actual.type,
+          charset: actual.parameters.get('charset'),
+          validate: entry.validate,
+        };
+      }
+    }
+
+    return undefined;
+  };
+}
+
+// Sorted most specific first: exact types, then ranges such as `text/*`, then
+// `*/*`. More parameters break a tie.
+function compileDeclarations(
+  content: Content | undefined,
+  compile: (schema: SchemaEntry) => ValidateFunction,
+): Declaration[] {
   const declarations: Declaration[] = [];
   for (const [name, media] of content ?? []) {
     const parsed = parseMediaType(name);
@@ -53,40 +89,14 @@ export function compileMedia(
     }
 
     const specificity = resolveSpecificity(parsed.type);
-    const validate = media.schema && compile(media.schema);
+    const validate = media.schema ? compile(media.schema) : undefined;
     declarations.push({ ...parsed, specificity, validate });
   }
+
   declarations.sort(
     (a, b) => b.specificity - a.specificity || b.parameters.size - a.parameters.size,
   );
-
-  return function matchMedia(header) {
-    if (header === undefined || (typeof header !== 'string' && header.length !== 1)) {
-      return undefined;
-    }
-
-    const line = typeof header === 'string' ? header : header[0];
-    const actual = parseMediaType(line);
-    if (!actual || actual.type.includes('*')) {
-      return undefined;
-    }
-
-    const family = actual.type.slice(0, actual.type.indexOf('/'));
-    for (const entry of declarations) {
-      if (entry.type !== actual.type && entry.type !== family + '/*' && entry.type !== '*/*') {
-        continue;
-      }
-
-      if (hasParameters(actual.parameters, entry.parameters)) {
-        return {
-          type: actual.type,
-          charset: actual.parameters.get('charset'),
-          validate: entry.validate,
-        };
-      }
-    }
-    return undefined;
-  };
+  return declarations;
 }
 
 function resolveSpecificity(type: string): number {

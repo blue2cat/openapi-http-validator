@@ -39,14 +39,16 @@ export function validateParameters(
         code: 'type',
         message: 'Invalid parameter serialization',
       });
-    } else {
-      const parameter = validateValue(check, parsed.value, { location, pointer }, issues);
-      if (parameter.ok) {
-        values[name] = parameter.value;
-        continue;
+      if (!allErrors) {
+        break;
       }
+      continue;
     }
-    if (!allErrors) {
+
+    const parameter = validateValue(check, parsed.value, { location, pointer }, issues);
+    if (parameter.ok) {
+      values[name] = parameter.value;
+    } else if (!allErrors) {
       break;
     }
   }
@@ -155,6 +157,7 @@ function parseCollection(
       items.push(field);
     }
   }
+
   // Routing already decoded the whole capture, and separators can't split an escape.
   const decoded = location === 'path' ? items.map(decodeURIComponent) : items;
   if (check.kind === 'array') {

@@ -1,4 +1,10 @@
-import type { FormatCheck, RequestOptions, ValidatorOptions } from './types.ts';
+import type {
+  FormatCheck,
+  RequestOptions,
+  ResponseOptions,
+  SecurityOptions,
+  ValidatorOptions,
+} from './types.ts';
 
 type OptionCheck = (value: unknown) => boolean;
 
@@ -48,32 +54,48 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
   if (settings.formats) {
     settings.formats = validateFormats(settings.formats);
   }
+
   if (typeof settings.responses === 'object') {
-    const { allErrors, coerceBody, removeAdditional } = requestChecks;
-    settings.responses = { ...settings.responses };
-    validateFields(settings.responses, { allErrors, coerceBody, removeAdditional }, 'responses.');
+    settings.responses = validateResponseOptions(settings.responses);
   }
+
   if (typeof settings.security === 'object') {
-    validateFields(settings.security, { handlers: isOptionsObject }, 'security.');
-    const { handlers } = settings.security;
-    if (handlers) {
-      for (const handler of Object.values(handlers)) {
-        if (typeof handler !== 'function') {
-          throw new TypeError('Invalid security handler');
-        }
-      }
-      settings.security = { handlers: { ...handlers } };
-    } else {
-      settings.security = {};
-    }
+    settings.security = validateSecurityOptions(settings.security);
   }
+
   if (typeof settings.requests === 'object') {
-    const requests = { ...settings.requests };
-    validateFields(requests, requestChecks, 'requests.');
-    return { ...settings, requests };
+    settings.requests = validateRequestOptions(settings.requests);
   }
 
   return settings;
+}
+
+function validateRequestOptions(requests: RequestOptions): RequestOptions {
+  const copy = { ...requests };
+  validateFields(copy, requestChecks, 'requests.');
+  return copy;
+}
+
+function validateResponseOptions(responses: ResponseOptions): ResponseOptions {
+  const { allErrors, coerceBody, removeAdditional } = requestChecks;
+  const copy = { ...responses };
+  validateFields(copy, { allErrors, coerceBody, removeAdditional }, 'responses.');
+  return copy;
+}
+
+function validateSecurityOptions(security: SecurityOptions): SecurityOptions {
+  validateFields(security, { handlers: isOptionsObject }, 'security.');
+  const { handlers } = security;
+  if (!handlers) {
+    return {};
+  }
+
+  for (const handler of Object.values(handlers)) {
+    if (typeof handler !== 'function') {
+      throw new TypeError('Invalid security handler');
+    }
+  }
+  return { handlers: { ...handlers } };
 }
 
 function validateFormats(

@@ -372,6 +372,7 @@ function resolveHeaders(context: Context, at: Located): ReadonlyMap<string, Para
 
   for (const name of keys(at)) {
     const key = name.toLowerCase();
+    // OpenAPI says a response header named Content-Type SHALL be ignored.
     if (key === 'content-type') {
       continue;
     }

@@ -51,21 +51,32 @@ export function compileCookies(
     allErrors,
   });
   return (cookies, header, issues) => {
-    const combined = typeof header === 'string' ? header : header?.join('; ');
-    const raw = parseCookieFields(combined);
-    const fields: Fields = new Map();
-    for (const [name, value] of Object.entries(cookies ?? {})) {
-      const values = raw.get(name);
-      const first = values?.[0];
-      // Framework values (including verified signed cookies) take precedence.
-      if (values && first !== undefined && decodeCookie(first) === value) {
-        fields.set(name, values);
-      } else if (typeof value === 'string') {
-        fields.set(name, [value.replaceAll('%', '%25')]);
-      }
-    }
+    const fields = collectCookieFields(cookies, header);
     return validate(fields, issues);
   };
+}
+
+// Framework values (including verified signed cookies) take precedence. A raw
+// header value that decodes to the same value keeps its encoded delimiters
+// and repetitions.
+function collectCookieFields(
+  cookies: HttpRequest['cookies'],
+  header: HeaderValues[string],
+): Fields {
+  const combined = typeof header === 'string' ? header : header?.join('; ');
+  const raw = parseCookieFields(combined);
+  const fields: Fields = new Map();
+  for (const [name, value] of Object.entries(cookies ?? {})) {
+    const values = raw.get(name);
+    const first = values?.[0];
+    if (values && first !== undefined && decodeCookie(first) === value) {
+      fields.set(name, values);
+    } else if (typeof value === 'string') {
+      // Escape `%` so decoding gives back the framework's value.
+      fields.set(name, [value.replaceAll('%', '%25')]);
+    }
+  }
+  return fields;
 }
 
 function compileFields(

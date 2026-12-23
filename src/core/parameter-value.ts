@@ -35,6 +35,7 @@ export function validateValue(
       return { ok: false };
     }
   }
+
   if (check.validate && !check.validate(parameter)) {
     collectSchemaIssues(issues, check.validate, location, pointer);
     return { ok: false };

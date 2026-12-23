@@ -22,6 +22,7 @@ export function normalizeHeaders(request: Pick<HttpRequest, 'headers'>): HeaderV
         lines.push(line);
       }
     }
+
     headers.set(key, lines);
   }
   return Object.fromEntries(headers);

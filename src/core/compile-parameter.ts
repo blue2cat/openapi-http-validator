@@ -45,7 +45,7 @@ export function createParameterCompiler(
     }
 
     const compile = json ? compileJson : compileParameter;
-    const validate = media.schema && compile(media.schema);
+    const validate = media.schema ? compile(media.schema) : undefined;
     // Content occupies one field even when the decoded value is an array or object.
     return { kind: 'scalar', properties: new Set(), additional: false, required, validate, json };
   };
@@ -75,18 +75,22 @@ function resolveShape(schemas: SchemaIndex, schema: Located): ParameterShape {
         shape.kind = type;
       }
     }
+
     if (isRecord(at.value.properties)) {
       for (const name of Object.keys(at.value.properties)) {
         shape.properties.add(name);
       }
     }
+
     const additional = at.value.additionalProperties;
     shape.additional ||= additional === true || isRecord(additional);
 
+    // A reference or combinator can supply the type and properties.
     const target = schemas.resolveTarget(at);
     if (target) {
       visit(target);
     }
+
     for (const keyword of ['allOf', 'anyOf', 'oneOf']) {
       const branches = at.value[keyword];
       if (!isList(branches)) {
