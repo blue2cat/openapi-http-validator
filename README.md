@@ -35,13 +35,13 @@ the handler the number `42`. For `GET /pets/abc`, the middleware forwards a
 
 Request validation is on by default. Set `responses: true` to check replies.
 **Security checks only verify that credentials are present by default.**
-Supply [authentication handlers](docs/guide/authentication.md) to verify them.
+Supply [authentication handlers](https://openapi-http-validator.github.io/guide/authentication) to verify them.
 
 ## Documentation
 
-- [Getting started](docs/guide/index.md) includes a complete, runnable example.
-- [Express](docs/guide/express.md) · [Fetch](docs/guide/fetch.md) · [Hono](docs/guide/hono.md)
-- [Core API](docs/reference/core.md) · [Options](docs/reference/options.md) · [Errors](docs/reference/errors.md)
+- [Getting started](https://openapi-http-validator.github.io/guide/) includes a complete, runnable example.
+- [Express](https://openapi-http-validator.github.io/guide/express) · [Fetch](https://openapi-http-validator.github.io/guide/fetch) · [Hono](https://openapi-http-validator.github.io/guide/hono)
+- [Core API](https://openapi-http-validator.github.io/reference/core) · [Options](https://openapi-http-validator.github.io/reference/options) · [Errors](https://openapi-http-validator.github.io/reference/errors)
 
 The package ships ESM, CommonJS and TypeScript 5.0+ declarations.
 Node.js users need version 22.12 or later.
