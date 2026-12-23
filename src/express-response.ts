@@ -144,7 +144,7 @@ function validateOutput(
   checks: Check[],
   input: Input,
 ): Output | undefined {
-  const status = response.statusCode;
+  const { statusCode: status } = response;
   const headers = collectHeaders(response);
   const { method, value } = input;
   const json = method === 'json' || (method === 'send' && isJsonValue(value));

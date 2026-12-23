@@ -18,16 +18,17 @@ export async function createMiddleware(
   const run = await compileWeb(spec, options);
   return async (context, next) => {
     let downstream: Response | undefined;
-    const path = encodePath(context.req.path);
+    const { raw, path: routedPath, bodyCache } = context.req;
+    const path = encodePath(routedPath);
     const response = await run(
-      context.req.raw,
+      raw,
       async (values) => {
         context.set('openapi', values);
         await next();
         downstream = context.res;
         return downstream;
       },
-      { context, path, cache: context.req.bodyCache },
+      { context, path, cache: bodyCache },
     );
     if (response === downstream) {
       return response;

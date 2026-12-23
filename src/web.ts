@@ -65,13 +65,14 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
 }
 
 function toHttpRequest(request: Request, path: string | undefined): HttpRequest {
-  const url = new URL(request.url);
+  const { method, url, headers } = request;
+  const { pathname, search } = new URL(url);
   return {
-    method: request.method,
-    path: path ?? url.pathname,
-    query: url.search.slice(1),
-    headers: Object.fromEntries(request.headers),
-    cookies: parseCookies(request.headers.get('cookie')),
+    method,
+    path: path ?? pathname,
+    query: search.slice(1),
+    headers: Object.fromEntries(headers),
+    cookies: parseCookies(headers.get('cookie')),
   };
 }
 
@@ -94,11 +95,12 @@ async function readInput(request: Request, limit: number, cache?: BodyCache): Pr
     return bytes;
   }
 
-  if (!request.body || request.bodyUsed || request.body.locked) {
+  const { body } = request;
+  if (!body || request.bodyUsed || body.locked) {
     throw bodyError(400, 'body_consumed');
   }
 
-  const bytes = await readBytes(request.body, limit);
+  const bytes = await readBytes(body, limit);
   if (cache) {
     Object.assign(cache, { arrayBuffer: Promise.resolve(bytes) });
   }

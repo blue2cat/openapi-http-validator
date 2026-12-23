@@ -87,7 +87,7 @@ function compileTemplate(server: Server, template: string, location: string): st
 }
 
 function resolveVariableValues(server: Server, name: string, location: string): string[] {
-  const variables = server.variables;
+  const { variables } = server;
   const variable =
     isRecord(variables) && Object.hasOwn(variables, name) ? variables[name] : undefined;
   if (!isRecord(variable) || typeof variable.default !== 'string') {

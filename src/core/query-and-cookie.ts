@@ -101,12 +101,13 @@ function compileFields(
       return {};
     }
 
-    const declared = validateDeclaredFields(context, grouped.owned, issues);
+    const { owned, passthrough } = grouped;
+    const declared = validateDeclaredFields(context, owned, issues);
     if (!declared) {
       return {};
     }
 
-    const parameters = new Map([...grouped.passthrough, ...declared]);
+    const parameters = new Map([...passthrough, ...declared]);
     return Object.fromEntries(parameters);
   };
 }
@@ -130,13 +131,13 @@ function resolveFieldOwners(
 ): Pick<FieldContext, 'owners' | 'additionalOwner'> {
   const owners = new Map<string, string>();
   let additionalOwner: string | undefined;
-  for (const [name, check] of checks) {
-    if (check.style === 'deepObject') {
+  for (const [name, { style, kind, explode, properties, additional }] of checks) {
+    if (style === 'deepObject') {
       continue;
     }
 
-    const exploded = check.kind === 'object' && check.explode;
-    const fields = exploded ? check.properties : [name];
+    const exploded = kind === 'object' && explode;
+    const fields = exploded ? properties : [name];
     for (const field of fields) {
       if (owners.has(field)) {
         throw new TypeError(`Ambiguous ${location} field ${field}`);
@@ -145,7 +146,7 @@ function resolveFieldOwners(
       owners.set(field, name);
     }
 
-    if (exploded && check.additional) {
+    if (exploded && additional) {
       if (additionalOwner !== undefined) {
         throw new TypeError('Multiple parameter objects accept additional properties');
       }
@@ -169,19 +170,19 @@ function groupFields(
   input: Fields,
   issues: ValidationIssue[],
 ): GroupedFields | undefined {
+  const { location, allowUnknown, allErrors, checks, apiKeys, owners, decodeValue } = context;
   const owned = new Map<string, Fields>();
   const passthrough = new Map<string, unknown>();
   for (const [field, values] of input) {
-    const isUnbracketedDeepObject =
-      !context.owners.has(field) && context.checks.get(field)?.style === 'deepObject';
+    const isUnbracketedDeepObject = !owners.has(field) && checks.get(field)?.style === 'deepObject';
     if (isUnbracketedDeepObject) {
       issues.push({
-        in: context.location,
+        in: location,
         path: appendPointer('', field),
         code: 'type',
         message: 'Expected a bracketed query property',
       });
-      if (!context.allErrors) {
+      if (!allErrors) {
         return undefined;
       }
 
@@ -197,21 +198,21 @@ function groupFields(
     }
 
     // A passthrough field must never supply a declared object's validated value.
-    const allowPassthrough = context.allowUnknown || context.apiKeys.has(field);
-    const shadowsObject = allowPassthrough && context.checks.has(field);
+    const allowPassthrough = allowUnknown || apiKeys.has(field);
+    const shadowsObject = allowPassthrough && checks.has(field);
     if (allowPassthrough && !shadowsObject) {
-      const value = context.location === 'cookie' ? values[0] : values.at(-1);
-      passthrough.set(field, context.decodeValue(value ?? ''));
+      const value = location === 'cookie' ? values[0] : values.at(-1);
+      passthrough.set(field, decodeValue(value ?? ''));
       continue;
     }
 
     issues.push({
-      in: context.location,
+      in: location,
       path: appendPointer('', field),
       code: shadowsObject ? 'type' : 'unknown_parameter',
       message: shadowsObject ? 'Expected separate object properties' : 'Undeclared query parameter',
     });
-    if (!context.allErrors) {
+    if (!allErrors) {
       return undefined;
     }
   }
@@ -222,23 +223,24 @@ function matchFieldOwner(
   context: FieldContext,
   field: string,
 ): { name: string; property: string } | undefined {
-  const exact = context.owners.get(field);
+  const { owners, apiKeys, checks, additionalOwner } = context;
+  const exact = owners.get(field);
   if (exact !== undefined) {
     return { name: exact, property: field };
   }
 
   // API keys pass through instead of joining a deep or additional-properties object.
-  if (context.apiKeys.has(field)) {
+  if (apiKeys.has(field)) {
     return undefined;
   }
 
-  const deep = matchDeepField(context.checks, field);
+  const deep = matchDeepField(checks, field);
   if (deep) {
     return deep;
   }
 
-  if (context.additionalOwner !== undefined) {
-    return { name: context.additionalOwner, property: field };
+  if (additionalOwner !== undefined) {
+    return { name: additionalOwner, property: field };
   }
 
   return undefined;
@@ -250,19 +252,19 @@ function validateDeclaredFields(
   owned: ReadonlyMap<string, Fields>,
   issues: ValidationIssue[],
 ): Map<string, unknown> | undefined {
-  const { location } = context;
+  const { location, allErrors, checks, decodeValue } = context;
   const parameters = new Map<string, unknown>();
-  for (const [name, check] of context.checks) {
+  for (const [name, check] of checks) {
     const fields = owned.get(name);
     if (!fields && !check.required) {
       continue;
     }
 
     const pointer = appendPointer('', name);
-    const parsed = fields ? parseParameter(check, fields, context.decodeValue) : undefined;
+    const parsed = fields ? parseParameter(check, fields, decodeValue) : undefined;
     if (parsed && !parsed.ok) {
       issues.push({ in: location, path: pointer, code: parsed.code, message: 'Invalid parameter' });
-      if (!context.allErrors) {
+      if (!allErrors) {
         return undefined;
       }
 
@@ -272,7 +274,7 @@ function validateDeclaredFields(
     const parameter = validateValue(check, parsed?.value, { location, pointer }, issues);
     if (parameter.ok) {
       parameters.set(name, parameter.value);
-    } else if (!context.allErrors) {
+    } else if (!allErrors) {
       return undefined;
     }
   }
@@ -341,7 +343,8 @@ function parseParameter(
   fields: Fields,
   decodeValue: (raw: string) => string,
 ): Parsed {
-  if (check.kind === 'object' && check.explode) {
+  const { kind, explode } = check;
+  if (kind === 'object' && explode) {
     const properties = new Map<string, unknown>();
     for (const [field, values] of fields) {
       const parsed = parseValues(check, values, decodeValue);
@@ -363,28 +366,29 @@ function parseValues(
   values: string[],
   decodeValue: (raw: string) => string,
 ): Parsed {
-  const repeated = check.kind === 'array' && check.explode;
+  const { style, kind, explode, allowEmpty, allowReserved } = check;
+  const repeated = kind === 'array' && explode;
   if (values.length > 1 && !repeated) {
     return { ok: false, code: 'type' };
   }
 
-  if (!check.allowEmpty && values.includes('')) {
+  if (!allowEmpty && values.includes('')) {
     return { ok: false, code: 'empty_value' };
   }
 
-  const delimited = !check.explode && check.kind !== 'scalar';
+  const delimited = !explode && kind !== 'scalar';
   const [first = ''] = values;
-  const parts = delimited ? splitValues(first, check.style) : values;
-  if (!check.allowReserved && parts.some((part) => reserved.test(part))) {
+  const parts = delimited ? splitValues(first, style) : values;
+  if (!allowReserved && parts.some((part) => reserved.test(part))) {
     return { ok: false, code: 'reserved_character' };
   }
 
   const items = parts.map(decodeValue);
-  if (check.kind === 'array') {
+  if (kind === 'array') {
     return { ok: true, value: items };
   }
 
-  if (check.kind !== 'object' || check.explode) {
+  if (kind !== 'object' || explode) {
     return { ok: true, value: items[0] };
   }
 

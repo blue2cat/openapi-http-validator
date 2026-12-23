@@ -32,7 +32,8 @@ export function createParameterCompiler(
     }
 
     const [entry] = content;
-    const hasSerialization = definition.style !== undefined || definition.explode !== undefined;
+    const { style, explode } = definition;
+    const hasSerialization = style !== undefined || explode !== undefined;
     if (!entry || content.size !== 1 || schema || hasSerialization) {
       throw new TypeError('Expected one parameter media type without schema, style or explode');
     }
@@ -68,7 +69,7 @@ function resolveShape(schemas: SchemaIndex, schema: Located): ParameterShape {
     }
 
     visited.add(location);
-    const declared = at.value.type;
+    const { type: declared, properties, additionalProperties: additional } = at.value;
     const types = isList(declared) ? declared : [declared];
     for (const type of types) {
       if (type === 'array' || type === 'object') {
@@ -76,13 +77,12 @@ function resolveShape(schemas: SchemaIndex, schema: Located): ParameterShape {
       }
     }
 
-    if (isRecord(at.value.properties)) {
-      for (const name of Object.keys(at.value.properties)) {
+    if (isRecord(properties)) {
+      for (const name of Object.keys(properties)) {
         shape.properties.add(name);
       }
     }
 
-    const additional = at.value.additionalProperties;
     shape.additional ||= additional === true || isRecord(additional);
 
     // A reference or combinator can supply the type and properties.

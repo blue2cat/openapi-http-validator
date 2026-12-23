@@ -26,6 +26,7 @@ export function registerAccess(context: Ajv2020, keyword: Access): void {
       params: ({ params }) => _`{propertyName: ${params.propertyName}}`,
     },
     code(check) {
+      const { data, gen } = check;
       const names: unknown = check.schema;
       if (!isList(names)) {
         return;
@@ -37,12 +38,12 @@ export function registerAccess(context: Ajv2020, keyword: Access): void {
         }
 
         if (context.opts.removeAdditional) {
-          check.gen.code(_`delete ${check.data}[${name}]`);
+          gen.code(_`delete ${data}[${name}]`);
           continue;
         }
 
         check.setParams({ propertyName: name });
-        check.fail(_`Object.hasOwn(${check.data}, ${name})`);
+        check.fail(_`Object.hasOwn(${data}, ${name})`);
       }
     },
   });
@@ -54,13 +55,14 @@ export function compileAccess(
   forbidden: Access,
 ): void {
   function isForbidden(at: Located, visited: Set<string>): boolean {
+    const { value } = at;
     const key = formatLocation(at);
-    if (visited.has(key) || !isRecord(at.value)) {
+    if (visited.has(key) || !isRecord(value)) {
       return false;
     }
 
     visited.add(key);
-    if (at.value[forbidden] === true) {
+    if (value[forbidden] === true) {
       return true;
     }
 
@@ -83,13 +85,14 @@ export function compileAccess(
   }
 
   function prepare(at: Located): void {
-    if (!isRecord(at.value)) {
+    const { value } = at;
+    if (!isRecord(value)) {
       return;
     }
 
     // Only property positions enforce the annotation. A referenced schema
     // can also be used as a complete body or an array item.
-    Reflect.deleteProperty(at.value, forbidden);
+    Reflect.deleteProperty(value, forbidden);
     for (const nested of childSchemas(at)) {
       prepare(nested);
     }
@@ -115,14 +118,14 @@ export function compileAccess(
       return;
     }
 
-    Reflect.set(at.value, forbidden, [...excluded]);
+    Reflect.set(value, forbidden, [...excluded]);
     // OpenAPI applies `required` to a readOnly property only in responses,
     // and to a writeOnly one only in requests.
-    if (isList(at.value.required)) {
-      const required = at.value.required.filter(
+    if (isList(value.required)) {
+      const required = value.required.filter(
         (name) => typeof name !== 'string' || !excluded.has(name),
       );
-      Reflect.set(at.value, 'required', required);
+      Reflect.set(value, 'required', required);
     }
   }
 

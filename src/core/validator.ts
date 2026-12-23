@@ -34,8 +34,8 @@ export async function compileValidator(
   options: ValidatorOptions,
   adapter?: AdapterOptions,
 ): Promise<Validator> {
-  const exchange = await compileExchange(spec, options, adapter);
-  return exchange.validator;
+  const { validator } = await compileExchange(spec, options, adapter);
+  return validator;
 }
 
 export interface Exchange {
@@ -104,16 +104,13 @@ export async function compileExchange(
         return { kind: 'malformed_path', error };
       }
 
-      return {
-        kind: 'matched',
-        operation: result.compiled.operation,
-        basePath: result.basePath,
-        pathParams: result.pathParams,
-      };
+      const { compiled, basePath, pathParams } = result;
+      return { kind: 'matched', operation: compiled.operation, basePath, pathParams };
     },
 
     async validateRequest(request, call) {
-      const result = matchOperation(request.method, request.path);
+      const { method, path } = request;
+      const result = matchOperation(method, path);
       if (result.kind === 'skipped') {
         return result;
       }
@@ -137,8 +134,9 @@ export async function compileExchange(
     },
 
     validateResponse(operation, response) {
-      const result = prepareResponse(operation, response, response.body !== undefined);
-      return result.kind === 'body' ? result.validateBody(response.body) : result;
+      const { body } = response;
+      const result = prepareResponse(operation, response, body !== undefined);
+      return result.kind === 'body' ? result.validateBody(body) : result;
     },
   };
   return { validator, prepareResponse };
@@ -149,13 +147,14 @@ function prepareOperations(
   options: ValidatorOptions,
   compileFallback?: CompileFallback,
 ) {
-  if (options.requests !== false || options.responses) {
+  const { requests, responses } = options;
+  if (requests !== false || responses) {
     for (const entry of documents.schemaEntries) {
       checkSchema(entry);
     }
   }
-  const request = options.requests === false ? undefined : compileRequests(documents, options);
-  const response = options.responses ? compileResponses(documents, options) : undefined;
+  const request = requests === false ? undefined : compileRequests(documents, options);
+  const response = responses ? compileResponses(documents, options) : undefined;
   return compileOperations(documents, (declarations) => ({
     authenticate: compileSecurity(declarations, options, compileFallback),
     request: request?.(declarations),

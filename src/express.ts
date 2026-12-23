@@ -62,7 +62,7 @@ export function middleware(options: ExpressOptions): Middleware {
   const followsExpressCase = options.caseSensitivePaths === undefined;
   const settings = followsExpressCase ? { ...rest, caseSensitivePaths: false } : rest;
   const limit = resolveLimit(maxBodyBytes);
-  const responses = settings.responses;
+  const { responses } = settings;
   const onError = resolveOnError(responses);
   // The core rejects options it doesn't know, and onError is Express-only.
   if (responses && typeof responses === 'object' && 'onError' in responses) {
@@ -239,7 +239,7 @@ function compileBearerCookie(scheme: Readonly<Record<string, unknown>>) {
   }
 
   return function readCookie(request: HttpRequest) {
-    const cookies = request.cookies;
+    const { cookies } = request;
     if (!cookies || !Object.hasOwn(cookies, name)) {
       return undefined;
     }

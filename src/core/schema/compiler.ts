@@ -13,11 +13,12 @@ import { compileContext, compileValue } from '../schema-context.ts';
 
 // Unsupported dynamic references can fall back to the wrapper validator.
 export function checkSchema(at: Located): void {
-  if (!isRecord(at.value)) {
+  const { value } = at;
+  if (!isRecord(value)) {
     return;
   }
 
-  if (Object.hasOwn(at.value, '$dynamicRef') || Object.hasOwn(at.value, '$async')) {
+  if (Object.hasOwn(value, '$dynamicRef') || Object.hasOwn(value, '$async')) {
     throw new DocumentError(
       'schema_compilation_failed',
       formatLocation(at),

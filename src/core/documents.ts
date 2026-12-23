@@ -131,7 +131,8 @@ export async function loadDocuments(
   options: DocumentOptions = {},
   checks?: SourceChecks,
 ): Promise<Documents> {
-  const rootUrl = options.baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(options.baseUrl);
+  const { baseUrl, slashlessPointers = false } = options;
+  const rootUrl = baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(baseUrl);
   checks?.document({ url: rootUrl, pointer: '', value: spec }, true);
 
   const sources = new Map<string, unknown>([[rootUrl, spec]]);
@@ -156,7 +157,7 @@ export async function loadDocuments(
         schemaEntries,
         schemaTargets,
         referenceContexts,
-        slashlessPointers: options.slashlessPointers ?? false,
+        slashlessPointers,
       };
     }
 
@@ -177,11 +178,13 @@ export async function loadDocuments(
 
 /** Follows a chain of Reference Objects. Returns `at` unchanged if it has no `$ref`. */
 export function resolveReference(documents: Documents, at: Located): Located {
-  // Without a loading pass, missing targets throw immediately.
-  const context = documents.referenceContexts.get(formatLocation(at));
-  const version = context?.version ?? sourceVersion(documents.byUrl.get(documents.rootUrl));
+  const { byUrl, referenceContexts, rootUrl, slashlessPointers } = documents;
 
-  const references = { documents: documents.byUrl, slashlessPointers: documents.slashlessPointers };
+  // Without a loading pass, missing targets throw immediately.
+  const context = referenceContexts.get(formatLocation(at));
+  const version = context?.version ?? sourceVersion(byUrl.get(rootUrl));
+
+  const references = { documents: byUrl, slashlessPointers };
   const overrides: ReferenceOverrides = {};
   const resolved = resolveReferenceChain(references, at, { version, overrides });
   const target = resolved?.target ?? at;
@@ -200,17 +203,18 @@ function applyOverrides(
   overrides: ReferenceOverrides,
   context: ReferenceContext | undefined,
 ): Readonly<Record<string, unknown>> {
+  const { description, summary } = overrides;
   let result = value;
   const supportsDescription =
     context === undefined ? Object.hasOwn(value, 'description') : context.kind !== 'callback';
-  if (overrides.description !== undefined && supportsDescription) {
-    result = { ...result, description: overrides.description };
+  if (description !== undefined && supportsDescription) {
+    result = { ...result, description };
   }
 
   const supportsSummary =
     context === undefined ? Object.hasOwn(value, 'summary') : context.kind === 'pathItem';
-  if (overrides.summary !== undefined && supportsSummary) {
-    result = { ...result, summary: overrides.summary };
+  if (summary !== undefined && supportsSummary) {
+    result = { ...result, summary };
   }
 
   return result;
@@ -284,13 +288,14 @@ function walkDocuments(
   options: DocumentOptions,
   checks: SourceChecks | undefined,
 ): Walk {
+  const { inheritMaps = false, slashlessPointers = false } = options;
   const walk: Walk = {
     checks,
     documents,
     pathItems: new Map(),
     referenceContexts: new Map(),
-    inheritMaps: options.inheritMaps ?? false,
-    slashlessPointers: options.slashlessPointers ?? false,
+    inheritMaps,
+    slashlessPointers,
     pending: { missing: new Map() },
     schemaEntries: [],
     schemaReferences: [],
@@ -396,31 +401,32 @@ function resolveObject(
 }
 
 function* childFields(at: Located, shape: OpenApiShape): Generator<[Located, Shape]> {
+  const { value } = at;
   if (typeof shape !== 'string' && 'list' in shape) {
-    if (!isList(at.value)) {
+    if (!isList(value)) {
       return;
     }
 
-    for (const index of at.value.keys()) {
+    for (const index of value.keys()) {
       yield [child(at, index), shape.list];
     }
     return;
   }
 
-  if (!isRecord(at.value)) {
+  if (!isRecord(value)) {
     return;
   }
 
   if (typeof shape === 'string') {
     for (const [key, field] of Object.entries(fields[shape])) {
-      if (Object.hasOwn(at.value, key)) {
+      if (Object.hasOwn(value, key)) {
         yield [child(at, key), field];
       }
     }
     return;
   }
 
-  for (const key of Object.keys(at.value)) {
+  for (const key of Object.keys(value)) {
     if (shape.extensions && key.startsWith('x-')) {
       continue;
     }
@@ -518,12 +524,13 @@ function walkSchemaEntry(
   at: Located,
   context: { version: Version; base: string },
 ): void {
-  if (!markVisited(walk, 'entry', at, context.version)) {
+  const { version } = context;
+  if (!markVisited(walk, 'entry', at, version)) {
     return;
   }
 
-  walk.checks?.schema(at, context.version);
-  walk.schemaEntries.push({ ...at, version: context.version });
+  walk.checks?.schema(at, version);
+  walk.schemaEntries.push({ ...at, version });
   walkSchema(walk, at, context);
 }
 
@@ -586,18 +593,19 @@ function resolveSchemaScope(
   schema: Readonly<Record<string, unknown>>,
   context: SchemaScope,
 ): SchemaScope {
+  const { version, base, unresolvedId } = context;
   const id = own(schema, '$id');
   if (typeof id !== 'string') {
-    return { version: context.version, base: context.base, unresolvedId: context.unresolvedId };
+    return { version, base, unresolvedId };
   }
 
-  const url = resolveUrl(id, context.base);
+  const url = resolveUrl(id, base);
   if (url === undefined) {
-    return { version: context.version, base: context.base, unresolvedId: id };
+    return { version, base, unresolvedId: id };
   }
 
   registerSchema(walk, url, at);
-  return { version: context.version, base: url, unresolvedId: undefined };
+  return { version, base: url, unresolvedId: undefined };
 }
 
 // The compiler resolves a relative reference against the schema's `$id`.
@@ -607,21 +615,21 @@ function parseSchemaReference(
   scope: SchemaScope,
   from: Located,
 ): { readonly url: string; readonly fragment: string } {
-  const { unresolvedId } = scope;
+  const { base, unresolvedId } = scope;
   if (unresolvedId === undefined || parseUrl(ref) !== undefined) {
-    return parseReference(ref, scope.base, from);
+    return parseReference(ref, base, from);
   }
 
   const here = formatLocation(from);
   const problem = `${here}: the $ref '${ref}' is relative to the $id '${unresolvedId}'`;
-  if (scope.base === ROOT_URN) {
+  if (base === ROOT_URN) {
     throw new DocumentError('missing_base_url', here, `${problem}, which needs the baseUrl option`);
   }
 
   throw new DocumentError(
     'invalid_reference',
     here,
-    `${problem}, which doesn't resolve against ${scope.base}`,
+    `${problem}, which doesn't resolve against ${base}`,
   );
 }
 
@@ -655,12 +663,13 @@ function registerSchema(walk: Walk, url: string, at: Located): void {
 }
 
 export function* childSchemas(at: Located): Generator<Located> {
-  if (!isRecord(at.value)) {
+  const { value } = at;
+  if (!isRecord(value)) {
     return;
   }
 
   for (const keyword of subschemas) {
-    if (!Object.hasOwn(at.value, keyword)) {
+    if (!Object.hasOwn(value, keyword)) {
       continue;
     }
 
@@ -675,7 +684,7 @@ export function* childSchemas(at: Located): Generator<Located> {
   }
 
   for (const keyword of subschemaMaps) {
-    if (!Object.hasOwn(at.value, keyword)) {
+    if (!Object.hasOwn(value, keyword)) {
       continue;
     }
 
@@ -749,10 +758,11 @@ function resolvePointer(resource: Located, pointer: string): Located {
 
 // Apply ancestor `$id` values here. walkSchema applies the schema's own `$id`.
 function resolveSchemaBase(document: unknown, at: Located): string {
-  let base = at.url;
+  const { url, pointer } = at;
+  let base = url;
   let value = document;
 
-  for (const token of parsePointer(at.pointer)) {
+  for (const token of parsePointer(pointer)) {
     const id = isRecord(value) ? own(value, '$id') : undefined;
     if (typeof id === 'string') {
       base = resolveUrl(id, base) ?? base;
@@ -805,11 +815,12 @@ function hasSchemaId(at: Located): boolean {
 }
 
 function findSchemaAnchor(at: Located, name: string): Located | undefined {
-  if (!isRecord(at.value)) {
+  const { value } = at;
+  if (!isRecord(value)) {
     return undefined;
   }
 
-  if (own(at.value, '$anchor') === name || own(at.value, '$dynamicAnchor') === name) {
+  if (own(value, '$anchor') === name || own(value, '$dynamicAnchor') === name) {
     return at;
   }
 
@@ -845,17 +856,17 @@ function resolveReferenceChain(
 ): ResolvedShape | undefined {
   const seen = new Set<string>();
   let current: Located | undefined = at;
-  const { overrides } = options;
-  let version = options.version;
+  const { kind, overrides, parts } = options;
+  let { version } = options;
 
   while (current !== undefined) {
     version = sourceVersion(references.documents.get(current.url), version);
 
-    if (current !== at && options.kind !== undefined) {
-      references.checks?.target(current, { version, kind: options.kind });
+    if (current !== at && kind !== undefined) {
+      references.checks?.target(current, { version, kind });
     }
 
-    options.parts?.push({ target: current, version });
+    parts?.push({ target: current, version });
     const ref = readReference(current);
     if (ref === undefined) {
       return { target: current, version };
@@ -883,11 +894,12 @@ function resolveReferenceChain(
 }
 
 function readReference(at: Located, keyword = '$ref'): string | undefined {
-  if (!isRecord(at.value) || !Object.hasOwn(at.value, keyword)) {
+  const { value } = at;
+  if (!isRecord(value) || !Object.hasOwn(value, keyword)) {
     return undefined;
   }
 
-  const ref = at.value[keyword];
+  const ref = value[keyword];
   if (typeof ref === 'string') {
     return ref;
   }
@@ -901,8 +913,9 @@ function resolveReferenceTarget(
   from: Located,
   ref: string,
 ): Located | undefined {
+  const { documents, pending, slashlessPointers } = references;
   const { url, fragment } = parseReference(ref, from.url, from);
-  if (!isPointer(fragment) && !references.slashlessPointers) {
+  if (!isPointer(fragment) && !slashlessPointers) {
     throw new DocumentError(
       'invalid_reference',
       formatLocation(from),
@@ -910,9 +923,7 @@ function resolveReferenceTarget(
     );
   }
 
-  const { pending } = references;
-
-  if (!references.documents.has(url)) {
+  if (!documents.has(url)) {
     if (pending === undefined) {
       throw unresolvedError(from, ref);
     }
@@ -925,7 +936,7 @@ function resolveReferenceTarget(
 
   // EOV accepts `#components/parameters/id` without the leading slash.
   const pointer = isPointer(fragment) ? fragment : `/${fragment}`;
-  const value = evaluatePointer(references.documents.get(url), pointer);
+  const value = evaluatePointer(documents.get(url), pointer);
 
   if (value !== undefined) {
     return { url, pointer, value };
@@ -959,18 +970,18 @@ function walkPathItem(walk: Walk, at: Located, version: Version): void {
 
   // Each field keeps its own base URL for relative references.
   const declarations = new Map<string, Located>();
-  for (const part of parts) {
+  for (const { target, version: targetVersion } of parts) {
     for (const [name, shape] of Object.entries(fields.pathItem)) {
-      const field = child(part.target, name);
+      const field = child(target, name);
       if (field.value === undefined) {
         continue;
       }
 
       addPathField(declarations, name, field);
-      walkShape(walk, field, shape, part.version);
+      walkShape(walk, field, shape, targetVersion);
     }
 
-    const servers = child(part.target, 'servers');
+    const servers = child(target, 'servers');
     if (servers.value !== undefined) {
       addPathField(declarations, 'servers', servers);
     }
@@ -1065,8 +1076,9 @@ function markVisited(walk: Walk, kind: string, at: Located, version: Version): b
 }
 
 export function child(at: Located, key: string | number): Located {
-  const value = isRecord(at.value) || isList(at.value) ? own(at.value, String(key)) : undefined;
-  return { url: at.url, pointer: appendPointer(at.pointer, key), value };
+  const { url, pointer, value: parent } = at;
+  const value = isRecord(parent) || isList(parent) ? own(parent, String(key)) : undefined;
+  return { url, pointer: appendPointer(pointer, key), value };
 }
 
 export function formatLocation({ url, pointer }: Pick<Located, 'url' | 'pointer'>): string {

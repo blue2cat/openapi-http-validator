@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { middleware, type Middleware } from '../../../src/express.ts';
-import { isValidationError, type OpenApiDocument, type RequestValues } from '../../../src/index.ts';
+import { isValidationError, type OpenApiDocument } from '../../../src/index.ts';
 import { fixtureUrl, isDocument, prop } from '../helpers.ts';
 import type { Adapter, AdapterInput } from './express-app.ts';
 
@@ -34,7 +34,7 @@ export function createExpressAdapter({
       return error.issues.map(({ in: location, path, code }) => ({ in: location, path, code }));
     },
     observe(req, res) {
-      const validated: RequestValues | undefined = res.locals.openapi;
+      const { openapi: validated } = res.locals;
       const route = matchRoute(validate, req.method, req.originalUrl);
       return { validated, route };
     },

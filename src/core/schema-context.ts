@@ -73,24 +73,25 @@ function collectResources(entries: readonly Located[]): Resources {
   const redirects = new Map<string, string>();
   const ordered = entries.toSorted((a, b) => a.pointer.length - b.pointer.length);
   for (const entry of ordered) {
-    if (entry.pointer === '') {
+    const { url, pointer } = entry;
+    if (pointer === '') {
       const schema = readSchema(entry);
-      resources.set(entry.url, schema);
+      resources.set(url, schema);
 
       // Ajv indexes anchors below a resource root, but skips the root itself.
       if (typeof schema === 'object' && typeof schema.$anchor === 'string') {
-        redirects.set(entry.url + '#' + schema.$anchor, entry.url);
+        redirects.set(url + '#' + schema.$anchor, url);
       }
       continue;
     }
 
-    if (resources.has(entry.url)) {
+    if (resources.has(url)) {
       continue;
     }
 
-    const definitions = containers.get(entry.url) ?? new Map<string, Schema>();
+    const definitions = containers.get(url) ?? new Map<string, Schema>();
     addEntry(definitions, redirects, entry);
-    containers.set(entry.url, definitions);
+    containers.set(url, definitions);
   }
 
   for (const [url, definitions] of containers) {

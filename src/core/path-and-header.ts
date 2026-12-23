@@ -72,10 +72,11 @@ function parseParameter(
     return { ok: true, value: undefined };
   }
 
+  const { style, kind, explode } = check;
   const raw = typeof input === 'string' ? input : input.join(', ');
-  switch (check.style) {
+  switch (style) {
     case 'simple':
-      if (check.kind === 'scalar') {
+      if (kind === 'scalar') {
         return { ok: true, value: context.decoded ?? raw };
       }
 
@@ -86,11 +87,11 @@ function parseParameter(
       }
 
       const value = raw.slice(1);
-      if (check.kind === 'scalar') {
+      if (kind === 'scalar') {
         return { ok: true, value: decodeURIComponent(value) };
       }
 
-      const delimiter = check.explode ? '.' : ',';
+      const delimiter = explode ? '.' : ',';
       return parseCollection(value.split(delimiter), check, 'path');
     }
     case 'matrix':
@@ -105,13 +106,14 @@ function parseMatrix(raw: string, check: PathOrHeaderCheck, name: string): Parse
     return { ok: false };
   }
 
+  const { kind, explode } = check;
   const value = raw.slice(1);
   const fields = value.split(';');
-  if (check.kind === 'object' && check.explode) {
+  if (kind === 'object' && explode) {
     return parseCollection(fields, check, 'path');
   }
 
-  const repeated = check.kind === 'array' && check.explode;
+  const repeated = kind === 'array' && explode;
   if (!repeated && fields.length !== 1) {
     return { ok: false };
   }
@@ -125,7 +127,7 @@ function parseMatrix(raw: string, check: PathOrHeaderCheck, name: string): Parse
     }
 
     const item = separator < 0 ? '' : field.slice(separator + 1);
-    if (check.kind === 'scalar') {
+    if (kind === 'scalar') {
       return { ok: true, value: decodeURIComponent(item) };
     }
 
@@ -143,10 +145,11 @@ function parseCollection(
   check: PathOrHeaderCheck,
   location: 'path' | 'header',
 ): Parsed {
+  const { kind, explode } = check;
   const items: string[] = [];
   for (const part of parts) {
     const field = location === 'header' ? part.trim() : part;
-    if (check.kind === 'object' && check.explode) {
+    if (kind === 'object' && explode) {
       const separator = field.indexOf('=');
       if (separator < 0) {
         return { ok: false };
@@ -160,7 +163,7 @@ function parseCollection(
 
   // Routing already decoded the whole capture, and separators can't split an escape.
   const decoded = location === 'path' ? items.map(decodeURIComponent) : items;
-  if (check.kind === 'array') {
+  if (kind === 'array') {
     return { ok: true, value: decoded };
   }
 

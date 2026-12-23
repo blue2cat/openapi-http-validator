@@ -18,7 +18,7 @@ it('prepares each operation once and accepts only its own handles', async () => 
   const prepare = vi.fn<() => { validate: typeof validate }>(() => ({ validate }));
   const first = compileOperations(source, prepare);
   const second = compileOperations(source, () => ({ validate }));
-  const entry = first.entries[0];
+  const [entry] = first.entries;
   expect.assert(entry);
   const { operation } = entry;
 
