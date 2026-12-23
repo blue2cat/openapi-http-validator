@@ -97,6 +97,8 @@ or modifying code. Apply them to new and changed code, including tests.
   when multiple boolean arguments would be hard to tell apart.
 - Keep a function's steps at the same level of detail. Give nontrivial
   steps names that explain their purpose.
+- Separate a function's phases with blank lines, and put one after a guard
+  clause that returns, throws or continues.
 - Keep private helpers near their callers. Name shared modules after the
   behavior they provide.
 - Prefer straightforward functions to speculative abstractions.
@@ -113,8 +115,9 @@ or modifying code. Apply them to new and changed code, including tests.
 
 ## Comments
 
-- Keep comments minimal. Add one only where a future reader would otherwise
-  miss a non-obvious reason, constraint or detail. Don't restate the code.
+- Comment the reasons a reader can't get from the code: the OpenAPI rule,
+  EOV behavior, framework quirk or constraint that a line handles. Don't
+  restate the code.
 - Use JSDoc (`/** ... */`) when the comment should appear in IntelliSense
   where the item is used, such as on exported functions, types and their
   members. Use `//` for everything else.
