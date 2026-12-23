@@ -444,6 +444,34 @@ with a nonstandard `name` field can use that cookie when `Authorization` is
 absent. The handler can read it from `request.cookies`. This fallback is
 exclusive to Express. Prefer a standard cookie API key scheme for new specs.
 
+#### EOV reference compatibility
+
+Express accepts two EOV extensions when loading a file or document object.
+
+- A `$ref` directly inside a component map such as `components.parameters`
+  or `components.schemas` imports entries from another map. Local entries
+  take precedence. Relative references inside imported entries resolve
+  against the document that defines them.
+- OpenAPI references such as `#components/parameters/Limit` can omit the
+  first slash. Schema references keep their usual anchor semantics.
+
+For example, this imports parameters from a sibling file and defines
+`Limit` locally, overriding any imported parameter with that name.
+
+```yaml
+components:
+  parameters:
+    $ref: './shared.yaml#/components/parameters'
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer }
+```
+
+For document objects, supply `baseUrl` and `readDocument` for relative
+external references. To share a spec with the core, Fetch or Hono, put
+`$ref` on each component separately and use pointers starting with `#/`.
+
 #### Express responses
 
 Set `responses: true` to check buffered replies, including application 5xx

@@ -1,8 +1,61 @@
-import { type Documents, type DocumentOptions, loadDocuments } from './core/documents.ts';
+import { fields } from './core/document-shapes.ts';
+import {
+  type Documents,
+  type DocumentOptions,
+  isRecord,
+  isReference,
+  loadDocuments,
+  type Located,
+  type SourceChecks,
+} from './core/documents.ts';
 
-export function loadExpressDocuments(
+export async function loadExpressDocuments(
   spec: unknown,
   options: Pick<DocumentOptions, 'baseUrl' | 'readDocument'> = {},
+  checks?: SourceChecks,
 ): Promise<Documents> {
-  return loadDocuments(spec, { ...options, inheritMaps: true, slashlessPointers: true });
+  const settings = { ...options, inheritMaps: true, slashlessPointers: true };
+  if (!checks) {
+    return loadDocuments(spec, settings);
+  }
+
+  // Check local entries before reading external documents. OpenAPI 3.1 rejects
+  // the map's $ref as a component name, so check inherited entries after expansion.
+  const documents = await loadDocuments(spec, settings, {
+    ...checks,
+    document(at, isRoot) {
+      const local = localComponents(at);
+      checks.document(local, isRoot);
+    },
+  });
+
+  for (const [url, value] of documents.byUrl) {
+    if (value !== documents.sources.get(url)) {
+      checks.document({ url, pointer: '', value }, url === documents.rootUrl);
+    }
+  }
+  return documents;
+}
+
+function localComponents(at: Located): Located {
+  const { value } = at;
+  if (!isRecord(value) || !isRecord(value.components)) {
+    return at;
+  }
+
+  let components: Record<string, unknown> | undefined;
+  for (const name of Object.keys(fields.components)) {
+    const map = value.components[name];
+    if (!isReference(map)) {
+      continue;
+    }
+
+    const { $ref: _reference, ...local } = map;
+    components ??= { ...value.components };
+    components[name] = local;
+  }
+  if (!components) {
+    return at;
+  }
+  return { ...at, value: { ...value, components } };
 }
