@@ -276,7 +276,7 @@ describe('references to templated paths', () => {
     async ($ref) => {
       const spec = { ...root, paths: { '/pets': { $ref } } };
 
-      await expect(loadSource(spec, { baseUrl })).rejects.toMatchObject({
+      await expect(loadSource(spec, { documentUrl })).rejects.toMatchObject({
         code: 'invalid_document',
         pointer: '/paths/~1pets/$ref',
       });
@@ -297,13 +297,17 @@ describe('referenced files that declare a version', () => {
   it.each(['3.0.4', '3.1.1'])('accepts a %s fragment without info', async (openapi) => {
     const readDocument = readFragment(openapi, { type: 'integer' });
 
-    await expect(loadSource({ ...root, paths }, { baseUrl, readDocument })).resolves.toBeDefined();
+    await expect(
+      loadSource({ ...root, paths }, { documentUrl, readDocument }),
+    ).resolves.toBeDefined();
   });
 
   it.each(['3.0.4', '3.1.1'])('still checks the used parts of a %s fragment', async (openapi) => {
     const readDocument = readFragment(openapi, { type: 'number', minLength: 'invalid' });
 
-    await expect(loadSource({ ...root, paths }, { baseUrl, readDocument })).rejects.toMatchObject({
+    await expect(
+      loadSource({ ...root, paths }, { documentUrl, readDocument }),
+    ).rejects.toMatchObject({
       url: 'https://example.org/pets.yaml',
       pointer: '/paths/~1pets/get/parameters/0/schema/minLength',
     });
