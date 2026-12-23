@@ -24,4 +24,4 @@ const validator = await createValidator({
 });
 assert.equal(validator.match('GET', '/ping').kind, 'matched');
 
-console.log(`import: ok (Node ${process.version})`);
+console.log('import: ok');

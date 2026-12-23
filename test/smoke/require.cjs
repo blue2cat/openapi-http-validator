@@ -23,5 +23,5 @@ void pkg
   })
   .then((validator) => {
     assert.equal(validator.match('GET', '/ping').kind, 'matched');
-    console.log(`require: ok (Node ${process.version})`);
+    console.log('require: ok');
   });

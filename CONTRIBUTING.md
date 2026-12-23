@@ -128,6 +128,11 @@ Node 22.12+.
 | `pnpm docs:build`    | Build the documentation site; fails on dead links              |
 | `pnpm verify`        | All of the above, in CI order                                  |
 
+To run the Bun integration and package smoke tests, install Bun (CI uses
+1.5.0), then run `pnpm build` and `pnpm test:bun`. The suite uses the built
+package and opens temporary HTTP servers on the loopback interface.
+It runs separately from `pnpm verify`.
+
 The script is called `verify` because `pnpm ci` is pnpm's own clean-install
 command, not a script.
 
