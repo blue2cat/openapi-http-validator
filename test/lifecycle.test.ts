@@ -340,3 +340,46 @@ it('sends the declared JSON type when a handler omits Content-Type', async () =>
   expect(fetched.headers.get('content-type')).toBe(type);
   await expect(fetched.json()).resolves.toEqual({ name: 'Pip' });
 });
+
+it('validates plugin routes relative to the mount while preserving Express URLs', async () => {
+  const router = express.Router();
+  router.use(middleware({ apiSpec: spec, useRequestUrl: true, ignoreUndocumented: true }));
+  router.post('/pets/:id', (req, res) => {
+    const values: unknown = res.locals.openapi;
+    res.json({
+      originalUrl: req.originalUrl,
+      baseUrl: req.baseUrl,
+      url: req.url,
+      values,
+    });
+  });
+  router.get('/openapi.json', (_req, res) => {
+    res.json(spec);
+  });
+
+  const app = express();
+  app.use('/api/store', router);
+  app.use(fail);
+
+  const valid = await request(app)
+    .post('/api/store' + url)
+    .type(json)
+    .send(data)
+    .expect(200);
+  expect(valid.body).toMatchObject({
+    originalUrl: '/api/store' + url,
+    baseUrl: '/api/store',
+    url,
+    values: { path: { id: 2 }, query: { count: 3 } },
+  });
+
+  const invalid = await request(app)
+    .post('/api/store/pets/2?count=x')
+    .type(json)
+    .send(data)
+    .expect(400);
+  expect(invalid.body).toMatchObject({
+    issues: [{ in: 'query', path: '/count', code: 'type' }],
+  });
+  await request(app).get('/api/store/openapi.json').expect(200, spec);
+});

@@ -121,7 +121,7 @@ EOV accepts any body on an operation without a `requestBody`. The new validator 
 
 ## Check routes and references
 
-- Remove `useRequestUrl`. The validator uses `req.originalUrl`. If you mount `/pets` under `/api`, set `servers: [{ url: '/api' }]`. Paths outside all server prefixes skip validation.
+- Keep EOV’s `useRequestUrl: true` if your spec describes paths relative to a [mounted router](./express.md#mounted-routers). The default uses `req.originalUrl` and includes the mount prefix.
 - Match Express routing with `caseSensitivePaths` and `strictTrailingSlash`. Both default to `false`. Enable [`wildcardPaths`](../reference/options.md#routing) for catch-all routes.
 - Remove `$refParser`. Local references resolve relative to the spec file. For a spec object with relative references to other files, set [`documentUrl` and `readDocument`](../reference/options.md#external-references).
 - Express accepts a `$ref` on a whole component map and pointers like `#components/parameters/Limit`. For other adapters, reference each component separately and use `#/components/parameters/Limit`.

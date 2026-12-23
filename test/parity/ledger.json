@@ -1828,15 +1828,15 @@
   },
   "routing/express-use-request-url-passes-valid-request": {
     "core": "n/a",
-    "express4": "mismatch:status=404;issues=[path::not_found];route=undefined;body={}",
-    "express5": "mismatch:status=404;issues=[path::not_found];route=undefined;body={}",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/express-use-request-url-validates-rewritten-url": {
     "core": "n/a",
-    "express4": "mismatch:status=404;issues=[path::not_found]",
-    "express5": "mismatch:status=404;issues=[path::not_found]",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
