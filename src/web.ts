@@ -1,7 +1,12 @@
 import { bodyError, resolveParser, readBytes, resolveLimit } from './body.ts';
 import { parseCookies } from './core/http/cookies.ts';
 import { collectFields } from './core/http/fields.ts';
-import type { OpenApiDocument, RequestValues, ValidatorOptions } from './core/types.ts';
+import type {
+  HttpRequest,
+  OpenApiDocument,
+  RequestValues,
+  ValidatorOptions,
+} from './core/types.ts';
 import { compileExchange } from './core/validator.ts';
 import { errorResponse, validateResponse } from './web-response.ts';
 
@@ -31,39 +36,51 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
   const limit = resolveLimit(maxBodyBytes);
   const responseLimit = resolveLimit(maxResponseBytes, 'maxResponseBytes');
   const exchange = await compileExchange(spec, settings);
+
   return async function run(request, handler, { context, path, cache }) {
-    const url = new URL(request.url);
-    const input = {
-      method: request.method,
-      path: path ?? url.pathname,
-      query: url.search.slice(1),
-      headers: Object.fromEntries(request.headers),
-      cookies: parseCookies(request.headers.get('cookie')),
-    };
-    const readBody = async (type: string, charset?: string) => {
-      const encoding = request.headers.get('content-encoding');
-      const parse = resolveParser(type, charset, encoding);
-      const bytes = await readInput(request, limit, cache);
-      return parse(bytes);
-    };
-    const result = await exchange.validator.validateRequest(
-      input,
-      request.body ? { context, readBody } : { context },
-    );
+    const input = toHttpRequest(request, path);
+    const requestOptions = request.body
+      ? { context, readBody: createBodyReader(request, limit, cache) }
+      : { context };
+    const result = await exchange.validator.validateRequest(input, requestOptions);
     if (result.kind === 'invalid') {
       return errorResponse(result.error);
     }
-    const response = await handler(result.kind === 'valid' ? result.values : undefined);
+
+    const values = result.kind === 'valid' ? result.values : undefined;
+    const response = await handler(values);
     if (!settings.responses || result.kind === 'skipped') {
       return response;
     }
+
     const headers = collectFields(response.headers);
+    const hasBody = response.body !== null;
     const prepared = exchange.prepareResponse(
       result.operation,
       { status: response.status, headers },
-      response.body !== null,
+      hasBody,
     );
     return validateResponse(prepared, response, responseLimit);
+  };
+}
+
+function toHttpRequest(request: Request, path: string | undefined): HttpRequest {
+  const url = new URL(request.url);
+  return {
+    method: request.method,
+    path: path ?? url.pathname,
+    query: url.search.slice(1),
+    headers: Object.fromEntries(request.headers),
+    cookies: parseCookies(request.headers.get('cookie')),
+  };
+}
+
+function createBodyReader(request: Request, limit: number, cache: BodyCache | undefined) {
+  return async function readBody(type: string, charset?: string) {
+    const encoding = request.headers.get('content-encoding');
+    const parse = resolveParser(type, charset, encoding);
+    const bytes = await readInput(request, limit, cache);
+    return parse(bytes);
   };
 }
 

@@ -225,12 +225,20 @@ under test can reproduce the same bug on both sides of the assertion.
 
 ## Comments and formatting
 
-Explain a constraint, compatibility decision or non-obvious tradeoff.
-Remove comments that repeat the code. Use JSDoc for information readers
-need in IntelliSense and `//` for implementation details.
+Explain a constraint, compatibility decision or non-obvious tradeoff, such
+as the OpenAPI rule, EOV behavior or framework quirk that a line handles.
+Much of this code exists for reasons like these, and the code alone can't
+show them. Remove comments that repeat the code. Use JSDoc for information
+readers need in IntelliSense and `//` for implementation details.
 
-Group related statements and separate distinct steps with blank lines.
-Let oxfmt handle mechanical formatting. Run `pnpm verify` before committing.
+Separate a function's phases with blank lines, for example building the
+input, validating it and acting on the result. Put a blank line after a
+guard clause that returns, throws or continues, unless its block ends
+there. When a function body runs for more than about 15 lines without a
+break, look for a step to name and extract.
+
+Let oxfmt handle mechanical formatting. Run `pnpm verify` before
+committing.
 
 ## Review checklist
 
