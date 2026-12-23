@@ -128,10 +128,14 @@ Node 22.12+.
 | `pnpm docs:build`    | Build the documentation site; fails on dead links              |
 | `pnpm verify`        | All of the above, in CI order                                  |
 
-To run the Bun integration and package smoke tests, install Bun (CI uses
-1.5.0), then run `pnpm build` and `pnpm test:bun`. The suite uses the built
-package and opens temporary HTTP servers on the loopback interface.
-It runs separately from `pnpm verify`.
+Run `pnpm build` before the Bun or Deno integration and package smoke tests.
+Both suites use the built package and open temporary HTTP servers on the
+loopback interface. They run separately from `pnpm verify`.
+
+- Run `pnpm test:bun` with Bun (CI uses 1.5.0).
+- Run `pnpm test:deno` with Deno (CI uses 2.9.10).
+  The Deno test command uses `--unstable-sloppy-imports` so local package
+  self-references resolve `.mjs` imports to their `.d.mts` declarations.
 
 The script is called `verify` because `pnpm ci` is pnpm's own clean-install
 command, not a script.

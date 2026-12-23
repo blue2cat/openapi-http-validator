@@ -93,6 +93,7 @@
     "format:check": "oxfmt --check",
     "test": "vitest run",
     "test:bun": "bun test ./test/smoke/bun.test.mjs && bun test/smoke/require.cjs && bun test/smoke/import.mjs && bun test/smoke/dual.mjs",
+    "test:deno": "deno test --unstable-sloppy-imports --no-lock --allow-net=127.0.0.1 test/smoke/deno.test.mjs && deno run --no-lock --allow-read=dist test/smoke/require.cjs && deno run --no-lock test/smoke/import.mjs && deno run --no-lock --allow-read=dist test/smoke/dual.mjs",
     "test:watch": "vitest",
     "check:package": "publint --strict && attw --pack .",
     "check:old-ts": "node node_modules/typescript-5.0/bin/tsc -p test/smoke/ts",
