@@ -1,10 +1,5 @@
 import { parseCookies } from '../../../src/core/http/cookies.ts';
-import {
-  createValidator,
-  type HttpRequest,
-  type OpenApiDocument,
-  type ValidationIssue,
-} from '../../../src/index.ts';
+import { createValidator, type HttpRequest, type ValidationIssue } from '../../../src/index.ts';
 import type { Case, ExpectedIssue } from '../../cases/types.ts';
 import {
   deepFreeze,
@@ -12,13 +7,15 @@ import {
   loadDocument,
   lowerCaseKeys,
   type Outcome,
-  prop,
+  isDocument,
+  type StartupRejection,
   toWire,
   type WireRequest,
 } from '../helpers.ts';
+import { startupRejection } from './startup.ts';
 
 /** Runs a case on the core, with no HTTP. Deep-freezes specs, options and requests. */
-export async function runCore(c: Case): Promise<Outcome> {
+export async function runCore(c: Case): Promise<Outcome | StartupRejection> {
   const url = fixtureUrl(c.spec);
   const spec = deepFreeze(await loadDocument(url));
   if (!isDocument(spec)) throw new Error(`${c.spec} is not an OpenAPI document`);
@@ -27,7 +24,12 @@ export async function runCore(c: Case): Promise<Outcome> {
     baseUrl: url.href,
     readDocument: async (u: string) => deepFreeze(await loadDocument(u)),
   });
-  const validator = await createValidator(spec, options);
+  let validator;
+  try {
+    validator = await createValidator(spec, options);
+  } catch (error) {
+    return startupRejection(error, c);
+  }
 
   const wire = toWire(c.request);
   const queryStart = wire.url.indexOf('?');
@@ -84,10 +86,6 @@ export async function runCore(c: Case): Promise<Outcome> {
     return { status, headers: checkedHeaders, issues: [], validated, route, body: checked.body };
   }
   return { status, headers: lowerCaseKeys(headers), body, issues: [], validated, route };
-}
-
-function isDocument(value: unknown): value is OpenApiDocument {
-  return typeof prop(value, 'openapi') === 'string';
 }
 
 function toExpected({ in: location, path, code }: ValidationIssue): ExpectedIssue {

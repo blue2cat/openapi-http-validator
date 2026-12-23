@@ -1,4 +1,4 @@
-import type { Documents, loadDocuments } from './documents.ts';
+import type { loadDocuments } from './documents.ts';
 import { ValidationError } from './errors.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
@@ -7,7 +7,7 @@ import { compileResponses, type PreparedResponse } from './responses.ts';
 import { compileRouter } from './router.ts';
 import { checkSchema } from './schema/compiler.ts';
 import { compileSecurity, type CompileFallback } from './security.ts';
-import { loadSource } from './source.ts';
+import { loadSource, type Source } from './source.ts';
 import type {
   HttpResponse,
   Operation,
@@ -138,7 +138,7 @@ export async function compileExchange(
 }
 
 function prepareOperations(
-  documents: Documents,
+  documents: Source,
   options: ValidatorOptions,
   compileFallback?: CompileFallback,
 ) {

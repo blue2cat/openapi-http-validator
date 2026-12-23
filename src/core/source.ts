@@ -12,6 +12,7 @@ import {
   loadDocuments,
   type Located,
   type ReferenceContext,
+  type SchemaEntry,
   type SourceChecks,
   type Version,
 } from './documents.ts';
@@ -29,15 +30,69 @@ interface SourceOptions extends DocumentOptions {
   readonly validateSpec?: boolean;
 }
 
+export interface Source extends Documents {
+  readonly schemas: SchemaIndex;
+}
+
+type SchemaLocation = Pick<Located, 'url' | 'pointer'>;
+
+export interface SchemaIndex {
+  readonly lookup: (at: SchemaLocation) => Located | undefined;
+  readonly resolveTarget: (at: SchemaLocation) => Located | undefined;
+  readonly entryPosition: (at: SchemaLocation) => number | undefined;
+}
+
 export async function loadSource(
   spec: unknown,
   options: SourceOptions = {},
   load: typeof loadDocuments = loadDocuments,
-): Promise<Documents> {
+): Promise<Source> {
   const checks = createChecks(options.validateSpec ?? true);
   const documents = await load(spec, options, checks);
   const schemaEntries = documents.schemaEntries.map(normalizeSchema);
-  return { ...documents, schemaEntries };
+  const schemas = indexSchemas(schemaEntries, documents.schemaTargets);
+  return { ...documents, schemaEntries, schemas };
+}
+
+function indexSchemas(
+  entries: readonly SchemaEntry[],
+  targets: Documents['schemaTargets'],
+): SchemaIndex {
+  const locations = new Map<string, { schema: Located; position?: number }>();
+
+  // A reference can promote a nested schema to an entry point in either discovery order.
+  for (const [position, schema] of entries.entries()) {
+    locations.set(formatLocation(schema), { schema, position });
+  }
+  for (const entry of entries) {
+    indexChildren(entry);
+  }
+
+  function indexChildren(at: Located): void {
+    for (const schema of childSchemas(at)) {
+      const key = formatLocation(schema);
+      if (locations.has(key)) {
+        continue;
+      }
+      locations.set(key, { schema });
+      indexChildren(schema);
+    }
+  }
+
+  function lookup(at: SchemaLocation): Located | undefined {
+    return locations.get(formatLocation(at))?.schema;
+  }
+
+  function resolveTarget(at: SchemaLocation): Located | undefined {
+    const target = targets.get(formatLocation(at));
+    return target && lookup(target);
+  }
+
+  function entryPosition(at: SchemaLocation): number | undefined {
+    return locations.get(formatLocation(at))?.position;
+  }
+
+  return { lookup, resolveTarget, entryPosition };
 }
 
 type CompiledChecks = ReturnType<typeof compileChecks>;

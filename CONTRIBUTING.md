@@ -75,7 +75,17 @@ Use `differs` to explain intentional differences and give the upstream
 runners their own expectation.
 When adding cases or making previously failing cases pass, run
 `pnpm parity:update`, review the changes and commit `test/parity/ledger.json`.
-Investigate any new failures before submitting.
+
+The ledger records HTTP differences as `mismatch:` followed by the fields
+that differ and their observed values. A different mismatch or an unexpected
+pass fails the test. Use `startupError` on a case to check a specific
+`DocumentError` code during compilation. Other runner exceptions fail the
+suite. A runner outside a case's scope gets `n/a`. A runner that lacks a
+required feature gets `unsupported:` followed by the reason.
+
+The updater refuses incomplete results, oracle failures and regressions from
+`pass`. Investigate a regression first. For an intentional change, review
+and edit the affected ledger entry before rerunning the updater.
 
 ## Updating the documentation
 

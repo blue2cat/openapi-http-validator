@@ -3,13 +3,13 @@ import { _, type Ajv2020 } from 'ajv/dist/2020.js';
 import {
   child,
   childSchemas,
-  type Documents,
   formatLocation,
   isList,
   isRecord,
   type Located,
   type SchemaEntry,
 } from './documents.ts';
+import type { SchemaIndex } from './source.ts';
 
 type Access = 'readOnly' | 'writeOnly';
 
@@ -46,22 +46,10 @@ export function registerAccess(context: Ajv2020, keyword: Access): void {
 }
 
 export function compileAccess(
-  documents: Documents,
+  schemas: SchemaIndex,
   copies: readonly SchemaEntry[],
   forbidden: Access,
 ): void {
-  const schemas = new Map<string, Located>();
-  for (const entry of documents.schemaEntries) {
-    index(entry);
-  }
-
-  function index(at: Located): void {
-    schemas.set(formatLocation(at), at);
-    for (const nested of childSchemas(at)) {
-      index(nested);
-    }
-  }
-
   function isForbidden(at: Located, visited: Set<string>): boolean {
     const key = formatLocation(at);
     if (visited.has(key) || !isRecord(at.value)) {
@@ -71,12 +59,9 @@ export function compileAccess(
     if (at.value[forbidden] === true) {
       return true;
     }
-    const reference = documents.schemaTargets.get(key);
-    if (reference) {
-      const target = schemas.get(formatLocation(reference));
-      if (target && isForbidden(target, visited)) {
-        return true;
-      }
+    const target = schemas.resolveTarget(at);
+    if (target && isForbidden(target, visited)) {
+      return true;
     }
     const branches = child(at, 'allOf');
     if (isList(branches.value)) {
@@ -107,7 +92,7 @@ export function compileAccess(
     const excluded = new Set<string>();
     for (const name of Object.keys(properties.value)) {
       const property = child(properties, name);
-      const original = schemas.get(formatLocation(property));
+      const original = schemas.lookup(property);
       if (!original || !isRecord(property.value) || !isForbidden(original, new Set())) {
         continue;
       }

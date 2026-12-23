@@ -1,5 +1,4 @@
 import { createParameterCompiler } from './compile-parameter.ts';
-import type { Documents } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { normalizeHeaders } from './http/headers.ts';
 import { compileMedia } from './http/media.ts';
@@ -7,6 +6,7 @@ import type { Content, OperationDeclarations, Parameter } from './operations.ts'
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
 import { createCompiler } from './schema/compiler.ts';
 import { collectSchemaIssues } from './schema/issues.ts';
+import type { Source } from './source.ts';
 import type { HeaderValues, HttpResponse, ResponseResult, ValidatorOptions } from './types.ts';
 
 export type PreparedResponse =
@@ -31,13 +31,13 @@ interface ResponseCheck {
 }
 
 export function compileResponses(
-  documents: Documents,
+  documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => PrepareResponse {
   const settings = typeof options.responses === 'object' ? options.responses : {};
   const policy = {
     allErrors: settings.allErrors ?? false,
-    forbidden: 'writeOnly' as const,
+    access: { forbidden: 'writeOnly' as const, schemas: documents.schemas },
     formats: options.formats,
     validateFormats: options.validateFormats !== false,
     mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),

@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
 
-import { loadDocuments } from '../../src/core/documents.ts';
 import { compileOperations } from '../../src/core/operations.ts';
 import { compileRouter } from '../../src/core/router.ts';
+import { loadSource } from '../../src/core/source.ts';
 import type { ValidatorOptions } from '../../src/core/types.ts';
 
 const get = { responses: {} };
 async function router(paths: unknown, options: ValidatorOptions = {}, servers: unknown = []) {
-  const source = await loadDocuments({ openapi: '3.1.0', paths, servers });
+  const source = await loadSource({ openapi: '3.1.0', paths, servers }, { validateSpec: false });
   const operations = compileOperations(source, ({ operation }) => operation.path);
   return compileRouter(operations, options);
 }

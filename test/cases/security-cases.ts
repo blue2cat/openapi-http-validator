@@ -193,6 +193,7 @@ export const securityCases: readonly Case[] = [
   },
   {
     id: 'security.handler-throws',
+    unsupported: 'throwing-security-handler',
     from: 'security.handlers.spec.ts › security.handlers › should return 401 if apikey handler throws exception',
     spec: 'eov/resources/security.yaml',
     options: { security: { handlers: { ...unusedHandlers, ApiKeyAuth: reject } } },
@@ -233,6 +234,7 @@ export const securityCases: readonly Case[] = [
   },
   {
     id: 'security.handler-rejects',
+    unsupported: 'throwing-security-handler',
     from: 'security.handlers.spec.ts › security.handlers › should return 401 if apikey handler returns Promise reject with custom message',
     spec: 'eov/resources/security.yaml',
     options: {
@@ -356,6 +358,7 @@ export const securityCases: readonly Case[] = [
   },
   {
     id: 'security.missing-handler',
+    unsupported: 'missing-security-handler',
     from: 'security.handlers.spec.ts › security.handlers › should return 500 if security handlers are defined, but not for all securities',
     spec: 'eov/resources/security.yaml',
     options: { security: { handlers: {} } },
@@ -372,6 +375,7 @@ export const securityCases: readonly Case[] = [
   },
   {
     id: 'security.attempted-scheme',
+    unsupported: 'throwing-security-handler',
     from: 'security.handlers.spec.ts › security.handlers › should return error from attempted security scheme, not first defined scheme',
     spec: 'eov/resources/security.yaml',
     options: {

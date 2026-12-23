@@ -7,6 +7,7 @@ const from = (title: string): string => `path.params.spec.ts › path params ›
 export const pathParamCases: readonly Case[] = [
   {
     id: 'routing/path-param-percent-decoded',
+    web: true,
     from: from('should url decode path parameters (type level)'),
     spec,
     options,

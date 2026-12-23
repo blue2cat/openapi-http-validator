@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
 
-import { loadDocuments } from '../../src/core/documents.ts';
 import { compileOperations } from '../../src/core/operations.ts';
 import { loadSource } from '../../src/core/source.ts';
 
@@ -8,10 +7,13 @@ const info = { title: 'Pets', version: '1' };
 
 it('prepares each operation once and accepts only its own handles', async () => {
   const definition = { responses: { 200: { description: 'ok' } } };
-  const source = await loadDocuments({
-    openapi: '3.1.0',
-    paths: { '/a': { get: definition }, '/b': { get: definition } },
-  });
+  const source = await loadSource(
+    {
+      openapi: '3.1.0',
+      paths: { '/a': { get: definition }, '/b': { get: definition } },
+    },
+    { validateSpec: false },
+  );
   const validate = vi.fn<() => void>();
   const prepare = vi.fn<() => { validate: typeof validate }>(() => ({ validate }));
   const first = compileOperations(source, prepare);
@@ -124,15 +126,18 @@ it('preserves shared normalized schemas, media order and resolved response heade
 it('inherits root servers and security while respecting anonymous and empty overrides', async () => {
   const scheme = { type: 'http', scheme: 'bearer' };
   const servers = [{ url: '/api' }];
-  const source = await loadDocuments({
-    openapi: '3.1.0',
-    servers,
-    components: {
-      securitySchemes: { key: { $ref: '#/components/securitySchemes/token' }, token: scheme },
+  const source = await loadSource(
+    {
+      openapi: '3.1.0',
+      servers,
+      components: {
+        securitySchemes: { key: { $ref: '#/components/securitySchemes/token' }, token: scheme },
+      },
+      security: [{ key: ['read'] }, {}],
+      paths: { '/pets': { get: {}, post: { security: [] } } },
     },
-    security: [{ key: ['read'] }, {}],
-    paths: { '/pets': { get: {}, post: { security: [] } } },
-  });
+    { validateSpec: false },
+  );
   const operations = compileOperations(source, () => undefined);
   const [get, post] = operations.entries;
 
@@ -148,10 +153,13 @@ it('inherits root servers and security while respecting anonymous and empty over
 });
 
 it('reports a missing scheme at the requirement that names it', async () => {
-  const source = await loadDocuments({
-    openapi: '3.1.0',
-    paths: { '/pets': { get: { security: [{ unknown: [] }] } } },
-  });
+  const source = await loadSource(
+    {
+      openapi: '3.1.0',
+      paths: { '/pets': { get: { security: [{ unknown: [] }] } } },
+    },
+    { validateSpec: false },
+  );
 
   expect(() => compileOperations(source, () => undefined)).toThrow(
     expect.objectContaining({
@@ -162,10 +170,13 @@ it('reports a missing scheme at the requirement that names it', async () => {
 });
 
 it('reports a document value that cannot be copied as a document error', async () => {
-  const source = await loadDocuments({
-    openapi: '3.1.0',
-    paths: { '/pets': { get: { 'x-handler': () => 'pets', responses: {} } } },
-  });
+  const source = await loadSource(
+    {
+      openapi: '3.1.0',
+      paths: { '/pets': { get: { 'x-handler': () => 'pets', responses: {} } } },
+    },
+    { validateSpec: false },
+  );
 
   expect(() => compileOperations(source, () => undefined)).toThrow(
     expect.objectContaining({ code: 'invalid_document', url: source.rootUrl }),
