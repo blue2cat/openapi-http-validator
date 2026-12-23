@@ -24,7 +24,7 @@ export type OpenApiDocument = OpenApiDocumentFields | { readonly openapi: string
 
 export interface ValidatorOptions {
   /** URL of the document itself. Relative external `$ref`s resolve against it. */
-  readonly baseUrl?: string;
+  readonly documentUrl?: string;
   /**
    * Loads and parses a document that an external `$ref` points to. Called at
    * most once per URL. Without it, an external `$ref` is an error.
@@ -56,14 +56,14 @@ export interface ValidatorOptions {
   readonly wildcardPaths?: boolean;
 
   /** Validate parameters and body. Routing and security remain independent. Default `true`. */
-  readonly requests?: boolean | RequestOptions;
+  readonly validateRequests?: boolean | RequestOptions;
   /** Prepare response validation. Default `false`. */
-  readonly responses?: boolean | ResponseOptions;
+  readonly validateResponses?: boolean | ResponseOptions;
   /** Default `true` checks credential presence only. Supply handlers to authenticate. */
-  readonly security?: boolean | SecurityOptions;
+  readonly validateSecurity?: boolean | SecurityOptions;
 
   /** Custom formats by name. They can replace built-in ones. */
-  readonly formats?: Readonly<Record<string, FormatCheck>>;
+  readonly customFormats?: Readonly<Record<string, FormatCheck>>;
   /**
    * Check `format` keywords. `'fast'` (or `true`) uses simpler checks for
    * formats such as `date-time`; `'full'` follows their specs exactly.
@@ -85,21 +85,21 @@ export interface RequestOptions {
    */
   readonly coerceBody?: boolean | 'array';
   /** Remove disallowed properties instead of rejecting the request. See {@link RemoveAdditional}. */
-  readonly removeAdditional?: RemoveAdditional;
+  readonly removeAdditionalProperties?: RemoveAdditional;
   /**
    * Report every issue, not just the first. Default `false`. Costly on large
    * invalid inputs, so avoid it for untrusted traffic.
    */
-  readonly allErrors?: boolean;
+  readonly collectAllIssues?: boolean;
 }
 
 export interface ResponseOptions {
   /** As {@link RequestOptions.coerceBody}, for response bodies. Default `false`. */
   readonly coerceBody?: boolean | 'array';
-  /** As {@link RequestOptions.removeAdditional}, for response bodies. */
-  readonly removeAdditional?: RemoveAdditional;
+  /** As {@link RequestOptions.removeAdditionalProperties}, for response bodies. */
+  readonly removeAdditionalProperties?: RemoveAdditional;
   /** Collect issues across response headers and body. Default `false`. */
-  readonly allErrors?: boolean;
+  readonly collectAllIssues?: boolean;
 }
 
 /**
@@ -271,7 +271,7 @@ export interface Validator {
    * Checks a response to an operation from `match` or `validateRequest`.
    * Without `Content-Type`, a present body requires a single concrete declaration.
    * Throws if the validator was created
-   * without `responses` or the operation belongs to another validator.
+   * without `validateResponses` or the operation belongs to another validator.
    */
   validateResponse(
     operation: Operation,

@@ -27,7 +27,7 @@ async function compile(schema: object, options: ValidatorOptions = {}) {
         },
       },
     },
-    { responses: true, ...options },
+    { validateResponses: true, ...options },
   );
 
   return async function check(direction: Direction, body: unknown) {
@@ -59,7 +59,7 @@ it.each(formatCases)(
   'applies validateFormats $validateFormats to a $direction',
   async ({ direction, validateFormats, invalidDate, custom }) => {
     const properties = { date: { format: 'date' }, code: { format: 'code' } };
-    const check = await compile({ properties }, { validateFormats, formats: { code: /^c/ } });
+    const check = await compile({ properties }, { validateFormats, customFormats: { code: /^c/ } });
     const date = { date: '2026-02-31' };
     const code = { code: 'x' };
 
@@ -90,8 +90,14 @@ it('forbids the annotation that belongs to the other direction', async () => {
 });
 
 it.each([
-  { enabled: 'request', options: { requests: { coerceBody: true, removeAdditional: true } } },
-  { enabled: 'response', options: { responses: { coerceBody: true, removeAdditional: true } } },
+  {
+    enabled: 'request',
+    options: { validateRequests: { coerceBody: true, removeAdditionalProperties: true } },
+  },
+  {
+    enabled: 'response',
+    options: { validateResponses: { coerceBody: true, removeAdditionalProperties: true } },
+  },
 ] as const)('transforms only the $enabled when only it is set', async ({ enabled, options }) => {
   const properties = { count: { type: 'integer' } };
   const check = await compile({ type: 'object', properties, additionalProperties: false }, options);
@@ -109,14 +115,25 @@ it.each([
 });
 
 it.each([
-  { requestErrors: 2, responseErrors: 1, options: { requests: { allErrors: true } } },
-  { requestErrors: 1, responseErrors: 2, options: { responses: { allErrors: true } } },
-])('reads allErrors from its own direction', async ({ requestErrors, responseErrors, options }) => {
-  const check = await compile({ type: 'object', required: ['a', 'b'] }, options);
+  {
+    requestErrors: 2,
+    responseErrors: 1,
+    options: { validateRequests: { collectAllIssues: true } },
+  },
+  {
+    requestErrors: 1,
+    responseErrors: 2,
+    options: { validateResponses: { collectAllIssues: true } },
+  },
+])(
+  'reads collectAllIssues from its own direction',
+  async ({ requestErrors, responseErrors, options }) => {
+    const check = await compile({ type: 'object', required: ['a', 'b'] }, options);
 
-  expect(await check('request', {})).toHaveLength(requestErrors);
-  expect(await check('response', {})).toHaveLength(responseErrors);
-});
+    expect(await check('request', {})).toHaveLength(requestErrors);
+    expect(await check('response', {})).toHaveLength(responseErrors);
+  },
+);
 
 it('converts plain parameters without converting JSON parameters or bodies', async () => {
   const schema = { type: 'integer' };

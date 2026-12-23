@@ -56,7 +56,7 @@ Set a size limit wherever you read the body.
 
 ## Responses
 
-Enable `responses: true` to check status, headers and body, including
+Enable `validateResponses: true` to check status, headers and body, including
 application error responses. A validation failure produces a 500 error.
 
 1. The validator looks for an exact status, then a range such as `2XX`,

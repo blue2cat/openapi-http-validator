@@ -32,7 +32,7 @@ and returns a boolean or a promise of one.
 
 ```js
 const options = {
-  security: {
+  validateSecurity: {
     handlers: {
       token({ request, scopes }) {
         const header = request.headers?.authorization;
@@ -74,5 +74,5 @@ API keys can come from a header, query parameter or cookie. HTTP Basic uses
 the Basic prefix. HTTP bearer, OAuth 2 and OpenID Connect use the Bearer
 prefix. Both prefixes require a token in the Authorization header.
 
-Setting the validator option `security: false` disables these checks.
-Setting `requests: false` leaves them enabled.
+Setting the validator option `validateSecurity: false` disables these checks.
+Setting `validateRequests: false` leaves them enabled.

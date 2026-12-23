@@ -5,7 +5,7 @@ const documents: readonly Case[] = [
     id: 'documents.immutable-input',
     from: '535.spec.ts › #535 - calling `middleware()` multiple times › does not mutate the API specification',
     spec: 'eov/inline/535.yaml',
-    options: { requests: true },
+    options: { validateRequests: true },
     request: { method: 'GET', url: '/ping/GNU%20Sir%20Terry' },
     expect: { status: 200, validated: { path: { value: 'GNU Sir Terry' } } },
     express: { objectSpec: true },
@@ -15,7 +15,7 @@ const documents: readonly Case[] = [
     id: 'documents.multi-response-v1',
     from: '881.spec.ts › multi-spec › create campaign should return 200',
     spec: 'eov/api.v2.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: { method: 'GET', url: '/v1/pets' },
     expect: {
       status: 400,
@@ -27,7 +27,7 @@ const documents: readonly Case[] = [
     express: {
       gateway: {
         spec: 'eov/api.v1.yaml',
-        options: { requests: { allErrors: true }, responses: true },
+        options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
         urlPrefix: '',
       },
     },
@@ -37,13 +37,13 @@ const documents: readonly Case[] = [
     id: 'documents.multi-response-v2',
     from: '881.spec.ts › multi-spec › create campaign should return 200 (2)',
     spec: 'eov/api.v2.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: { method: 'GET', url: '/v2/pets' },
     expect: { status: 400, issues: [{ in: 'query', path: '/pet_type', code: 'required' }] },
     express: {
       gateway: {
         spec: 'eov/api.v1.yaml',
-        options: { requests: { allErrors: true }, responses: true },
+        options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
         urlPrefix: '',
       },
     },
@@ -107,7 +107,7 @@ const documents: readonly Case[] = [
     id: 'documents.multi-v1',
     from: 'multi.spec.spec.ts › multi-spec › create campaign should return 200',
     spec: 'eov/api.v2.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v1/pets' },
     expect: {
       status: 400,
@@ -119,7 +119,7 @@ const documents: readonly Case[] = [
     express: {
       gateway: {
         spec: 'eov/api.v1.yaml',
-        options: { requests: { allErrors: true }, responses: false },
+        options: { validateRequests: { collectAllIssues: true }, validateResponses: false },
         urlPrefix: '',
       },
     },
@@ -129,13 +129,13 @@ const documents: readonly Case[] = [
     id: 'documents.multi-v2',
     from: 'multi.spec.spec.ts › multi-spec › create campaign should return 200 (2)',
     spec: 'eov/api.v2.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v2/pets' },
     expect: { status: 400, issues: [{ in: 'query', path: '/pet_type', code: 'required' }] },
     express: {
       gateway: {
         spec: 'eov/api.v1.yaml',
-        options: { requests: { allErrors: true }, responses: false },
+        options: { validateRequests: { collectAllIssues: true }, validateResponses: false },
         urlPrefix: '',
       },
     },
@@ -145,7 +145,7 @@ const documents: readonly Case[] = [
     id: 'documents.no-components',
     from: 'no.components.spec.ts › no components › should pass if /components is not present',
     spec: 'eov/inline/no.components.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'GET', url: '/v1/ping' },
     expect: { status: 200, body: { success: true } },
     respond: { body: { success: true } },
@@ -154,7 +154,7 @@ const documents: readonly Case[] = [
     id: 'documents.path-items',
     from: 'openapi_3.1/components_path_items.spec.ts › component path item support - OpenAPI 3.1 › should support path item on components',
     spec: 'eov/openapi_3.1/resources/components_path_items.yaml',
-    options: { requests: true, responses: true },
+    options: { validateRequests: true, validateResponses: true },
     request: { method: 'GET', url: '/v1/entity' },
     expect: {
       status: 500,
@@ -170,7 +170,7 @@ const documents: readonly Case[] = [
     id: 'documents.components-only',
     from: 'openapi_3.1/components.spec.ts › components support - OpenAPI 3.1 › should support an API that only has components defined, but provides no routes',
     spec: 'eov/openapi_3.1/resources/components.yaml',
-    options: { requests: true },
+    options: { validateRequests: true },
     request: { method: 'GET', url: '/v1/components' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
   },
@@ -178,7 +178,7 @@ const documents: readonly Case[] = [
     id: 'documents.info-summary',
     from: 'openapi_3.1/info_summary.spec.ts › summary support - OpenAPI 3.1 › should support an API that has an info with a summary defined',
     spec: 'eov/openapi_3.1/resources/info_summary.yaml',
-    options: { requests: true },
+    options: { validateRequests: true },
     request: { method: 'GET', url: '/v1/webhook' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
   },
@@ -186,7 +186,7 @@ const documents: readonly Case[] = [
     id: 'documents.license-identifier',
     from: 'openapi_3.1/license_identifier.spec.ts › identifier support - OpenAPI 3.1 › should support an API that has an info with a summary defined',
     spec: 'eov/openapi_3.1/resources/license_identifier.yaml',
-    options: { requests: true },
+    options: { validateRequests: true },
     request: { method: 'GET', url: '/v1/webhook' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
   },
@@ -194,7 +194,7 @@ const documents: readonly Case[] = [
     id: 'documents.no-responses',
     from: 'openapi_3.1/path_no_response.spec.ts › operation object without response - OpenAPI 3.1 › should support endpoint with defined operation object without response',
     spec: 'eov/openapi_3.1/resources/path_no_response.yaml',
-    options: { requests: true, responses: true },
+    options: { validateRequests: true, validateResponses: true },
     request: { method: 'GET', url: '/v1' },
     expect: { status: 500, issues: [{ in: 'response', path: '', code: 'no_response_schema' }] },
     differs: {
@@ -206,7 +206,7 @@ const documents: readonly Case[] = [
     id: 'documents.webhooks-only',
     from: 'openapi_3.1/webhook.spec.ts › webhook support - OpenAPI 3.1 › should support an API that only has webhooks defined, but provides no routes',
     spec: 'eov/openapi_3.1/resources/webhook.yaml',
-    options: { requests: true },
+    options: { validateRequests: true },
     request: { method: 'GET', url: '/v1/webhook' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
   },
@@ -226,7 +226,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.missing-query',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should throw 400 on missing required query parameter',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { headers: { accept: 'application/json' }, method: 'GET', url: '/v1/pets' },
     expect: {
       status: 400,
@@ -239,7 +239,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.valid-query',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should respond with json on proper get call',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -250,7 +250,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.unknown-query',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 400 with unknown query parameter',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -264,7 +264,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.query-range',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 400 when improper range specified',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -275,7 +275,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.unencoded-json',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 400 when non-urlencoded JSON in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -289,7 +289,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.encoded-json',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 200 when JSON in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -303,7 +303,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.invalid-json',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 400 when improper JSON in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -314,7 +314,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.reserved-array',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 200 when comma separated array in query param - no allow reserved (default)',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -347,7 +347,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.comma-array',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 200 when comma separated array in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -365,7 +365,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.exploded-comma',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 400 when comma separated array in query param is not url encoded and explode is set to true',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -376,7 +376,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.separated-array',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 200 when separated array in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -394,7 +394,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.invalid-separated-array',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 400 when improper separated array in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -409,7 +409,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.exploded-array',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 200 when array explode in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -423,7 +423,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.invalid-exploded-array',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets › should return 400 when improper array explode in query param',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { accept: 'application/json' },
       method: 'GET',
@@ -434,42 +434,42 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.missing-body',
     from: 'openapi.spec.ts › express-openapi-validator › POST /pets › should return 400 if required body is missing',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { headers: { 'content-type': 'application/json' }, method: 'POST', url: '/v1/pets' },
     expect: { status: 400, issues: [{ in: 'body', path: '/name', code: 'required' }] },
   },
   {
     id: 'documents.missing-name',
     from: 'openapi.spec.ts › express-openapi-validator › POST /pets › should return 400 if required "name" property is missing',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/pets', json: {} },
     expect: { status: 400, issues: [{ in: 'body', path: '/name', code: 'required' }] },
   },
   {
     id: 'documents.valid-post',
     from: 'openapi.spec.ts › express-openapi-validator › POST /pets › should return 200 when post props are met',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/pets', json: { name: 'test' } },
     expect: { status: 200, validated: { body: { name: 'test' } } },
   },
   {
     id: 'documents.outside-base-path',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should not validate a route defined in express, but not under an openapi basepath',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/not_under_an_openapi_basepath' },
     expect: { status: 200 },
   },
   {
     id: 'documents.missing-handler-invalid',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should return 400 if route is defined in openapi but not express and is called with invalid parameters',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v1/route_not_defined_within_express' },
     expect: { status: 400, issues: [{ in: 'query', path: '/name', code: 'required' }] },
   },
   {
     id: 'documents.missing-handler-valid',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should return 404 if route is defined in swagger but not express',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v1/route_not_defined_within_express?name=test' },
     expect: { status: 404, validated: { query: { name: 'test' } } },
     express: { fallThrough: true },
@@ -478,28 +478,28 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.undocumented-router',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should throw 404 on a route defined in express, but not documented in the openapi spec',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { headers: { accept: 'application/json' }, method: 'GET', url: '/v1/router_1/10' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
   },
   {
     id: 'documents.missing-handler-method',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should return 405 if route is defined in swagger but not express and the method is invalid',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/route_not_defined_within_express' },
     expect: { status: 405, issues: [{ in: 'method', path: '', code: 'method_not_allowed' }] },
   },
   {
     id: 'documents.unknown-route',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should return 404 for route not defined in openapi or express',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/unknown_route', json: { name: 'test' } },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
   },
   {
     id: 'documents.undocumented-handler',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should return 404 for a route defined in express, but not documented in openapi',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       method: 'POST',
       url: '/v1/route_defined_in_express_not_openapi',
@@ -510,7 +510,7 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.unsupported-type',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should return 415 when media type is not supported',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { 'content-type': 'application/xml' },
       method: 'POST',
@@ -525,35 +525,35 @@ const petStore: readonly Omit<Case, 'spec'>[] = [
   {
     id: 'documents.wrong-method',
     from: 'openapi.spec.ts › express-openapi-validator › when a route defined either in express or openapi, but not both › should return 405 when method is not allows',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'PATCH', url: '/v1/pets', json: { name: 'test' } },
     expect: { status: 405, issues: [{ in: 'method', path: '', code: 'method_not_allowed' }] },
   },
   {
     id: 'documents.invalid-path-id',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets/:id › should return 400 when path param should be int, but instead is string',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v1/pets/my_id' },
     expect: { status: 400, issues: [{ in: 'path', path: '/id', code: 'type' }] },
   },
   {
     id: 'documents.invalid-enum',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets/:id › should return 400 an invalid enum value is given',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v1/pets?limit=10&test=one&testArrayNoExplode=unknown_value' },
     expect: { status: 400, issues: [{ in: 'query', path: '/testArrayNoExplode/0', code: 'enum' }] },
   },
   {
     id: 'documents.multiple-path-parameters',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets/:id › should handle multiple path params with coereion',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v1/pets/10/attributes/12' },
     expect: { status: 200, validated: { path: { id: 10, attribute_id: 12 } } },
   },
   {
     id: 'documents.numeric-id',
     from: 'openapi.spec.ts › express-openapi-validator › GET ${basePath}/pets/:id › should return 200 and get the id from the response',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/v1/pets/10' },
     expect: { status: 200, validated: { path: { id: 10 } } },
   },

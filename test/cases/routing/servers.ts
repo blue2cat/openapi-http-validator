@@ -54,7 +54,7 @@ export const serverCases: readonly Case[] = [
     id: 'routing/no-servers-means-root-base-path',
     from: 'empty.servers.spec.ts › empty servers › should throw 400 if servers are empty and request is malformed',
     spec: 'eov/resources/empty.servers.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'GET', url: '/pets' },
     expect: {
       status: 400,
@@ -69,7 +69,7 @@ export const serverCases: readonly Case[] = [
     startupError: 'invalid_document',
     from: 'openapi_3.1/server_variable.spec.ts › server variable - OpenAPI 3.1 › returns 500 when server variable has no default property',
     spec: 'eov/openapi_3.1/resources/server_variable_no_default.yaml',
-    options: { requests: true, responses: true },
+    options: { validateRequests: true, validateResponses: true },
     request: { method: 'GET', url: '/v1' },
     expect: { status: 500 },
   },

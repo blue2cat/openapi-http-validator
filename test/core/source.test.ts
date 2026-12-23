@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadSource } from '../../src/core/documents/source.ts';
 import { deepFreeze } from '../parity/helpers.ts';
 
-const baseUrl = 'https://example.org/api.yaml';
+const documentUrl = 'https://example.org/api.yaml';
 const info = { title: 'API', version: '1' };
 const root = { openapi: '3.1.0', info, paths: {} };
 const draft = 'https://json-schema.org/draft/2020-12/schema';
@@ -22,9 +22,9 @@ it('resolves escaped references to normalized entries and keeps other children n
     },
     '3.0.3',
   );
-  const source = await loadSource(spec, { baseUrl });
-  const alias = { url: baseUrl, pointer: '/components/schemas/Unused/properties/alias' };
-  const target = { url: baseUrl, pointer: '/components/schemas/Unused/properties/a~1b~0' };
+  const source = await loadSource(spec, { documentUrl });
+  const alias = { url: documentUrl, pointer: '/components/schemas/Unused/properties/alias' };
+  const target = { url: documentUrl, pointer: '/components/schemas/Unused/properties/a~1b~0' };
 
   const resolved = source.schemas.resolveTarget(alias);
   const position = source.schemas.entryPosition(target);
@@ -41,18 +41,18 @@ describe('source validation', () => {
   it.each(['3.0.4', '3.1.1'])('accepts a %s document without changing it', async (openapi) => {
     const spec = withSchema({ type: 'string', example: { $schema: 'literal' } }, openapi);
 
-    const documents = await loadSource(spec, { baseUrl });
+    const documents = await loadSource(spec, { documentUrl });
 
-    expect(documents.sources.get(baseUrl)).toBe(spec);
+    expect(documents.sources.get(documentUrl)).toBe(spec);
   });
 
   it('checks 3.0 bounds before a conversion could make them valid', async () => {
     const schema = { type: 'integer', exclusiveMinimum: 3 };
     const spec = withSchema(schema, '3.0.3');
 
-    await expect(loadSource(spec, { baseUrl })).rejects.toMatchObject({
+    await expect(loadSource(spec, { documentUrl })).rejects.toMatchObject({
       code: 'invalid_document',
-      url: baseUrl,
+      url: documentUrl,
       pointer: '/components/schemas/Unused/exclusiveMinimum',
     });
   });
@@ -115,9 +115,9 @@ describe('source validation', () => {
       pointer: '/components/schemas/Unused/items/$schema',
     },
   ])('rejects $pointer even without optional checks', async ({ spec, code, pointer }) => {
-    await expect(loadSource(spec, { baseUrl, validateSpec: false })).rejects.toMatchObject({
+    await expect(loadSource(spec, { documentUrl, validateSpec: false })).rejects.toMatchObject({
       code,
-      url: baseUrl,
+      url: documentUrl,
       pointer,
     });
   });
@@ -141,7 +141,7 @@ describe('source validation', () => {
   it('reports the original document before loading external references', async () => {
     const spec = { openapi: '3.1.0', components: { schemas: { A: { $ref: 'missing.yaml' } } } };
 
-    await expect(loadSource(spec, { baseUrl })).rejects.toMatchObject({
+    await expect(loadSource(spec, { documentUrl })).rejects.toMatchObject({
       code: 'invalid_document',
       pointer: '/info',
     });
@@ -155,11 +155,11 @@ describe('source validation', () => {
       const parameter = { name: 'id', in: 'query', schema: { type: 'integer' } };
       const readDocument = async () => ({ Id: parameter, unrelated: 123 });
 
-      await expect(loadSource(spec, { baseUrl, readDocument })).resolves.toBeDefined();
+      await expect(loadSource(spec, { documentUrl, readDocument })).resolves.toBeDefined();
 
       const invalid = async () => ({ Id: { ...parameter, name: 42 } });
 
-      await expect(loadSource(spec, { baseUrl, readDocument: invalid })).rejects.toMatchObject({
+      await expect(loadSource(spec, { documentUrl, readDocument: invalid })).rejects.toMatchObject({
         code: 'invalid_document',
         url: 'https://example.org/params.yaml',
         pointer: '/Id/name',
@@ -176,7 +176,7 @@ describe('source validation', () => {
       components: { schemas },
     });
 
-    await expect(loadSource(spec, { baseUrl, readDocument })).rejects.toMatchObject({
+    await expect(loadSource(spec, { documentUrl, readDocument })).rejects.toMatchObject({
       code: 'invalid_schema',
       url: 'https://example.org/api-2.yaml',
       pointer: '/components/schemas/Unused/type',
@@ -189,7 +189,7 @@ describe('source validation', () => {
     const readDocument = () => Promise.reject(cause);
 
     await expect(
-      loadSource(spec, { baseUrl, readDocument, validateSpec: false }),
+      loadSource(spec, { documentUrl, readDocument, validateSpec: false }),
     ).rejects.toMatchObject({
       code: 'read_failed',
       url: 'https://example.org/missing.yaml',
@@ -203,7 +203,7 @@ describe('source validation', () => {
     const invalid = { type: 'unknown' };
     const readDocument = async () => invalid;
 
-    await expect(loadSource(spec, { baseUrl, readDocument })).rejects.toMatchObject({
+    await expect(loadSource(spec, { documentUrl, readDocument })).rejects.toMatchObject({
       code: 'invalid_schema',
       url: 'https://example.org/model.yaml',
       pointer: '/type',
@@ -216,14 +216,14 @@ describe('source validation', () => {
     const readDocument = async () => spec.components.schemas;
 
     const documents = await loadSource(original, {
-      baseUrl,
+      documentUrl,
       readDocument,
       inheritMaps: true,
       validateSpec: false,
     });
 
-    expect(documents.sources.get(baseUrl)).toBe(original);
-    expect(documents.byUrl.get(baseUrl)).not.toBe(original);
+    expect(documents.sources.get(documentUrl)).toBe(original);
+    expect(documents.byUrl.get(documentUrl)).not.toBe(original);
   });
 });
 

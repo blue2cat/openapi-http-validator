@@ -33,7 +33,7 @@ it('requires all credentials in a group before invoking any handler', async () =
   const session = vi.fn<SecurityHandler>(() => true);
   const basic = vi.fn<SecurityHandler>(() => true);
   const handlers = { basic, session, key: () => true, token: () => true };
-  const validator = await createValidator(spec, { security: { handlers } });
+  const validator = await createValidator(spec, { validateSecurity: { handlers } });
 
   const partial = await validator.validateRequest({ ...input, cookies: credentials.cookies });
   const alternative = await validator.validateRequest({
@@ -96,7 +96,7 @@ it.each(['api/key~=', 'api/key~=%20', 'api/key~=one&api/key~=two'])(
 it('keeps a handler denial ahead of missing alternatives and accepts another successful scheme', async () => {
   const key = vi.fn<SecurityHandler>().mockRejectedValue({ status: 403 });
   const handlers = { basic: () => true, session: () => true, key, token: () => false };
-  const validator = await createValidator(spec, { security: { handlers } });
+  const validator = await createValidator(spec, { validateSecurity: { handlers } });
   const denied = await validator.validateRequest({
     ...input,
     ...credentials,
@@ -117,7 +117,9 @@ it('keeps a handler denial ahead of missing alternatives and accepts another suc
 
 it('requires handler coverage for every alternative at startup', async () => {
   const handlers = { basic: () => true, session: () => true, token: () => true };
-  await expect(createValidator(spec, { security: { handlers } })).rejects.toThrow(TypeError);
+  await expect(createValidator(spec, { validateSecurity: { handlers } })).rejects.toThrow(
+    TypeError,
+  );
 });
 
 it.each([
@@ -142,7 +144,7 @@ it.each([
       .fn<SecurityHandler>()
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(failure);
-    const validator = await createValidator(secured, { security: { handlers: { auth } } });
+    const validator = await createValidator(secured, { validateSecurity: { handlers: { auth } } });
     const context = {};
     const authenticated = { ...input, headers: { authorization: 'Bearer abc' } };
     const missing = await validator.validateRequest(input);
@@ -224,7 +226,7 @@ it('gives handlers only the documented input fields', async () => {
     return true;
   }
   const handlers = { basic: accept, session: accept, key: accept, token: accept };
-  const validator = await createValidator(spec, { security: { handlers } });
+  const validator = await createValidator(spec, { validateSecurity: { handlers } });
 
   await validator.validateRequest({ ...input, ...credentials });
 

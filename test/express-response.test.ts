@@ -27,7 +27,7 @@ const apiSpec = {
   info: { title: 'Responses', version: '1' },
   paths: { '/': { get: { responses }, head: { responses } } },
 };
-const options = { coerceBody: true, removeAdditional: true };
+const options = { coerceBody: true, removeAdditionalProperties: true };
 type Response = express.Response | express4.Response;
 
 function fail(error: ValidationError, _request: unknown, response: Response, _next: unknown) {
@@ -40,16 +40,16 @@ it('rejects an asynchronous response error handler at startup', () => {
     await ready;
   };
 
-  const settings = { apiSpec, responses: { onError } };
+  const settings = { apiSpec, validateResponses: { onError } };
   expect(() => middleware(settings)).toThrow(TypeError);
 });
 
 describe.each([4, 5])('Express %i', (version) => {
   function serve(
     send: (response: Response) => void,
-    settings: ExpressOptions['responses'] = options,
+    settings: ExpressOptions['validateResponses'] = options,
   ) {
-    const check = middleware({ apiSpec, responses: settings });
+    const check = middleware({ apiSpec, validateResponses: settings });
     return createClient([check], send);
   }
 
@@ -267,8 +267,8 @@ describe.each([4, 5])('Express %i', (version) => {
 
   it('runs stacked checks once and bypasses both for error responses', async () => {
     const onError = vi.fn<() => void>();
-    const first = middleware({ apiSpec, responses: { onError } });
-    const second = middleware({ apiSpec, responses: true });
+    const first = middleware({ apiSpec, validateResponses: { onError } });
+    const second = middleware({ apiSpec, validateResponses: true });
     const client = createClient([first, second], (response) => response.json({}));
 
     const result = await client.get('/').expect(500);
@@ -281,7 +281,7 @@ describe.each([4, 5])('Express %i', (version) => {
 
   it('bypasses pending response checks for a later request validation error', async () => {
     const onError = vi.fn<() => void>();
-    const first = middleware({ apiSpec, responses: { onError } });
+    const first = middleware({ apiSpec, validateResponses: { onError } });
     const paths = { '/': { post: { responses } } };
     const second = middleware({ apiSpec: { ...apiSpec, paths } });
     const client = createClient([first, second], (response) => response.end());

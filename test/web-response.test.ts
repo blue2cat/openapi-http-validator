@@ -77,7 +77,7 @@ describe.each([
   { adapter: 'Fetch', create: fetchHandler },
   { adapter: 'Hono', create: honoHandler },
 ])('$adapter responses', ({ create }) => {
-  const options = { responses: { coerceBody: true, removeAdditional: true } };
+  const options = { validateResponses: { coerceBody: true, removeAdditionalProperties: true } };
 
   it('sends transformed JSON with the declared type and both cookies', async () => {
     const send = await create(options);
@@ -176,7 +176,11 @@ describe.each([
   });
 
   it('checks text and counts UTF-8 bytes independently from the request limit', async () => {
-    const send = await create({ responses: true, maxResponseBytes: 5, maxBodyBytes: 0 });
+    const send = await create({
+      validateResponses: true,
+      maxResponseBodyBytes: 5,
+      maxRequestBodyBytes: 0,
+    });
     const response = await send(new Response('café', { status: 201 }));
 
     expect(response.status).toBe(201);
@@ -187,7 +191,7 @@ describe.each([
   });
 
   it('cancels an oversized stream even when Content-Length understates the size', async () => {
-    const send = await create({ responses: true, maxResponseBytes: 4 });
+    const send = await create({ validateResponses: true, maxResponseBodyBytes: 4 });
     const cancel = vi.fn<() => void>();
     const stream = new ReadableStream({
       start(controller) {
@@ -292,7 +296,7 @@ describe.each([
   });
 
   it('leaves streams unread with validation disabled', async () => {
-    const send = await create({ maxResponseBytes: 0 });
+    const send = await create({ maxResponseBodyBytes: 0 });
     const original = petResponse('invalid');
 
     const response = await send(original);
@@ -301,7 +305,12 @@ describe.each([
     await expect(response.text()).resolves.toBe('invalid');
   });
 
+  it.each(['maxBodyBytes', 'maxResponseBytes'])('rejects the former %s option', async (name) => {
+    const legacyOptions = { validateResponses: true, [name]: 1024 };
+    await expect(create(legacyOptions)).rejects.toThrow(TypeError);
+  });
+
   it('rejects invalid response limits at startup', async () => {
-    await expect(create({ maxResponseBytes: -1 })).rejects.toThrow(TypeError);
+    await expect(create({ maxResponseBodyBytes: -1 })).rejects.toThrow(TypeError);
   });
 });

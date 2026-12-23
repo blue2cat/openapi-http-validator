@@ -35,14 +35,14 @@ async function compileBody(
   };
 }
 
-const transformations = { coerceBody: true, removeAdditional: true };
+const transformations = { coerceBody: true, removeAdditionalProperties: true };
 
 it('returns coerced primitive roots without inventing absent bodies', async () => {
   const check = await compileBody(
     { type: 'integer', default: 3 },
     {
-      requests: transformations,
-      responses: transformations,
+      validateRequests: transformations,
+      validateResponses: transformations,
     },
   );
   expect(await check.request('2')).toMatchObject({ kind: 'valid', values: { body: 2 } });
@@ -69,8 +69,8 @@ it.each(['oneOf', 'anyOf'])(
     const check = await compileBody(
       { [keyword]: [first, second] },
       {
-        requests: transformations,
-        responses: transformations,
+        validateRequests: transformations,
+        validateResponses: transformations,
       },
     );
     const input = { value: '2', keep: '3', extra: true };
@@ -88,7 +88,7 @@ it('keeps the first successful anyOf transformation on a primitive', async () =>
   const check = await compileBody(
     { anyOf: [{ type: 'integer' }, { type: 'string' }] },
     {
-      requests: transformations,
+      validateRequests: transformations,
     },
   );
   expect(await check.request('2')).toMatchObject({ kind: 'valid', values: { body: 2 } });
@@ -119,7 +119,7 @@ it('applies allOf transformations at every level of a recursive schema', async (
         { required: ['count'], properties: { count: { minimum: 1 } } },
       ],
     },
-    { requests: transformations },
+    { validateRequests: transformations },
   );
   const input = { count: '2', next: { extra: true } };
   const result = await check.request(input);
@@ -143,7 +143,7 @@ it('keeps nested access annotations independent across directions on a frozen sc
       next: root,
     },
   });
-  const check = await compileBody(schema, { responses: true });
+  const check = await compileBody(schema, { validateResponses: true });
 
   expect(check.response({ id: 1, next: { id: 2 } })).toMatchObject({ kind: 'valid' });
   expect(await check.request({ secret: 'a', next: { secret: 'b' } })).toMatchObject({
@@ -168,7 +168,7 @@ it('enforces referenced access annotations and required fields in each direction
   };
   const check = await compileBody(
     schema,
-    { responses: true },
+    { validateResponses: true },
     {
       Id: { type: 'integer', readOnly: true, default: 5 },
       Secret: { type: 'string', writeOnly: true },
@@ -199,7 +199,7 @@ it.each([true, 'fast', 'full', false] as const)(
 it('overrides built-ins, checks numeric formats and ignores unknown names', async () => {
   const pattern = /^local$/g;
   pattern.lastIndex = 2;
-  const formats = {
+  const customFormats = {
     email: pattern,
     even: { type: 'number', validate: (value: number) => value % 2 === 0 },
     short: (value: string) => value.length < 4,
@@ -213,7 +213,7 @@ it('overrides built-ins, checks numeric formats and ignores unknown names', asyn
         other: { format: 'unknown' },
       },
     },
-    { formats, responses: true },
+    { customFormats, validateResponses: true },
   );
   const input = { name: 'local', count: 4, tag: 'abc', other: 'ok' };
   expect(await check.request(input)).toMatchObject({ kind: 'valid' });
@@ -235,7 +235,7 @@ it('removes directional fields on copies without applying their defaults', async
         secret: { writeOnly: true },
       },
     },
-    { requests: transformations, responses: transformations },
+    { validateRequests: transformations, validateResponses: transformations },
   );
   const body = { id: 1, secret: 'hidden' };
   const requestResult = await check.request(body);
@@ -276,7 +276,7 @@ it('resolves external access annotations through an anchor and a reference chain
       required: ['id'],
     },
     {
-      baseUrl: 'https://example.org/api.json',
+      documentUrl: 'https://example.org/api.json',
       readDocument: async () => ({ $anchor: 'Id', type: 'integer', readOnly: true }),
     },
     { Link: { $ref: './id.json#Id' } },
@@ -290,7 +290,7 @@ it('resolves external access annotations through an anchor and a reference chain
 it('skips custom checks when formats are disabled', async () => {
   const check = await compileBody(
     { type: 'string', format: 'never' },
-    { validateFormats: false, formats: { never: () => false } },
+    { validateFormats: false, customFormats: { never: () => false } },
   );
   const result = await check.request('text');
 
@@ -300,7 +300,7 @@ it('skips custom checks when formats are disabled', async () => {
 it.each(['oneOf', 'anyOf'])('discards a failed %s coercion at the root', async (keyword) => {
   const check = await compileBody(
     { [keyword]: [{ type: 'integer', minimum: 3 }, { const: '2' }] },
-    { requests: transformations },
+    { validateRequests: transformations },
   );
   const result = await check.request('2');
 
@@ -309,7 +309,7 @@ it.each(['oneOf', 'anyOf'])('discards a failed %s coercion at the root', async (
 
 it.each(['all', 'failing'] as const)(
   'isolates %s removal inside nested alternatives',
-  async (removeAdditional) => {
+  async (removeAdditionalProperties) => {
     const first = {
       properties: { label: { const: 'first' } },
       additionalProperties: { type: 'integer' },
@@ -321,7 +321,7 @@ it.each(['all', 'failing'] as const)(
     };
     const check = await compileBody(
       { type: 'array', items: { oneOf: [first, second] } },
-      { requests: { removeAdditional } },
+      { validateRequests: { removeAdditionalProperties } },
     );
     const result = await check.request([{ label: 'second', keep: 'yes', extra: 1 }]);
 
@@ -335,7 +335,7 @@ it.each(['all', 'failing'] as const)(
 it('checks forbidden own keys even when property validation skips the name', async () => {
   const check = await compileBody(
     { properties: { ['__proto__']: { writeOnly: true } } },
-    { responses: true },
+    { validateResponses: true },
   );
 
   expect(check.response({})).toMatchObject({ kind: 'valid' });
@@ -347,7 +347,7 @@ it('checks forbidden own keys even when property validation skips the name', asy
 it('counts properties after stripping forbidden fields', async () => {
   const check = await compileBody(
     { minProperties: 1, properties: { secret: { writeOnly: true } } },
-    { responses: { removeAdditional: true } },
+    { validateResponses: { removeAdditionalProperties: true } },
   );
 
   expect(check.response({ secret: 'hidden' })).toMatchObject({
@@ -408,7 +408,7 @@ it('rejects truthy non-boolean results from JavaScript format checks', async () 
   const check = await compileBody(
     { type: 'string', format: 'custom' },
     // @ts-expect-error JavaScript callers can return a Promise from an ordinary function.
-    { formats: { custom: () => Promise.resolve(false) } },
+    { customFormats: { custom: () => Promise.resolve(false) } },
   );
 
   expect(await check.request('text')).toMatchObject({

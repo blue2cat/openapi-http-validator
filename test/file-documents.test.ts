@@ -67,7 +67,7 @@ pets:
     const readDocument = vi.fn<typeof source.readDocument>(source.readDocument);
     const documents = await loadDocuments(source.spec, { ...source, readDocument });
 
-    expect(source.baseUrl).toBe(pathToFileURL(rootPath).href);
+    expect(source.documentUrl).toBe(pathToFileURL(rootPath).href);
     expect(readDocument.mock.calls).toEqual([[pathToFileURL(pathsFile).href], [petUrl]]);
     const pet = documents.schemaEntries.find((entry) => entry.url === petUrl);
     expect(pet).toMatchObject({ pointer: '', value: { type: 'object', required: ['name'] } });

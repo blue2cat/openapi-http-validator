@@ -4,7 +4,7 @@ import type { SchemaPolicy } from './context.ts';
 
 type Settings = Pick<
   RequestOptions & ResponseOptions,
-  'allErrors' | 'coerceBody' | 'removeAdditional'
+  'collectAllIssues' | 'coerceBody' | 'removeAdditionalProperties'
 >;
 
 /** Compiler settings for each kind of value that one direction validates. */
@@ -22,10 +22,14 @@ export function resolveSchemaPolicies(
   options: ValidatorOptions,
   direction: 'request' | 'response',
 ): SchemaPolicies {
-  const { formats, requests, responses, validateFormats } = options;
+  const { customFormats, validateRequests, validateResponses, validateFormats } = options;
   const isRequest = direction === 'request';
-  const settings = resolveSettings(isRequest ? requests : responses);
-  const { allErrors = false, coerceBody = false, removeAdditional = false } = settings;
+  const settings = resolveSettings(isRequest ? validateRequests : validateResponses);
+  const {
+    collectAllIssues: allErrors = false,
+    coerceBody = false,
+    removeAdditionalProperties: removeAdditional = false,
+  } = settings;
 
   const shared: SchemaPolicy = {
     // A default stands in for a value the client omitted. Filling one into a
@@ -33,7 +37,7 @@ export function resolveSchemaPolicies(
     useDefaults: isRequest,
     allErrors,
     access: { forbidden: isRequest ? 'readOnly' : 'writeOnly', schemas: source.schemas },
-    formats,
+    formats: customFormats,
     validateFormats: validateFormats !== false,
     mode: validateFormats === 'full' ? 'full' : 'fast',
   };

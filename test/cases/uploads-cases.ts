@@ -5,7 +5,7 @@ export const uploadsCases: readonly Case[] = [
     id: 'uploads.disabled-empty',
     from: 'multipart.disabled.spec.ts › express-openapi-validator › multipart disabled › should throw 400 when required multipart file field',
     spec: 'eov/resources/multipart.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { 'content-type': 'multipart/form-data', accept: 'application/json' },
       method: 'POST',
@@ -25,7 +25,7 @@ export const uploadsCases: readonly Case[] = [
     id: 'uploads.disabled-file',
     from: 'multipart.disabled.spec.ts › express-openapi-validator › multipart disabled › should throw 400 when required form field is missing during multipart upload',
     spec: 'eov/resources/multipart.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { 'content-type': 'multipart/form-data', accept: 'application/json' },
       method: 'POST',
@@ -46,7 +46,7 @@ export const uploadsCases: readonly Case[] = [
     id: 'uploads.disabled-urlencoded',
     from: 'multipart.disabled.spec.ts › express-openapi-validator › multipart disabled › should validate x-www-form-urlencoded form_pa and and form_p2',
     spec: 'eov/resources/multipart.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       method: 'POST',
@@ -61,7 +61,7 @@ export const uploadsCases: readonly Case[] = [
     id: 'uploads.disabled-fields',
     from: 'multipart.disabled.spec.ts › express-openapi-validator › multipart disabled › should return 200 for multipart/form-data with p1 and p2 fields present (with fileUploader false)',
     spec: 'eov/resources/multipart.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { 'content-type': 'multipart/form-data' },
       method: 'POST',
@@ -85,7 +85,7 @@ export const uploadsCases: readonly Case[] = [
     id: 'uploads.disabled-method',
     from: 'multipart.disabled.spec.ts › express-openapi-validator › multipart disabled › should throw 405 get method not allowed',
     spec: 'eov/resources/multipart.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       headers: { 'content-type': 'multipart/form-data', accept: 'application/json' },
       method: 'GET',
@@ -101,7 +101,7 @@ export const uploadsCases: readonly Case[] = [
     id: 'uploads.disabled-media',
     from: 'multipart.disabled.spec.ts › express-openapi-validator › multipart disabled › should throw 415 unsupported media type',
     spec: 'eov/resources/multipart.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/sample_2', json: { test: 'test' } },
     expect: {
       status: 415,
@@ -114,7 +114,7 @@ export const uploadsCases: readonly Case[] = [
     id: 'uploads.disabled-query',
     from: 'multipart.disabled.spec.ts › express-openapi-validator › multipart disabled › should return 400 when improper range specified',
     spec: 'eov/resources/multipart.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { headers: { accept: 'application/json' }, method: 'GET', url: '/v1/range?number=2' },
     expect: { status: 400, issues: [{ in: 'query', path: '/number', code: 'minimum' }] },
     express: { fileUploader: false },

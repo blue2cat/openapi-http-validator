@@ -17,7 +17,7 @@ export function createExpressAdapter({
     ...testCase.options,
     writeBack: true,
     ...(testCase.express?.onResponseError && {
-      responses: {
+      validateResponses: {
         onError(error, body, request) {
           onResponseError(error, body, prop(request, 'query'));
         },

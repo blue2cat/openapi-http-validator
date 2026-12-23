@@ -25,11 +25,11 @@ const spec = {
   },
 };
 const headers = { 'content-type': 'application/json' };
-const requests = { coerceBody: true };
+const validateRequests = { coerceBody: true };
 
 test('the core coerces a copy of an OpenAPI 3.0 request', async () => {
   const document = { ...spec, openapi: '3.0.3' };
-  const validator = await createValidator(document, { requests });
+  const validator = await createValidator(document, { validateRequests });
   const body = Object.freeze({ count: '3' });
 
   const result = await validator.validateRequest({
@@ -48,9 +48,9 @@ test('the core coerces a copy of an OpenAPI 3.0 request', async () => {
 
 describe('Fetch middleware on Bun.serve', async () => {
   const validate = await createFetch(spec, {
-    requests,
-    responses: { coerceBody: true },
-    maxBodyBytes: 32,
+    validateRequests,
+    validateResponses: { coerceBody: true },
+    maxRequestBodyBytes: 32,
   });
 
   async function post(body, handler) {
@@ -107,7 +107,7 @@ describe('Fetch middleware on Bun.serve', async () => {
 
 test('Hono keeps the original JSON available alongside the validated body', async () => {
   const app = new Hono();
-  const validate = await createHono(spec, { requests, responses: true });
+  const validate = await createHono(spec, { validateRequests, validateResponses: true });
   app.use(validate);
   app.post('/items/:id', async (context) => {
     const { body } = context.get('openapi');

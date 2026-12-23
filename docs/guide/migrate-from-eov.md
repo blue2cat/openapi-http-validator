@@ -28,15 +28,15 @@ app.use(
 );
 ```
 
-**After** — Keep `apiSpec` and rename the options. The validator reads JSON itself.
+**After** — Keep `apiSpec`, `validateRequests` and `validateResponses`. The validator reads JSON itself.
 
 ```js
 import { middleware } from 'openapi-http-validator/express';
 
 const validate = middleware({
   apiSpec: './openapi.yaml',
-  requests: { allowUnknownQueryParameters: true },
-  responses: true,
+  validateRequests: { allowUnknownQueryParameters: true },
+  validateResponses: true,
 });
 await validate.ready;
 
@@ -51,24 +51,24 @@ Register the validator first, then your routes, then the error handler. See the 
 
 Remove unknown options. They prevent startup even when set to `false`.
 
-| EOV option                                        | Replacement                            | Default or change                                                                              |
-| ------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `apiSpec`                                         | `apiSpec`                              | Pass a document object or local YAML or JSON path.                                             |
-| `validateApiSpec`                                 | `validateSpec`                         | On                                                                                             |
-| `validateRequests`                                | `requests`                             | On. Setting it to `false` leaves routing and security checks enabled.                          |
-| `validateResponses`                               | `responses`                            | Off                                                                                            |
-| `validateResponses.onError`                       | `responses.onError`                    | See [response handling](./express.md#responses).                                               |
-| `validateSecurity`                                | `security`                             | Checks for credentials only.                                                                   |
-| `validateSecurity.handlers` or `securityHandlers` | `security.handlers`                    | [Change the handler arguments](#update-security-handlers).                                     |
-| `validateRequests.coerceTypes`                    | `requests.coerceBody`                  | Off. Parameters always convert to their declared types.                                        |
-| `validateResponses.coerceTypes`                   | `responses.coerceBody`                 | Off                                                                                            |
-| `validateRequests.allowUnknownQueryParameters`    | `requests.allowUnknownQueryParameters` | Off. `x-eov-allow-unknown-query-parameters` overrides this setting.                            |
-| `ignorePaths`, `ignoreUndocumented`               | Same names                             | Matching requests skip validation.                                                             |
-| `ajvFormats.mode` or `validateFormats`            | `validateFormats`                      | Use `'fast'` (default), `'full'` or `false`.                                                   |
-| `formats`                                         | `formats`                              | Use an object keyed by format name with [synchronous checks](../reference/options.md#formats). |
-| `unknownFormats`                                  | Remove it                              | Unknown formats are ignored. To disable all format checks, set `validateFormats: false`.       |
+| EOV option                                        | Replacement                                    | Default or change                                                                              |
+| ------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `apiSpec`                                         | `apiSpec`                                      | Pass a document object or local YAML or JSON path.                                             |
+| `validateApiSpec`                                 | `validateSpec`                                 | On                                                                                             |
+| `validateRequests`                                | `validateRequests`                             | On. Setting it to `false` leaves routing and security checks enabled.                          |
+| `validateResponses`                               | `validateResponses`                            | Off                                                                                            |
+| `validateResponses.onError`                       | `validateResponses.onError`                    | See [response handling](./express.md#responses).                                               |
+| `validateSecurity`                                | `validateSecurity`                             | Checks for credentials only.                                                                   |
+| `validateSecurity.handlers` or `securityHandlers` | `validateSecurity.handlers`                    | [Change the handler arguments](#update-security-handlers).                                     |
+| `validateRequests.coerceTypes`                    | `validateRequests.coerceBody`                  | Off. Parameters always convert to their declared types.                                        |
+| `validateResponses.coerceTypes`                   | `validateResponses.coerceBody`                 | Off                                                                                            |
+| `validateRequests.allowUnknownQueryParameters`    | `validateRequests.allowUnknownQueryParameters` | Off. `x-eov-allow-unknown-query-parameters` overrides this setting.                            |
+| `ignorePaths`, `ignoreUndocumented`               | Same names                                     | Matching requests skip validation.                                                             |
+| `ajvFormats.mode` or `validateFormats`            | `validateFormats`                              | Use `'fast'` (default), `'full'` or `false`.                                                   |
+| `formats`                                         | `customFormats`                                | Use an object keyed by format name with [synchronous checks](../reference/options.md#formats). |
+| `unknownFormats`                                  | Remove it                                      | Unknown formats are ignored. To disable all format checks, set `validateFormats: false`.       |
 
-Keep `allErrors` and `removeAdditional` under `requests` or `responses`. Both default to `false`. Replace top-level `coerceTypes` with [`coerceBody`](../reference/options.md#request-and-response-options) under `requests`, `responses` or both.
+Rename `allErrors` to `collectAllIssues` and `removeAdditional` to `removeAdditionalProperties` under `validateRequests` or `validateResponses`. Both default to `false`. Replace top-level `coerceTypes` with [`coerceBody`](../reference/options.md#request-and-response-options) under `validateRequests`, `validateResponses` or both.
 
 ## Read validated values
 
@@ -81,7 +81,7 @@ app.get('/pets/:id', (_req, res) => {
 });
 ```
 
-The same object holds `body`, `headers` and `cookies`. It has no EOV route metadata. Skipped requests and `requests: false` leave it unset.
+The same object holds `body`, `headers` and `cookies`. It has no EOV route metadata. Skipped requests and `validateRequests: false` leave it unset.
 
 Set `writeBack: true` to update `req.body`, `req.query` and `req.params` while you migrate. Express can replace `req.params`, so use `res.locals.openapi.path` for path values.
 
@@ -92,7 +92,7 @@ By default, the validator only checks that credentials are present. Keep your co
 EOV passes `(req, scopes, schema)`. The new handler gets one object. Use `context` to pass the Express request to your existing handler.
 
 ```js
-const security = {
+const validateSecurity = {
   handlers: {
     token({ context, scopes, scheme }) {
       return checkToken(context, scopes, scheme);
@@ -101,7 +101,7 @@ const security = {
 };
 ```
 
-Use `middleware({ apiSpec, security })`. Add one handler for each scheme you use, under its name in the spec. Handlers can be async.
+Use `middleware({ apiSpec, validateSecurity })`. Add one handler for each scheme you use, under its name in the spec. Handlers can be async.
 
 - Return `true` to allow access.
 - Return `false` for 401.
@@ -115,13 +115,13 @@ OAuth 2 and OpenID Connect require a bearer token before the handler runs. Decla
 - **Uploads.** Replace `fileUploader` or `multerOpts` with multipart middleware before validation. The validator checks `req.body`. Check `req.file` or `req.files` yourself.
 - **Dates.** Remove `serDes`. Dates stay strings. Convert them to `Date` objects after validation if needed. Send dates as strings.
 
-For [JSON, text and URL-encoded forms](../reference/validation.md#request-bodies), let the validator read the body after security checks. Set `maxBodyBytes` to change the 1 MiB limit. If another parser reads the body first, set the limit there.
+For [JSON, text and URL-encoded forms](../reference/validation.md#request-bodies), let the validator read the body after security checks. Set `maxRequestBodyBytes` to change the 1 MiB limit. If another parser reads the body first, set the limit there.
 
 ## Check routes and references
 
 - Remove `useRequestUrl`. The validator uses `req.originalUrl`. If you mount `/pets` under `/api`, set `servers: [{ url: '/api' }]`. Paths outside all server prefixes skip validation.
 - Match Express routing with `caseSensitivePaths` and `strictTrailingSlash`. Both default to `false`. Enable [`wildcardPaths`](../reference/options.md#routing) for catch-all routes.
-- Remove `$refParser`. Local references resolve relative to the spec file. For a spec object with relative references to other files, set [`baseUrl` and `readDocument`](../reference/options.md#external-references).
+- Remove `$refParser`. Local references resolve relative to the spec file. For a spec object with relative references to other files, set [`documentUrl` and `readDocument`](../reference/options.md#external-references).
 - Express accepts a `$ref` on a whole component map and pointers like `#components/parameters/Limit`. For other adapters, reference each component separately and use `#/components/parameters/Limit`.
 
 ## Update error handling
@@ -151,7 +151,7 @@ Run your integration tests and check these cases.
 - **Security.** Try missing and invalid credentials on mounted routes. Check which paths skip validation.
 - **Query arrays.** For comma-separated values, `?tags=a%2Cb,c` gives `['a,b', 'c']`. EOV also splits encoded commas.
 - **Schemas.** Remove `validateRequests.discriminator`. A value must match exactly one `oneOf` branch. Give each branch a unique required tag with `enum` or OpenAPI 3.1 `const`.
-- **Responses.** Enable `responses: true` and test status codes, required headers, JSON, text and empty replies. Streaming writes and flushed headers skip validation.
-- **Invalid replies.** Expect 500. If [`responses.onError`](./express.md#responses) returns normally, the client gets the original invalid reply.
+- **Responses.** Enable `validateResponses: true` and test status codes, required headers, JSON, text and empty replies. Streaming writes and flushed headers skip validation.
+- **Invalid replies.** Expect 500. If [`validateResponses.onError`](./express.md#responses) returns normally, the client gets the original invalid reply.
 
 Once tests pass and all EOV imports are gone, run `npm uninstall express-openapi-validator`.

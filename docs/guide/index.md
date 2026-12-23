@@ -95,7 +95,7 @@ identifies the invalid path parameter.
 | [Hono](./hono.md)                | `c.get('openapi')`                 |
 | [Core API](../reference/core.md) | `result.values` on a valid request |
 
-Each integration checks requests by default. Set [`responses: true`](../reference/options.md)
+Each integration checks requests by default. Set [`validateResponses: true`](../reference/options.md)
 to validate responses too. The adapters handle JSON, text and URL-encoded
 request bodies and buffered JSON and text responses.
 

@@ -2,7 +2,7 @@ import type { Case } from '../types.ts';
 
 const clone = 'eov/inline/1022.yaml';
 const cloneFrom = (title: string): string => `1022.spec.ts › express-openapi-validator › ${title}`;
-const cloneOptions = { responses: true, wildcardPaths: true };
+const cloneOptions = { validateResponses: true, wildcardPaths: true };
 
 const literals = 'eov/resources/1275.yaml';
 const literalsFrom = (title: string): string =>

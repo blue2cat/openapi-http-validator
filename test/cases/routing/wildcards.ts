@@ -103,7 +103,7 @@ export const wildcardCases: readonly Case[] = [
     id: 'routing/wildcard-name-prefix',
     from: '1022.spec.ts › express-openapi-validator › GET /some/test with wildcard should return 200',
     spec: 'eov/inline/1022.yaml',
-    options: { responses: true, wildcardPaths: true },
+    options: { validateResponses: true, wildcardPaths: true },
     request: { method: 'GET', url: '/api/some/test/stuff' },
     expect: {
       status: 200,

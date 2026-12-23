@@ -62,7 +62,7 @@ it('keeps relative references local to their Path Item fields and overrides only
   const source = await loadSource(
     { openapi: '3.1.0', info, paths: { '/pets': { $ref: 'sub/path.json', get } } },
     {
-      baseUrl: 'https://example.org/api.json',
+      documentUrl: 'https://example.org/api.json',
       readDocument: async (url) => files[url],
     },
   );

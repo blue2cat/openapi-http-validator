@@ -14,13 +14,13 @@ function isBoolean(value: unknown): boolean {
 
 const requestChecks = {
   allowUnknownQueryParameters: isBoolean,
-  allErrors: isBoolean,
+  collectAllIssues: isBoolean,
   coerceBody: (value) => isBoolean(value) || value === 'array',
-  removeAdditional: (value) => isBoolean(value) || value === 'all' || value === 'failing',
+  removeAdditionalProperties: (value) => isBoolean(value) || value === 'all' || value === 'failing',
 } satisfies Record<keyof RequestOptions, OptionCheck>;
 
 const validatorChecks = {
-  baseUrl: (value) => typeof value === 'string',
+  documentUrl: (value) => typeof value === 'string',
   readDocument: (value) => typeof value === 'function',
   validateSpec: isBoolean,
   ignorePaths: (value) => value instanceof RegExp || typeof value === 'function',
@@ -28,10 +28,10 @@ const validatorChecks = {
   caseSensitivePaths: isBoolean,
   strictTrailingSlash: isBoolean,
   wildcardPaths: isBoolean,
-  requests: (value) => isBoolean(value) || isOptionsObject(value),
-  responses: (value) => isBoolean(value) || isOptionsObject(value),
-  security: (value) => isBoolean(value) || isOptionsObject(value),
-  formats: isOptionsObject,
+  validateRequests: (value) => isBoolean(value) || isOptionsObject(value),
+  validateResponses: (value) => isBoolean(value) || isOptionsObject(value),
+  validateSecurity: (value) => isBoolean(value) || isOptionsObject(value),
+  customFormats: isOptionsObject,
   validateFormats: (value) => isBoolean(value) || value === 'fast' || value === 'full',
 } satisfies Record<keyof ValidatorOptions, OptionCheck>;
 
@@ -51,42 +51,46 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
 
   const settings = { ...options };
   validateFields(settings, validatorChecks, '');
-  const { formats, requests, responses, security } = settings;
-  if (formats) {
-    settings.formats = validateFormats(formats);
+  const { customFormats, validateRequests, validateResponses, validateSecurity } = settings;
+  if (customFormats) {
+    settings.customFormats = validateFormats(customFormats);
   }
 
-  if (typeof responses === 'object') {
-    settings.responses = validateResponseOptions(responses);
+  if (typeof validateResponses === 'object') {
+    settings.validateResponses = validateResponseOptions(validateResponses);
   }
 
-  if (typeof security === 'object') {
-    settings.security = validateSecurityOptions(security);
+  if (typeof validateSecurity === 'object') {
+    settings.validateSecurity = validateSecurityOptions(validateSecurity);
   }
 
-  if (typeof requests === 'object') {
-    settings.requests = validateRequestOptions(requests);
+  if (typeof validateRequests === 'object') {
+    settings.validateRequests = validateRequestOptions(validateRequests);
   }
 
   return settings;
 }
 
-function validateRequestOptions(requests: RequestOptions): RequestOptions {
-  const copy = { ...requests };
-  validateFields(copy, requestChecks, 'requests.');
+function validateRequestOptions(validateRequests: RequestOptions): RequestOptions {
+  const copy = { ...validateRequests };
+  validateFields(copy, requestChecks, 'validateRequests.');
   return copy;
 }
 
-function validateResponseOptions(responses: ResponseOptions): ResponseOptions {
-  const { allErrors, coerceBody, removeAdditional } = requestChecks;
-  const copy = { ...responses };
-  validateFields(copy, { allErrors, coerceBody, removeAdditional }, 'responses.');
+function validateResponseOptions(validateResponses: ResponseOptions): ResponseOptions {
+  const { collectAllIssues, coerceBody, removeAdditionalProperties } = requestChecks;
+  const copy = { ...validateResponses };
+  validateFields(
+    copy,
+    { collectAllIssues, coerceBody, removeAdditionalProperties },
+    'validateResponses.',
+  );
   return copy;
 }
 
-function validateSecurityOptions(security: SecurityOptions): SecurityOptions {
-  validateFields(security, { handlers: isOptionsObject }, 'security.');
-  const { handlers } = security;
+function validateSecurityOptions(validateSecurity: SecurityOptions): SecurityOptions {
+  validateFields(validateSecurity, { handlers: isOptionsObject }, 'validateSecurity.');
+  const { handlers } = validateSecurity;
   if (!handlers) {
     return {};
   }
@@ -100,9 +104,9 @@ function validateSecurityOptions(security: SecurityOptions): SecurityOptions {
 }
 
 function validateFormats(
-  formats: Readonly<Record<string, FormatCheck>>,
+  customFormats: Readonly<Record<string, FormatCheck>>,
 ): Record<string, FormatCheck> {
-  const checks = { ...formats };
+  const checks = { ...customFormats };
   for (const [name, check] of Object.entries(checks)) {
     if (check instanceof RegExp) {
       continue;

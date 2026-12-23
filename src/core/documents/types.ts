@@ -22,7 +22,7 @@ export interface SchemaEntry extends Located {
   readonly version: Version;
 }
 
-export interface DocumentOptions extends Pick<ValidatorOptions, 'baseUrl' | 'readDocument'> {
+export interface DocumentOptions extends Pick<ValidatorOptions, 'documentUrl' | 'readDocument'> {
   readonly inheritMaps?: boolean;
   readonly slashlessPointers?: boolean;
 }

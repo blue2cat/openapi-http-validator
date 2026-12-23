@@ -15,7 +15,7 @@ import { createMiddleware } from 'openapi-http-validator/hono';
 import spec from './openapi.mjs';
 
 const app = new Hono();
-app.use(await createMiddleware(spec, { responses: true }));
+app.use(await createMiddleware(spec, { validateResponses: true }));
 
 app.get('/pets/:id', (c) => {
   const values = c.get('openapi');

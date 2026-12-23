@@ -38,10 +38,10 @@ const spec = {
   },
 };
 const options = {
-  security: {
+  validateSecurity: {
     handlers: { token: ({ request: input }) => input.headers?.authorization === 'Bearer good' },
   },
-  responses: { removeAdditional: true },
+  validateResponses: { removeAdditionalProperties: true },
 } satisfies ValidatorOptions;
 const url = '/pets/%32?count=3';
 const json = 'application/json';
@@ -144,7 +144,7 @@ it.for([
 );
 
 it('rejects consumed and oversized Fetch bodies before the handler', async () => {
-  const limited = await createFetch(spec, { maxBodyBytes: 3 });
+  const limited = await createFetch(spec, { maxRequestBodyBytes: 3 });
   const input = new Request('http://localhost' + url, {
     method: 'POST',
     body: data,
@@ -159,7 +159,7 @@ it('rejects consumed and oversized Fetch bodies before the handler', async () =>
 });
 
 it('propagates the same eager startup failure through ready and next', async () => {
-  const broken = middleware({ apiSpec: spec, security: { handlers: {} } });
+  const broken = middleware({ apiSpec: spec, validateSecurity: { handlers: {} } });
   const app = express();
   app.use(broken);
   const failure = await broken.ready.catch((error: unknown) => error);
@@ -280,7 +280,7 @@ it('checks a parsed request and rejects an operation from another validator', as
 it('honors a handler rejection before reading the body', async () => {
   const context = {};
   const token = vi.fn<() => Promise<boolean>>().mockRejectedValue({ status: 403 });
-  const secured = await createValidator(spec, { security: { handlers: { token } } });
+  const secured = await createValidator(spec, { validateSecurity: { handlers: { token } } });
   const readBody = vi.fn<() => Promise<unknown>>();
   const input = {
     method: 'POST',

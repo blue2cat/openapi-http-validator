@@ -11,8 +11,8 @@ export async function loadDocuments(
   options: DocumentOptions = {},
   checks?: SourceChecks,
 ): Promise<Documents> {
-  const { baseUrl, slashlessPointers = false } = options;
-  const rootUrl = baseUrl === undefined ? ROOT_URN : normalizeBaseUrl(baseUrl);
+  const { documentUrl, slashlessPointers = false } = options;
+  const rootUrl = documentUrl === undefined ? ROOT_URN : normalizeBaseUrl(documentUrl);
   checkDocument(rootUrl, spec, checks, true);
 
   const sources = new Map<string, unknown>([[rootUrl, spec]]);

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadDocuments } from '../../src/core/documents/load.ts';
 import { compileContext, compileValue } from '../../src/core/schema/context.ts';
 
-const baseUrl = 'https://example.org/api.json';
-const component = `${baseUrl}#/components/schemas/`;
+const documentUrl = 'https://example.org/api.json';
+const component = `${documentUrl}#/components/schemas/`;
 
 function spec(schemas: Record<string, unknown>) {
   return { openapi: '3.1.0', components: { schemas } };
@@ -34,7 +34,7 @@ describe('2020-12 resource registration', () => {
       Partial: { $ref: 'parts#/id/schema' },
       Local: { $ref: '#/components/schemas/Count', minimum: 2 },
     });
-    const documents = await loadDocuments(root, { baseUrl, readDocument });
+    const documents = await loadDocuments(root, { documentUrl, readDocument });
     const context = compileContext(documents);
     const compile = vi.spyOn(context, 'compile');
     const cases = [
@@ -77,7 +77,7 @@ describe('2020-12 resource registration', () => {
       ByPointer: { $ref: 'nested/inner#/$defs/Positive' },
     });
     const source = { ...root, examples: { fake: { $id: 'nested/inner' } } };
-    const documents = await loadDocuments(source, { baseUrl });
+    const documents = await loadDocuments(source, { documentUrl });
     const context = compileContext(documents);
 
     for (const name of ['ById', 'ByPointer', 'Direct']) {
@@ -106,7 +106,7 @@ describe('2020-12 resource registration', () => {
   it('propagates a dynamic anchor override across a static file reference', async () => {
     const strict = { $dynamicAnchor: 'node', $ref: 'tree', unevaluatedProperties: false };
     const documents = await loadDocuments(spec({ Tree: { $ref: 'strict' } }), {
-      baseUrl,
+      documentUrl,
       readDocument: async (url) => (url.endsWith('/strict') ? strict : tree),
     });
     const context = compileContext(documents);
@@ -118,7 +118,7 @@ describe('2020-12 resource registration', () => {
 
   it('discovers external dynamic references but fails compilation before validation', async () => {
     const documents = await loadDocuments(spec({ Tree: { $dynamicRef: 'tree#node' } }), {
-      baseUrl,
+      documentUrl,
       readDocument: async () => tree,
     });
     const context = compileContext(documents);
@@ -129,7 +129,7 @@ describe('2020-12 resource registration', () => {
   it('rejects ambiguous anchors even when discovery found a target', async () => {
     const documents = await loadDocuments(
       spec({ A: { $anchor: 'x' }, B: { $anchor: 'x' }, C: { $ref: '#x' } }),
-      { baseUrl },
+      { documentUrl },
     );
 
     expect(() => compileContext(documents)).toThrow(Error);
@@ -155,7 +155,7 @@ describe('independent request and response contexts', () => {
       errors: 2,
     },
   ])('isolates $policy for the same schema identity', async ({ policy, input, output, errors }) => {
-    const documents = await loadDocuments(source, { baseUrl });
+    const documents = await loadDocuments(source, { documentUrl });
     const requestContext = compileContext(documents, policy);
     const responseContext = compileContext(documents);
     const request = compileValue(requestContext, component + 'Body');
@@ -174,8 +174,8 @@ describe('independent request and response contexts', () => {
   it('keeps distinct request and response views of one resource isolated', async () => {
     const input = spec({ Value: { $id: 'value', type: 'string' } });
     const output = spec({ Value: { $id: 'value', type: 'integer' } });
-    const request = await loadDocuments(input, { baseUrl });
-    const response = await loadDocuments(output, { baseUrl });
+    const request = await loadDocuments(input, { documentUrl });
+    const response = await loadDocuments(output, { documentUrl });
     const requestContext = compileContext(request);
     const responseContext = compileContext(response);
     const validateRequest = compileValue(requestContext, component + 'Value');
@@ -189,7 +189,7 @@ describe('independent request and response contexts', () => {
 
   it('does not apply a default behind a reference to a missing primitive root', async () => {
     const root = spec({ Limit: { type: 'integer', default: 10 } });
-    const documents = await loadDocuments(root, { baseUrl });
+    const documents = await loadDocuments(root, { documentUrl });
     const context = compileContext(documents, { useDefaults: true });
     const validate = compileValue(context, component + 'Limit');
     const missing = {};
@@ -200,7 +200,7 @@ describe('independent request and response contexts', () => {
   });
 
   it('retains a coerced primitive on the wrapper only', async () => {
-    const documents = await loadDocuments(source, { baseUrl });
+    const documents = await loadDocuments(source, { documentUrl });
     const context = compileContext(documents, { coerceTypes: true });
     const validate = compileValue(context, component + 'Limit');
     const copy = { value: '0' };

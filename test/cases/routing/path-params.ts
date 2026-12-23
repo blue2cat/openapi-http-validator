@@ -1,7 +1,7 @@
 import type { Case } from '../types.ts';
 
 const spec = 'eov/resources/path.params.yaml';
-const options = { responses: true };
+const options = { validateResponses: true };
 const from = (title: string): string => `path.params.spec.ts › path params › ${title}`;
 
 export const pathParamCases: readonly Case[] = [

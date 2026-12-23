@@ -71,7 +71,7 @@ describe('createValidator', () => {
   it('isolates concurrent validators with different body coercion settings', async () => {
     const [strict, coercing] = await Promise.all([
       createValidator(spec),
-      createValidator(spec, { requests: { coerceBody: true } }),
+      createValidator(spec, { validateRequests: { coerceBody: true } }),
     ]);
     const input = { ...request, body: { name: 'Pip', count: '3' } };
     const [invalid, valid] = await Promise.all([
@@ -117,8 +117,8 @@ describe('createValidator', () => {
     expect(validator.match('POST', '/v1/%')).toMatchObject({ kind: 'malformed_path' });
   });
 
-  it('collects path, distinct query and body issues when allErrors is enabled', async () => {
-    const validator = await createValidator(spec, { requests: { allErrors: true } });
+  it('collects path, distinct query and body issues when collectAllIssues is enabled', async () => {
+    const validator = await createValidator(spec, { validateRequests: { collectAllIssues: true } });
     const result = await validator.validateRequest({
       ...request,
       path: '/v1/pets/0',
@@ -154,7 +154,9 @@ describe('createValidator', () => {
     const size = { enum: [{ id: 1 }] };
     const schema = { type: 'object', properties: { kind, size } };
     const source = withContent({ 'application/json': { schema } });
-    const validator = await createValidator(source, { requests: { allErrors: true } });
+    const validator = await createValidator(source, {
+      validateRequests: { collectAllIssues: true },
+    });
     kind.const.id = 2;
     size.enum[0] = { id: 2 };
 
@@ -178,7 +180,7 @@ describe('createValidator', () => {
     const schema = { type: 'object', properties: { '\ud800': { type: 'string' } } };
     const source = withContent({ 'application/json': { schema } });
 
-    await expect(createValidator(source, { requests: false })).resolves.toBeDefined();
+    await expect(createValidator(source, { validateRequests: false })).resolves.toBeDefined();
     await expect(createValidator(source)).rejects.toMatchObject({
       code: 'schema_compilation_failed',
       pointer: '/paths/~1pets~1{id}/post/requestBody/content/application~1json/schema',
@@ -250,7 +252,10 @@ describe('createValidator', () => {
   });
 
   it('keeps routing active when request validation is disabled', async () => {
-    const validator = await createValidator(spec, { requests: false, ignoreUndocumented: true });
+    const validator = await createValidator(spec, {
+      validateRequests: false,
+      ignoreUndocumented: true,
+    });
     const result = await validator.validateRequest({ method: 'POST', path: '/v1/pets/x' });
     expect(result).toMatchObject({ kind: 'unchecked', basePath: '/v1' });
     expect(validator.match('GET', request.path)).toEqual({
@@ -270,7 +275,7 @@ describe('createValidator', () => {
       components: { schemas: { Pet: { $ref: './pet.json' } } },
     };
     const validator = await createValidator(source, {
-      baseUrl: 'file:///api/openapi.yaml',
+      documentUrl: 'file:///api/openapi.yaml',
       readDocument,
     });
 
@@ -292,7 +297,7 @@ describe('createValidator', () => {
     const readDocument = async () => ({ $schema: dialect, type: 'object', required: ['name'] });
     const source = { ...spec, components: { schemas: { Pet: { $ref: './pet.json' } } } };
     const validator = await createValidator(source, {
-      baseUrl: 'file:///api/openapi.json',
+      documentUrl: 'file:///api/openapi.json',
       readDocument,
     });
 
@@ -314,7 +319,7 @@ describe('createValidator', () => {
       },
     };
 
-    const protectedValidator = await createValidator(secured, { requests: false });
+    const protectedValidator = await createValidator(secured, { validateRequests: false });
     const rejected = await protectedValidator.validateRequest(request);
     expect(rejected).toMatchObject({
       kind: 'invalid',
@@ -323,7 +328,7 @@ describe('createValidator', () => {
         issues: [{ in: 'header', path: '/authorization', code: 'unauthorized' }],
       },
     });
-    const validator = await createValidator(secured, { security: false });
+    const validator = await createValidator(secured, { validateSecurity: false });
     const result = await validator.validateRequest(request);
     expect(result.kind).toBe('valid');
   });
@@ -332,11 +337,20 @@ describe('createValidator', () => {
     null,
     [],
     'invalid',
+    { requests: true },
+    { responses: true },
+    { security: true },
+    { baseUrl: 'https://example.org/spec' },
+    { formats: {} },
+    { validateRequests: { allErrors: true } },
+    { validateResponses: { allErrors: true } },
+    { validateRequests: { removeAdditional: true } },
+    { validateResponses: { removeAdditional: true } },
     { serDes: [] },
     { inheritMaps: true },
     { constructor: false },
     { validateSpec: 0 },
-    { baseUrl: 1 },
+    { documentUrl: 1 },
     { readDocument: 'file' },
     { ignorePaths: '/pets' },
     { ignoreUndocumented: 'false' },
@@ -344,22 +358,22 @@ describe('createValidator', () => {
     { strictTrailingSlash: null },
     { wildcardPaths: 'yes' },
     { validateFormats: 'strict' },
-    { formats: [] },
-    { formats: { broken: async () => false } },
-    { formats: { broken: { type: 'number', validate: async () => false } } },
-    { formats: { broken: null } },
-    { formats: { broken: { type: 'integer', validate: () => true } } },
-    { responses: null },
-    { responses: { allErrors: 1 } },
-    { security: { handlers: { token: false } } },
-    { security: 'false' },
-    { requests: null },
-    { requests: [] },
-    { requests: { coerceBody: 'invalid' } },
-    { requests: { removeAdditional: 'invalid' } },
-    { requests: { allErrors: 1 } },
-    { requests: { allowUnknownQueryParameters: 'false' } },
-    { requests: { coerceTypes: true } },
+    { customFormats: [] },
+    { customFormats: { broken: async () => false } },
+    { customFormats: { broken: { type: 'number', validate: async () => false } } },
+    { customFormats: { broken: null } },
+    { customFormats: { broken: { type: 'integer', validate: () => true } } },
+    { validateResponses: null },
+    { validateResponses: { collectAllIssues: 1 } },
+    { validateSecurity: { handlers: { token: false } } },
+    { validateSecurity: 'false' },
+    { validateRequests: null },
+    { validateRequests: [] },
+    { validateRequests: { coerceBody: 'invalid' } },
+    { validateRequests: { removeAdditionalProperties: 'invalid' } },
+    { validateRequests: { collectAllIssues: 1 } },
+    { validateRequests: { allowUnknownQueryParameters: 'false' } },
+    { validateRequests: { coerceTypes: true } },
   ])(
     'rejects invalid JavaScript options before loading the document (%j)',
     async (options: unknown) => {
@@ -370,8 +384,15 @@ describe('createValidator', () => {
   );
 
   it('accepts supported non-boolean request settings without mutating options', async () => {
-    const requests = Object.freeze({ coerceBody: 'array', removeAdditional: 'failing' });
-    const options = Object.freeze({ requests, validateFormats: 'full', responses: false });
+    const validateRequests = Object.freeze({
+      coerceBody: 'array',
+      removeAdditionalProperties: 'failing',
+    });
+    const options = Object.freeze({
+      validateRequests,
+      validateFormats: 'full',
+      validateResponses: false,
+    });
     const validator = await createValidator(spec, options);
     const result = await validator.validateRequest({ ...request, body: { name: ['Pip'] } });
 

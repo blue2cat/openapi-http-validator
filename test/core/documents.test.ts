@@ -52,7 +52,7 @@ describe('loadDocuments', () => {
     const root = spec({ openapi: '3.0.3', components: { schemas } });
     const { calls, readDocument } = reader({});
 
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual([]);
   });
 
@@ -74,7 +74,7 @@ describe('loadDocuments', () => {
         'https://example.com/api/nested.yaml': { type: 'string' },
       });
 
-      await loadDocuments(root, { baseUrl: base, readDocument });
+      await loadDocuments(root, { documentUrl: base, readDocument });
       expect(calls).toEqual(expected);
     },
   );
@@ -92,7 +92,7 @@ describe('loadDocuments', () => {
       },
     });
 
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual([
       'https://example.com/api/api.yaml',
       'https://example.com/api/parameter.yaml',
@@ -103,7 +103,7 @@ describe('loadDocuments', () => {
     const schemas = { A: { $id: './pet' }, B: { $id: 'pet' } };
     const root = spec({ components: { schemas } });
 
-    await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(root, { documentUrl: base })).rejects.toMatchObject({
       code: 'duplicate_schema_id',
       location: base + '#/components/schemas/B',
       previousLocation: base + '#/components/schemas/A',
@@ -128,7 +128,7 @@ describe('loadDocuments', () => {
     });
   });
 
-  it('accepts a relative $id without baseUrl when no relative $ref depends on it', async () => {
+  it('accepts a relative $id without documentUrl when no relative $ref depends on it', async () => {
     const root = spec({ components: { schemas: { Pet: { $id: 'pet', type: 'object' } } } });
 
     await expect(loadDocuments(root)).resolves.toMatchObject({ rootUrl: ROOT_URN });
@@ -144,10 +144,10 @@ describe('loadDocuments', () => {
       },
     });
 
-    await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(root, { documentUrl: base })).rejects.toMatchObject({
       code: 'missing_reader',
     });
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual(['https://example.com/api/tree.yaml']);
   });
 
@@ -182,18 +182,18 @@ describe('loadDocuments', () => {
     });
   });
 
-  it('keeps a self-contained document as given, under baseUrl without its fragment', async () => {
+  it('keeps a self-contained document as given, under documentUrl without its fragment', async () => {
     const root = spec({
       paths: pathParameter('#/components/parameters/id'),
       components: { parameters: { id: { name: 'id', in: 'path' } } },
     });
-    const documents = await loadDocuments(root, { baseUrl: `${base}#top` });
+    const documents = await loadDocuments(root, { documentUrl: `${base}#top` });
     expect(documents.rootUrl).toBe(base);
     expect([...documents.byUrl]).toEqual([[base, root]]);
     expect(documents.byUrl.get(base)).toBe(root);
   });
 
-  it('uses a URN for the root without baseUrl, where fragment $refs still resolve', async () => {
+  it('uses a URN for the root without documentUrl, where fragment $refs still resolve', async () => {
     const id = { name: 'id', in: 'path', required: true };
     const root = spec({
       paths: pathParameter('#/components/parameters/id'),
@@ -234,7 +234,7 @@ describe('loadDocuments', () => {
         properties: { pet: { $ref: 'pet.yaml#/Pet' } },
       },
     });
-    const documents = await loadDocuments(root, { baseUrl: base, readDocument });
+    const documents = await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls.toSorted()).toEqual([
       'https://example.com/api/paths/pets.yaml',
       'https://example.com/api/schemas/pet.yaml',
@@ -251,7 +251,7 @@ describe('loadDocuments', () => {
       paths: pathParameter('#/components/parameters/a~1b%20c~0d'),
       components: { parameters: { 'a/b c~d': { name: 'id', in: 'path' } } },
     });
-    const documents = await loadDocuments(root, { baseUrl: base });
+    const documents = await loadDocuments(root, { documentUrl: base });
     expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0').pointer).toBe(
       '/components/parameters/a~1b c~0d',
     );
@@ -264,14 +264,14 @@ describe('loadDocuments', () => {
         parameters: { a: { $ref: '#/components/parameters/b' }, b: { name: 'id', in: 'path' } },
       },
     });
-    const documents = await loadDocuments(root, { baseUrl: base });
+    const documents = await loadDocuments(root, { documentUrl: base });
     expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0').pointer).toBe(
       '/components/parameters/b',
     );
   });
 
   it.each(['#/missing', 'unloaded.yaml'])('rejects %s after loading has finished', async (ref) => {
-    const documents = await loadDocuments(spec({}), { baseUrl: base });
+    const documents = await loadDocuments(spec({}), { documentUrl: base });
     const at = { url: base, pointer: '/param', value: { $ref: ref } };
     expect(() => resolveReference(documents, at)).toThrow(
       expect.objectContaining({ code: 'unresolved_reference', location: `${base}#/param` }),
@@ -292,7 +292,7 @@ describe('loadDocuments', () => {
         items: { $ref: 'openapi.yaml#/components/schemas/Remote' },
       },
     });
-    await expect(loadDocuments(root, { baseUrl: base, readDocument })).resolves.toBeDefined();
+    await expect(loadDocuments(root, { documentUrl: base, readDocument })).resolves.toBeDefined();
   });
 
   it('rejects a cycle of references', async () => {
@@ -305,19 +305,19 @@ describe('loadDocuments', () => {
         },
       },
     });
-    await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(root, { documentUrl: base })).rejects.toMatchObject({
       code: 'reference_cycle',
     });
   });
 
   it('rejects a $ref that names nothing, pointing at the $ref', async () => {
     const parameter = spec({ paths: pathParameter('#/components/parameters/missing') });
-    await expect(loadDocuments(parameter, { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(parameter, { documentUrl: base })).rejects.toMatchObject({
       code: 'unresolved_reference',
       location: `${base}#/paths/~1pets~1%7Bid%7D/get/parameters/0`,
     });
     const schema = spec({ components: { schemas: { A: { $ref: '#/components/schemas/B' } } } });
-    await expect(loadDocuments(schema, { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(schema, { documentUrl: base })).rejects.toMatchObject({
       code: 'unresolved_reference',
       location: `${base}#/components/schemas/A`,
     });
@@ -356,7 +356,7 @@ describe('loadDocuments', () => {
       components: { examples: { a: nowhere }, links: { a: nowhere } },
     });
     const { calls, readDocument } = reader({ 'https://example.com/api/needed.yaml': {} });
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual(['https://example.com/api/needed.yaml']);
   });
 
@@ -368,7 +368,7 @@ describe('loadDocuments', () => {
     const schema = { $id: 'embedded.json', $ref: ref };
     const root = spec({ components: { schemas: { A: schema } } });
     const { readDocument } = reader({ 'https://example.com/api/other.json': {} });
-    await expect(loadDocuments(root, { baseUrl: base, readDocument })).rejects.toMatchObject({
+    await expect(loadDocuments(root, { documentUrl: base, readDocument })).rejects.toMatchObject({
       code: 'unresolved_reference',
       location: `${base}#/components/schemas/A`,
     });
@@ -381,7 +381,7 @@ describe('loadDocuments', () => {
       Pet: { $id: 'pet.json', $defs: { Name: { $anchor: 'Name', type: 'string' } } },
     };
     await expect(
-      loadDocuments(spec({ components: { schemas } }), { baseUrl: base }),
+      loadDocuments(spec({ components: { schemas } }), { documentUrl: base }),
     ).resolves.toBeDefined();
   });
 
@@ -391,7 +391,7 @@ describe('loadDocuments', () => {
       shared: { $id: 'pet.json', $defs: { Name: { $anchor: 'Name' } } },
     });
     const { calls, readDocument } = reader({});
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual([]);
   });
 
@@ -402,7 +402,7 @@ describe('loadDocuments', () => {
       B: { properties: { example: { $anchor: 'Pet', $ref: 'needed.json' } } },
     };
     const { calls, readDocument } = reader({ 'https://example.com/api/needed.json': {} });
-    await loadDocuments(spec({ components: { schemas } }), { baseUrl: base, readDocument });
+    await loadDocuments(spec({ components: { schemas } }), { documentUrl: base, readDocument });
     expect(calls).toEqual(['https://example.com/api/needed.json']);
   });
 
@@ -434,7 +434,7 @@ describe('loadDocuments', () => {
         },
       },
     });
-    await expect(loadDocuments(root, { baseUrl: base })).resolves.toBeDefined();
+    await expect(loadDocuments(root, { documentUrl: base })).resolves.toBeDefined();
   });
 
   it('reads a document that a Reference Object names, though a schema $id has its URL', async () => {
@@ -447,7 +447,7 @@ describe('loadDocuments', () => {
     const { calls, readDocument } = reader({
       'https://example.com/api/schemas/pet.yaml': { Pets: { description: 'Pets' } },
     });
-    const documents = await loadDocuments(root, { baseUrl: base, readDocument });
+    const documents = await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual(['https://example.com/api/schemas/pet.yaml']);
     expect(resolve(documents, '/paths/~1pets/get/responses/200')).toMatchObject({
       url: 'https://example.com/api/schemas/pet.yaml',
@@ -482,7 +482,7 @@ describe('loadDocuments', () => {
       'https://cdn.example.com/s/b.json': { type: 'string' },
       'https://cdn.example.com/s/id.json': { type: 'string' },
     });
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls.toSorted()).toEqual([
       'https://cdn.example.com/s/b.json',
       'https://cdn.example.com/s/id.json',
@@ -500,7 +500,7 @@ describe('loadDocuments', () => {
       },
       'https://example.com/api/tag.yaml': { type: 'string' },
     });
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual([
       'https://example.com/api/shared.yaml',
       'https://example.com/api/tag.yaml',
@@ -513,7 +513,7 @@ describe('loadDocuments', () => {
     const { calls, readDocument } = reader({
       'https://example.com/api/params.yaml': { id: { name: 'id', in: 'path', schema } },
     });
-    await loadDocuments(root, { baseUrl: base, readDocument });
+    await loadDocuments(root, { documentUrl: base, readDocument });
     expect(calls).toEqual(['https://example.com/api/params.yaml']);
   });
 
@@ -529,7 +529,7 @@ describe('loadDocuments', () => {
     });
     const load = (anchor: string): Promise<Documents> =>
       loadDocuments(spec({ components: { schemas: { A: { $ref: `shared.yaml#${anchor}` } } } }), {
-        baseUrl: base,
+        documentUrl: base,
         readDocument,
       });
     const error = { code: 'unresolved_reference', location: `${base}#/components/schemas/A` };
@@ -550,15 +550,15 @@ describe('loadDocuments', () => {
       '/paths/~1pets/parameters',
     ],
   ])('rejects a $ref in place of %s', async (_, paths, pointer) => {
-    await expect(loadDocuments(spec({ paths }), { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(spec({ paths }), { documentUrl: base })).rejects.toMatchObject({
       code: 'invalid_reference',
       location: `${base}#${pointer}`,
     });
   });
 
-  it('needs readDocument for an external document, and baseUrl for a relative $ref', async () => {
+  it('needs readDocument for an external document, and documentUrl for a relative $ref', async () => {
     const root = spec({ paths: pathParameter('params.yaml#/id') });
-    await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(root, { documentUrl: base })).rejects.toMatchObject({
       code: 'missing_reader',
       location: `${base}#/paths/~1pets~1%7Bid%7D/get/parameters/0`,
     });
@@ -571,7 +571,7 @@ describe('loadDocuments', () => {
   it('reports a failed read with its cause', async () => {
     const root = spec({ paths: pathParameter('params.yaml#/id') });
     const { readDocument } = reader({});
-    await expect(loadDocuments(root, { baseUrl: base, readDocument })).rejects.toMatchObject({
+    await expect(loadDocuments(root, { documentUrl: base, readDocument })).rejects.toMatchObject({
       code: 'read_failed',
       location: 'https://example.com/api/params.yaml',
       cause: expect.any(Error) as unknown,
@@ -583,7 +583,7 @@ describe('loadDocuments', () => {
       paths: { '/pets': { $ref: '#/components/pathItems/pets', summary: 'ok', get: {} } },
       components: { pathItems: { pets: { get: {} } } },
     });
-    await expect(loadDocuments(root, { baseUrl: base })).rejects.toMatchObject({
+    await expect(loadDocuments(root, { documentUrl: base })).rejects.toMatchObject({
       code: 'reference_siblings',
       pointer: '/paths/~1pets/get',
     });
@@ -602,7 +602,7 @@ describe('a $ref inside a map', () => {
         Tag: { type: 'integer' },
       },
     });
-    const documents = await loadExpressDocuments(root, { baseUrl: base, readDocument });
+    const documents = await loadExpressDocuments(root, { documentUrl: base, readDocument });
     expect(documents.byUrl.get(base)).not.toBe(root);
     const schemas = evaluatePointer(documents.byUrl.get(base), '/components/schemas');
     expect(schemas).toEqual({
@@ -627,7 +627,7 @@ describe('a $ref inside a map', () => {
       'https://example.com/api/a.yaml': { parameters: { $ref: 'b.yaml' } },
       'https://example.com/api/b.yaml': { id: { name: 'id', in: 'path' } },
     });
-    const documents = await loadExpressDocuments(root, { baseUrl: base, readDocument });
+    const documents = await loadExpressDocuments(root, { documentUrl: base, readDocument });
     expect(resolve(documents, '/paths/~1pets~1{id}/get/parameters/0')).toMatchObject({
       url: 'https://example.com/api/b.yaml',
       pointer: '/id',
@@ -642,7 +642,7 @@ describe('a $ref inside a map', () => {
       components: { callbacks: { onEvent: callback } },
     });
 
-    const documents = await loadDocuments(root, { baseUrl: base });
+    const documents = await loadDocuments(root, { documentUrl: base });
     expect(documents.byUrl.get(base)).toBe(root);
     expect(resolve(documents, '/paths/~1pets/post/callbacks/onEvent').value).toBe(callback);
   });
@@ -660,11 +660,11 @@ describe('a $ref inside a map', () => {
       'https://example.com/api/a.yaml': { $ref: 'b.yaml' },
       'https://example.com/api/b.yaml': { $ref: 'a.yaml' },
     });
-    await expect(loadExpressDocuments(root, { baseUrl: base, readDocument })).rejects.toMatchObject(
-      {
-        code: 'reference_cycle',
-      },
-    );
+    await expect(
+      loadExpressDocuments(root, { documentUrl: base, readDocument }),
+    ).rejects.toMatchObject({
+      code: 'reference_cycle',
+    });
   });
 });
 
@@ -676,7 +676,7 @@ async function loadFixture(
   const calls: string[] = [];
   const source = await loadDocument(url);
   const documents = await load(deepFreeze(source), {
-    baseUrl: url,
+    documentUrl: url,
     readDocument: async (u) => {
       calls.push(u);
       return deepFreeze(await loadDocument(u));

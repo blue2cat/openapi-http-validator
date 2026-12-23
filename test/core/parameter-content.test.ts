@@ -19,7 +19,7 @@ const spec = {
   components: { schemas: { Item: schema } },
   paths: { '/{item}': { get: { parameters, responses } } },
 };
-const validator = await createValidator(spec, { requests: { allErrors: true } });
+const validator = await createValidator(spec, { validateRequests: { collectAllIssues: true } });
 const request = { method: 'GET', path: '/%7B%22id%22%3A1%7D' };
 
 it('decodes each content parameter once and preserves JSON types', async () => {
@@ -100,7 +100,10 @@ it('keeps JSON arrays intact and coerces plain text independently', async () => 
     { in: 'header', name: 'Count', content: { 'text/plain': { schema: { type: 'integer' } } } },
   ];
   const paths = { '/': { get: { parameters: fields, responses } } };
-  const check = await createValidator({ ...spec, paths }, { requests: { coerceBody: true } });
+  const check = await createValidator(
+    { ...spec, paths },
+    { validateRequests: { coerceBody: true } },
+  );
 
   const result = await check.validateRequest({
     method: 'GET',
