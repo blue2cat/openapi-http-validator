@@ -106,6 +106,7 @@ const validator = await createValidator(spec, {
 | `maxRequestBodyBytes`       | All adapters   | 1 MiB   | Limit request bytes read by the adapter.                                                   |
 | `maxResponseBodyBytes`      | Fetch and Hono | 1 MiB   | Limit bytes buffered per checked response.                                                 |
 | `resolveHandler`            | Express        | Off     | [Resolve a handler for each operation](../guide/express.md#operation-handlers) at startup. |
+| `useRequestUrl`             | Express        | `false` | Match [mounted routes](../guide/express.md#mounted-routers) using `req.url`.               |
 | `writeBack`                 | Express        | `false` | Copy validated values to the request.                                                      |
 | `validateResponses.onError` | Express        | Unset   | [Handle invalid responses](../guide/express.md#responses) before sending them.             |
 

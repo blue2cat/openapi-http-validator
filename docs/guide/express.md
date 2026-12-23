@@ -42,6 +42,25 @@ Await `validate.ready` before listening so an invalid document stops startup.
 The middleware forwards [validation errors](../reference/errors.md) to
 `next(error)`. Register your error handler after the routes.
 
+## Mounted routers
+
+By default, the validator reads `req.originalUrl`, including the mount path.
+Set `useRequestUrl: true` when a plugin owns its own spec and the host chooses
+where to mount it. The validator reads the path and query from `req.url` as
+they reach the middleware, including any earlier rewrites.
+
+```js
+const router = express.Router();
+router.use(middleware({ apiSpec: spec, useRequestUrl: true }));
+app.use('/api/store', router);
+```
+
+For `GET /api/store/pets/42`, the spec can declare `/pets/{id}` with a server
+URL of `/`. With the default setting, use a server URL of `/api/store` instead.
+If you set `ignoreUndocumented: true` to serve extra routes such as
+`/openapi.json`, test an invalid request under the mount. A missing path
+match would let it reach the handler unchecked.
+
 ## Requests
 
 Register validation before body parsers so security checks run before the

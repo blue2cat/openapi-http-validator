@@ -12,7 +12,9 @@ export function createExpressAdapter({
 }: AdapterInput): Adapter {
   const url = fixtureUrl(testCase.spec);
   const apiSpec = document === undefined ? fileURLToPath(url) : asDocument(document);
+  const useRequestUrl = testCase.express?.useRequestUrl ?? false;
   const validate = middleware({
+    useRequestUrl,
     apiSpec,
     ...testCase.options,
     writeBack: true,
@@ -35,7 +37,8 @@ export function createExpressAdapter({
     },
     observe(req, res) {
       const { openapi: validated } = res.locals;
-      const route = matchRoute(validate, req.method, req.originalUrl);
+      const requestUrl = useRequestUrl ? req.url : req.originalUrl;
+      const route = matchRoute(validate, req.method, requestUrl);
       return { validated, route };
     },
   };

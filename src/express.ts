@@ -33,6 +33,8 @@ export interface ExpressOptions extends ValidatorOptions {
   readonly resolveHandler?: (
     operation: Operation,
   ) => Handler | undefined | Promise<Handler | undefined>;
+  /** Match the current Express URL after mounting or rewriting. Defaults to false. */
+  readonly useRequestUrl?: boolean;
   readonly writeBack?: boolean;
   readonly maxRequestBodyBytes?: number;
 }
@@ -42,6 +44,7 @@ type OnError = (error: ValidationError, body: unknown, request: Request) => void
 interface Request {
   app: { enabled(setting: string): boolean };
   originalUrl: string;
+  url: string;
   method: string;
   headers: HeaderValues;
   cookies?: Record<string, string>;
@@ -67,7 +70,18 @@ export interface Middleware {
 
 /** Starts compilation immediately. Await ready before listening to surface startup errors. */
 export function middleware(options: ExpressOptions): Middleware {
-  const { apiSpec, writeBack = false, maxRequestBodyBytes, resolveHandler, ...rest } = options;
+  const {
+    apiSpec,
+    useRequestUrl = false,
+    writeBack = false,
+    maxRequestBodyBytes,
+    resolveHandler,
+    ...rest
+  } = options;
+  if (typeof useRequestUrl !== 'boolean') {
+    throw new TypeError('Invalid useRequestUrl');
+  }
+
   if (typeof writeBack !== 'boolean') {
     throw new TypeError('Invalid writeBack');
   }
@@ -116,7 +130,8 @@ export function middleware(options: ExpressOptions): Middleware {
       return;
     }
 
-    const input = toHttpRequest(request);
+    const url = useRequestUrl ? request.url : request.originalUrl;
+    const input = toHttpRequest(request, url);
     const requestOptions = hasUnreadBody(request, input)
       ? { context: request, readBody: createBodyReader(request, limit) }
       : { context: request };
@@ -192,9 +207,9 @@ async function resolveOperationHandler(
   return [operation, handler];
 }
 
-function toHttpRequest(request: Request): HttpRequest {
-  const { originalUrl, method, headers } = request;
-  const { path, query } = splitUrl(originalUrl);
+function toHttpRequest(request: Request, url: string): HttpRequest {
+  const { method, headers } = request;
+  const { path, query } = splitUrl(url);
   // Express 4 parsers can leave {} even when they skipped the media type.
   const body = hasBody(headers) && request.readableEnded ? request.body : undefined;
   const parsedCookies = request.cookies ?? parseCookies(headers.cookie);
