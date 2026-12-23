@@ -1,10 +1,10 @@
 import { createParameterCompiler } from './compile-parameter.ts';
-import type { Documents } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { compileMedia } from './media.ts';
 import type { OperationDeclarations } from './operations.ts';
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
 import { compileCookies, compileQuery, type FieldCheck } from './query-and-cookie.ts';
+import type { Source } from './source.ts';
 import type {
   HttpRequest,
   Operation,
@@ -25,14 +25,14 @@ type ValidateRequest = (
 ) => Promise<RequestResult>;
 
 export function compileRequests(
-  documents: Documents,
+  documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
   const settings = typeof options.requests === 'object' ? options.requests : {};
   const policy = {
     useDefaults: true,
     allErrors: settings.allErrors ?? false,
-    forbidden: 'readOnly' as const,
+    access: { forbidden: 'readOnly' as const, schemas: documents.schemas },
     formats: options.formats,
     validateFormats: options.validateFormats !== false,
     mode: options.validateFormats === 'full' ? ('full' as const) : ('fast' as const),

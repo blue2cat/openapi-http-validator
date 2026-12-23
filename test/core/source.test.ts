@@ -12,6 +12,31 @@ function withSchema(schema: unknown, openapi = '3.1.0') {
   return deepFreeze({ ...root, openapi, components: { schemas: { Unused: schema } } });
 }
 
+it('resolves escaped references to normalized entries and keeps other children nested', async () => {
+  const spec = withSchema(
+    {
+      properties: {
+        'a/b~': { type: 'integer', nullable: true },
+        alias: { $ref: '#/components/schemas/Unused/properties/a~1b~0' },
+      },
+    },
+    '3.0.3',
+  );
+  const source = await loadSource(spec, { baseUrl });
+  const alias = { url: baseUrl, pointer: '/components/schemas/Unused/properties/alias' };
+  const target = { url: baseUrl, pointer: '/components/schemas/Unused/properties/a~1b~0' };
+
+  const resolved = source.schemas.resolveTarget(alias);
+  const position = source.schemas.entryPosition(target);
+
+  expect(source.schemas.lookup(alias)).toBeDefined();
+  expect(source.schemas.entryPosition(alias)).toBeUndefined();
+  expect(resolved?.value).toEqual({ type: ['integer', 'null'] });
+  expect(resolved).toBe(source.schemas.lookup(target));
+  expect.assert(position !== undefined);
+  expect(resolved).toBe(source.schemaEntries[position]);
+});
+
 describe('source validation', () => {
   it.each(['3.0.4', '3.1.1'])('accepts a %s document without changing it', async (openapi) => {
     const spec = withSchema({ type: 'string', example: { $schema: 'literal' } }, openapi);

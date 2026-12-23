@@ -5,6 +5,7 @@ import { type Documents, type Located, formatLocation } from './documents.ts';
 import { encodePointerFragment } from './json-pointer.ts';
 import { compileAccess, registerAccess } from './schema-access.ts';
 import { compileAlternatives } from './schema-alternatives.ts';
+import type { SchemaIndex } from './source.ts';
 import type { ValidatorOptions } from './types.ts';
 
 type Policy = Pick<
@@ -13,7 +14,7 @@ type Policy = Pick<
 > & {
   mode?: 'fast' | 'full';
   formats?: ValidatorOptions['formats'];
-  forbidden?: 'readOnly' | 'writeOnly';
+  access?: { forbidden: 'readOnly' | 'writeOnly'; schemas: SchemaIndex };
 };
 
 export function compileContext(documents: Documents, policy: Policy = {}): Ajv2020 {
@@ -22,12 +23,12 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   const resources = new Map<string, Schema>();
   const containers = new Map<string, Map<string, Schema>>();
   const redirects = new Map<string, string>();
-  const { mode = 'fast', formats, forbidden, ...settings } = policy;
+  const { mode = 'fast', formats, access, ...settings } = policy;
   // Validators retain schema values such as const. Keep their copies independent
   // of the caller's document and of the other validation direction.
   const copies = documents.schemaEntries.map((entry) => structuredClone(entry));
-  if (forbidden) {
-    compileAccess(documents, copies, forbidden);
+  if (access) {
+    compileAccess(access.schemas, copies, access.forbidden);
   }
   const entries = copies.toSorted((a, b) => a.pointer.length - b.pointer.length);
   for (const entry of entries) {
@@ -67,8 +68,8 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
   if (policy.validateFormats) {
     registerFormats(context, mode, formats);
   }
-  if (forbidden) {
-    registerAccess(context, forbidden);
+  if (access) {
+    registerAccess(context, access.forbidden);
   }
   if (settings.useDefaults || settings.coerceTypes || settings.removeAdditional) {
     compileAlternatives(context, copies);
