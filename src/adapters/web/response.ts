@@ -1,8 +1,8 @@
-import { isIdentityEncoding, isUtf8, readBytes, staleBodyHeaders } from './body.ts';
-import { ValidationError } from './core/errors.ts';
-import { isJson } from './core/http/media.ts';
-import type { PreparedResponse } from './core/responses.ts';
-import type { HeaderValues, ResponseResult } from './core/types.ts';
+import { ValidationError } from '../../core/errors.ts';
+import { isJson } from '../../core/http/media.ts';
+import type { PreparedResponse } from '../../core/responses.ts';
+import type { HeaderValues, ResponseResult } from '../../core/types.ts';
+import { isIdentityEncoding, isUtf8, readBytes, staleBodyHeaders } from '../shared/body.ts';
 
 export function errorResponse(error: ValidationError): Response {
   const issues = error.issues.map(({ in: location, path, code }) => ({ in: location, path, code }));

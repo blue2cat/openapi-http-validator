@@ -1,26 +1,27 @@
-import { formatLocation, isList, isRecord, type Located } from './documents.ts';
-import { isJson, parseParameterMediaType } from './http/media.ts';
-import { appendPointer } from './json-pointer.ts';
-import type { Parameter } from './operations.ts';
-import type { ParameterCheck } from './parameter-value.ts';
-import { createCompiler } from './schema/compiler.ts';
-import type { SchemaIndex, Source } from './source.ts';
+import { formatLocation, isList, isRecord, type Located } from '../documents/location.ts';
+import type { SchemaIndex, Source } from '../documents/source.ts';
+import { isJson, parseParameterMediaType } from '../http/media.ts';
+import { appendPointer } from '../json-pointer.ts';
+import type { Parameter } from '../operations.ts';
+import { createCompiler } from '../schema/compiler.ts';
+import type { SchemaPolicies } from '../schema/policy.ts';
+import type { ParameterCheck } from './value.ts';
 
 type CompileParameter = (parameter: Parameter) => ParameterCheck & ParameterShape;
 
 export function createParameterCompiler(
   documents: Source,
-  policy: Parameters<typeof createCompiler>[1],
+  policies: SchemaPolicies,
 ): CompileParameter {
-  const compileParameter = createCompiler(documents, { ...policy, coerceTypes: true });
-  const compileJson = createCompiler(documents, { ...policy, coerceTypes: false });
+  const compileParameter = createCompiler(documents, policies.parameter);
+  const compileJson = createCompiler(documents, policies.jsonParameter);
 
   return function compileParameterValue({
     definition,
+    required,
     schema,
     content,
   }: Parameter): ParameterCheck & ParameterShape {
-    const required = definition.in === 'path' || definition.required === true;
     if (definition.content === undefined) {
       if (!schema) {
         throw new TypeError('Expected a parameter schema or content');

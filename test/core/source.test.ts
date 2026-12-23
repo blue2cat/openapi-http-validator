@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadSource } from '../../src/core/source.ts';
+import { loadSource } from '../../src/core/documents/source.ts';
 import { deepFreeze } from '../parity/helpers.ts';
 
 const baseUrl = 'https://example.org/api.yaml';

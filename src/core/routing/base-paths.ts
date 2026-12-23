@@ -1,4 +1,5 @@
-import { DocumentError, isRecord, isList } from './documents.ts';
+import { DocumentError } from '../documents/errors.ts';
+import { isRecord, isList } from '../documents/location.ts';
 import { matchPlaceholders } from './path-templates.ts';
 
 // The scheme is optional and can be a variable. Treat everything after // up to

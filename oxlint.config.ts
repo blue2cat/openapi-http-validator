@@ -54,6 +54,10 @@ export default defineConfig({
           {
             patterns: [
               { group: ['express', 'express/*', 'hono', 'hono/*'], message: runtimeNeutral },
+              {
+                group: ['**/adapters/**', '../**/{index,express,fetch,hono}.ts'],
+                message: 'Adapters and entry points import the core, never the reverse.',
+              },
             ],
           },
         ],

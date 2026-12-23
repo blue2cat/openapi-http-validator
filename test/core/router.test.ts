@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
+import { loadSource } from '../../src/core/documents/source.ts';
 import { compileOperations } from '../../src/core/operations.ts';
-import { compileRouter } from '../../src/core/router.ts';
-import { loadSource } from '../../src/core/source.ts';
+import { compileRouter } from '../../src/core/routing/router.ts';
 import type { ValidatorOptions } from '../../src/core/types.ts';
 
 const get = { responses: {} };
@@ -51,7 +51,7 @@ it('keeps encoded delimiters and separators intact inside literal punctuation', 
   expect(match('GET', "/a*b/People('A%2FB')/[x%2Cy+z%3B]")).toMatchObject({
     rawParams: { name: 'A%2FB', left: 'x%2Cy', right: 'z%3B' },
   });
-  expect(match('GET', "/aXb/People('A')/[x+y]")).toMatchObject({ error: { status: 404 } });
+  expect(match('GET', "/aXb/People('A')/[x+y]")).toMatchObject({ kind: 'not_found' });
 });
 
 it.each(['{rest}*', '{rest}(*)', '*rest'])(
@@ -62,8 +62,8 @@ it.each(['{rest}*', '{rest}(*)', '*rest'])(
     const disabled = await router(paths);
     expect(enabled('GET', '/files/a/b')).toMatchObject({ rawParams: { rest: 'a/b' } });
     expect(enabled('GET', '/files/a')).toMatchObject({ rawParams: { id: 'a' } });
-    expect(enabled('GET', '/files/')).toMatchObject({ error: { status: 404 } });
-    expect(disabled('GET', '/files/a/b')).toMatchObject({ error: { status: 404 } });
+    expect(enabled('GET', '/files/')).toMatchObject({ kind: 'not_found' });
+    expect(disabled('GET', '/files/a/b')).toMatchObject({ kind: 'not_found' });
   },
 );
 
@@ -72,9 +72,9 @@ it('preserves capture case and parameter names under case folding', async () => 
   const match = await router(paths);
   const insensitive = await router(paths, { caseSensitivePaths: false, strictTrailingSlash: true });
   expect(match('GET', '/Pets/Ab:Clone/')).toMatchObject({ rawParams: { petId: 'Ab' } });
-  expect(match('GET', '/pets/Ab:clone')).toMatchObject({ error: { status: 404 } });
+  expect(match('GET', '/pets/Ab:clone')).toMatchObject({ kind: 'not_found' });
   expect(insensitive('GET', '/pets/Ab:clone')).toMatchObject({ rawParams: { petId: 'Ab' } });
-  expect(insensitive('GET', '/pets/Ab:clone/')).toMatchObject({ error: { status: 404 } });
+  expect(insensitive('GET', '/pets/Ab:clone/')).toMatchObject({ kind: 'not_found' });
 });
 
 it('uses enum and default values within a server segment and respects boundaries', async () => {
@@ -127,7 +127,8 @@ it('tries longer effective servers first and falls back on a miss', async () => 
   expect(match('GET', '/api/v1/users')).toMatchObject({ basePath: '/api' });
   expect(match('POST', '/write/pets')).toMatchObject({ basePath: '/write' });
   expect(match('POST', '/api/v1/pets')).toMatchObject({
-    error: { status: 405, headers: { Allow: 'GET' } },
+    kind: 'method_not_allowed',
+    allow: ['GET'],
   });
 });
 
@@ -141,22 +142,18 @@ it.each(['HEAD', 'OPTIONS'])('only matches explicitly declared %s operations', a
     compiled: { operation: { method } },
   });
   expect(match(method, '/pets')).toMatchObject({
-    kind: 'invalid',
-    error: {
-      status: 405,
-      headers: { Allow: 'GET, POST' },
-      issues: [{ in: 'method', path: '', code: 'method_not_allowed' }],
-    },
+    kind: 'method_not_allowed',
+    allow: ['GET', 'POST'],
   });
 });
 
 it('distinguishes malformed and missing paths inside managed bases', async () => {
   const match = await router({ '/{id}': { get } }, {}, [{ url: '/api' }]);
   expect(match('GET', '/api/%E0%A4%A')).toMatchObject({
-    error: { status: 400, issues: [{ in: 'path', path: '', code: 'malformed_uri' }] },
+    kind: 'malformed_path',
   });
   expect(match('GET', '/api/a/b')).toMatchObject({
-    error: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
+    kind: 'not_found',
   });
   expect(match('GET', '/other/%')).toEqual({ kind: 'skipped', reason: 'unmanaged' });
 });
@@ -175,7 +172,7 @@ it.each([
   const match = await router(paths, options, [{ url: '/v1' }]);
 
   expect(match('GET', path)).toMatchObject({
-    error: { status: 400, issues: [{ in: 'path', path: '', code: 'malformed_uri' }] },
+    kind: 'malformed_path',
   });
 });
 
@@ -191,7 +188,7 @@ it('isolates stateful ignore patterns and skips undocumented paths and methods',
   expect(ignorePaths.lastIndex).toBe(2);
   expect(match('GET', '/unknown')).toEqual({ kind: 'skipped', reason: 'undocumented' });
   expect(match('POST', '/pets')).toEqual({ kind: 'skipped', reason: 'undocumented' });
-  expect(match('GET', '/%')).toMatchObject({ error: { status: 400 } });
+  expect(match('GET', '/%')).toMatchObject({ kind: 'malformed_path' });
 });
 
 it('combines methods for the same literal and default-valued base', async () => {
@@ -202,7 +199,7 @@ it('combines methods for the same literal and default-valued base', async () => 
     servers,
   );
   expect(match('POST', '/v1/pets')).toMatchObject({ kind: 'matched', basePath: '/v1' });
-  expect(match('DELETE', '/v1/pets')).toMatchObject({ error: { headers: { Allow: 'GET, POST' } } });
+  expect(match('DELETE', '/v1/pets')).toMatchObject({ allow: ['GET', 'POST'] });
 });
 
 it('rejects a missing server variable default at startup', async () => {

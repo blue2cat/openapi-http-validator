@@ -1,5 +1,5 @@
+import { compileWeb, type WebOptions, type Handler } from './adapters/web/exchange.ts';
 import type { OpenApiDocument } from './core/types.ts';
-import { compileWeb, type WebOptions, type Handler } from './web.ts';
 
 export type { WebOptions };
 export type FetchMiddleware = (request: Request, handler: Handler) => Promise<Response>;

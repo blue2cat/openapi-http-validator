@@ -1,13 +1,7 @@
-import { fields } from './core/document-shapes.ts';
-import {
-  type Documents,
-  type DocumentOptions,
-  isRecord,
-  isReference,
-  loadDocuments,
-  type Located,
-  type SourceChecks,
-} from './core/documents.ts';
+import { loadDocuments } from '../../core/documents/load.ts';
+import { isRecord, isReference, type Located } from '../../core/documents/location.ts';
+import { fields } from '../../core/documents/shapes.ts';
+import type { Documents, DocumentOptions, SourceChecks } from '../../core/documents/types.ts';
 
 export async function loadExpressDocuments(
   spec: unknown,

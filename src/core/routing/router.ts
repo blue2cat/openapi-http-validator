@@ -1,10 +1,10 @@
+import { formatLocation } from '../documents/location.ts';
+import { appendPointer } from '../json-pointer.ts';
+import type { CompiledOperation, Operations } from '../operations.ts';
+import type { ValidatorOptions, SkipReason } from '../types.ts';
 import { compileBasePath, matchBasePaths, type BasePath } from './base-paths.ts';
-import { formatLocation } from './documents.ts';
-import { ValidationError } from './errors.ts';
-import { appendPointer } from './json-pointer.ts';
-import type { CompiledOperation, Operations } from './operations.ts';
+import type { RoutingFailure } from './errors.ts';
 import { addRoute, createRoutes, matchRoute, type Routes, type Candidate } from './routes.ts';
-import type { ValidatorOptions, SkipReason } from './types.ts';
 
 type Match<T> =
   | {
@@ -14,7 +14,7 @@ type Match<T> =
       rawParams: Readonly<Record<string, string>>;
     }
   | { kind: 'skipped'; reason: SkipReason }
-  | { kind: 'invalid'; error: ValidationError; allow?: readonly string[] };
+  | RoutingFailure;
 
 interface Mount<T> {
   base: BasePath;
@@ -37,7 +37,7 @@ export function compileRouter<T>(
   return function matchOperation(method, path) {
     // Reject before skipping: a framework may still route such a path to a documented handler.
     if (!isEncodedPath(path)) {
-      return invalid(400, 'malformed_uri', 'Expected a percent-encoded absolute path');
+      return { kind: 'malformed_path', message: 'Expected a percent-encoded absolute path' };
     }
 
     if (ignored?.(path)) {
@@ -53,7 +53,7 @@ export function compileRouter<T>(
     try {
       decodeURIComponent(path);
     } catch {
-      return invalid(400, 'malformed_uri', 'Malformed path encoding');
+      return { kind: 'malformed_path', message: 'Malformed path encoding' };
     }
 
     for (const { routes, length } of bases) {
@@ -82,7 +82,7 @@ export function compileRouter<T>(
       return { kind: 'skipped', reason: 'undocumented' };
     }
 
-    return invalid(404, 'not_found', 'Unknown path');
+    return { kind: 'not_found' };
   };
 }
 
@@ -189,28 +189,10 @@ function selectMethod<T>(
       return { kind: 'skipped', reason: 'undocumented' };
     }
 
-    const methods = [...endpoint.methods.keys()];
-    const headers = { Allow: methods.join(', ') };
-    const issue = {
-      in: 'method',
-      path: '',
-      code: 'method_not_allowed',
-      message: 'Undocumented method',
-    } as const;
-
-    return {
-      kind: 'invalid',
-      allow: methods,
-      error: new ValidationError(405, [issue], { headers }),
-    };
+    return { kind: 'method_not_allowed', allow: [...endpoint.methods.keys()] };
   }
 
   const pairs = endpoint.names.map((name, index) => [name, captures[index] ?? ''] as const);
 
   return { kind: 'matched', compiled, basePath, rawParams: Object.fromEntries(pairs) };
-}
-
-function invalid(status: number, code: string, message: string): Match<never> {
-  const error = new ValidationError(status, [{ in: 'path', path: '', code, message }]);
-  return { kind: 'invalid', error };
 }

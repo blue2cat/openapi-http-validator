@@ -1,13 +1,13 @@
-import type { loadDocuments } from './documents.ts';
-import { ValidationError } from './errors.ts';
+import type { loadDocuments } from './documents/load.ts';
+import { loadSource, type Source } from './documents/source.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
 import { compileResponses, type PreparedResponse } from './responses.ts';
-import { compileRouter } from './router.ts';
+import { createRoutingError } from './routing/errors.ts';
+import { compileRouter } from './routing/router.ts';
 import { checkSchema } from './schema/compiler.ts';
 import { compileSecurity, type CompileFallback } from './security.ts';
-import { loadSource, type Source } from './source.ts';
 import type {
   HttpResponse,
   Operation,
@@ -68,10 +68,7 @@ export async function compileExchange(
       const pathParams = decodePath(result.rawParams);
       return { ...result, pathParams };
     } catch {
-      const error = new ValidationError(400, [
-        { in: 'path', path: '', code: 'malformed_uri', message: 'Malformed path parameter' },
-      ]);
-      return { kind: 'invalid', error } as const;
+      return { kind: 'malformed_path', message: 'Malformed path parameter' } as const;
     }
   }
 
@@ -87,21 +84,12 @@ export async function compileExchange(
   const validator: Validator = {
     match(method, path) {
       const result = matchOperation(method, path);
-      if (result.kind === 'skipped') {
-        return result;
+      if (result.kind === 'malformed_path') {
+        return { kind: 'malformed_path', error: createRoutingError(result) };
       }
 
-      if (result.kind === 'invalid') {
-        const { error } = result;
-        if ('allow' in result && result.allow) {
-          return { kind: 'method_not_allowed', allow: result.allow };
-        }
-
-        if (error.status === 404) {
-          return { kind: 'not_found' };
-        }
-
-        return { kind: 'malformed_path', error };
+      if (result.kind !== 'matched') {
+        return result;
       }
 
       const { compiled, basePath, pathParams } = result;
@@ -115,8 +103,8 @@ export async function compileExchange(
         return result;
       }
 
-      if (result.kind === 'invalid') {
-        return { kind: 'invalid', operation: undefined, error: result.error };
+      if (result.kind !== 'matched') {
+        return { kind: 'invalid', operation: undefined, error: createRoutingError(result) };
       }
 
       const { compiled, basePath } = result;

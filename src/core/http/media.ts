@@ -1,7 +1,5 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
-import type { SchemaEntry } from '../documents.ts';
 import type { Content } from '../operations.ts';
+import type { CompileSchema, SchemaCheck } from '../schema/compiler.ts';
 import type { HeaderValues } from '../types.ts';
 
 const mediaTypeName = /[a-z0-9][a-z0-9!#$&^_.+-]*/.source;
@@ -18,21 +16,18 @@ interface MediaType {
 
 interface Declaration extends MediaType {
   specificity: number;
-  validate: ValidateFunction | undefined;
+  validate: SchemaCheck | undefined;
 }
 
 interface Match {
   type: string;
   charset: string | undefined;
-  validate: ValidateFunction | undefined;
+  validate: SchemaCheck | undefined;
 }
 
 type MatchMedia = (header: HeaderValues[string]) => Match | undefined;
 
-export function compileMedia(
-  content: Content | undefined,
-  compile: (schema: SchemaEntry) => ValidateFunction,
-): MatchMedia {
+export function compileMedia(content: Content | undefined, compile: CompileSchema): MatchMedia {
   const declarations = compileDeclarations(content, compile);
 
   return function matchMedia(header) {
@@ -66,10 +61,7 @@ export function compileMedia(
 
 // Sorted most specific first: exact types, then ranges such as `text/*`, then
 // `*/*`. More parameters break a tie.
-function compileDeclarations(
-  content: Content | undefined,
-  compile: (schema: SchemaEntry) => ValidateFunction,
-): Declaration[] {
+function compileDeclarations(content: Content | undefined, compile: CompileSchema): Declaration[] {
   const declarations: Declaration[] = [];
   for (const [name, media] of content ?? []) {
     const parsed = parseMediaType(name);

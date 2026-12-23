@@ -1,14 +1,15 @@
 import addFormats from 'ajv-formats';
 import { Ajv2020, type Options, type Schema, type ValidateFunction } from 'ajv/dist/2020.js';
 
-import { type Documents, type Located, formatLocation } from './documents.ts';
-import { encodePointerFragment } from './json-pointer.ts';
-import { compileAccess, registerAccess } from './schema-access.ts';
-import { compileAlternatives } from './schema-alternatives.ts';
-import type { SchemaIndex } from './source.ts';
-import type { ValidatorOptions } from './types.ts';
+import { type Located, formatLocation } from '../documents/location.ts';
+import type { SchemaIndex } from '../documents/source.ts';
+import type { Documents } from '../documents/types.ts';
+import { encodePointerFragment } from '../json-pointer.ts';
+import type { ValidatorOptions } from '../types.ts';
+import { compileAccess, registerAccess } from './access.ts';
+import { compileAlternatives } from './alternatives.ts';
 
-type Policy = Pick<
+export type SchemaPolicy = Pick<
   Options,
   'coerceTypes' | 'useDefaults' | 'removeAdditional' | 'allErrors' | 'validateFormats'
 > & {
@@ -17,7 +18,7 @@ type Policy = Pick<
   access?: { forbidden: 'readOnly' | 'writeOnly'; schemas: SchemaIndex };
 };
 
-export function compileContext(documents: Documents, policy: Policy = {}): Ajv2020 {
+export function compileContext(documents: Documents, policy: SchemaPolicy = {}): Ajv2020 {
   const { mode = 'fast', formats, access, ...settings } = policy;
   // Validators retain schema values such as const. Keep their copies independent
   // of the caller's document and of the other validation direction.

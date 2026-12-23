@@ -1,332 +1,157 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
-import { createParameterCompiler } from './compile-parameter.ts';
+import type { Source } from './documents/source.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { normalizeHeaders } from './http/headers.ts';
-import { compileMedia } from './http/media.ts';
-import type { OperationDeclarations, Parameter } from './operations.ts';
-import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
-import { compileCookies, compileQuery, type FieldCheck } from './query-and-cookie.ts';
+import type { OperationDeclarations } from './operations.ts';
+import { compileParameterChecks } from './parameters/compile-checks.ts';
+import { createParameterCompiler } from './parameters/compile.ts';
+import { type PathOrHeaderCheck, validateParameters } from './parameters/path-and-header.ts';
+import { compileCookies, compileQuery } from './parameters/query-and-cookie.ts';
+import { compileRequestBody, type RequestBody } from './request-body.ts';
 import { createCompiler } from './schema/compiler.ts';
-import { collectSchemaIssues } from './schema/issues.ts';
-import type { Source } from './source.ts';
+import { resolveSchemaPolicies } from './schema/policy.ts';
+import { collectApiKeyNames } from './security.ts';
 import type {
+  HeaderValues,
   HttpRequest,
   Operation,
+  RequestOptions,
   RequestResult,
+  RequestValues,
   ValidateRequestOptions,
   ValidatorOptions,
 } from './types.ts';
 
 type ValidateRequest = (
   request: HttpRequest,
-  captures: {
-    rawParams: Readonly<Record<string, string>>;
-    pathParams: Readonly<Record<string, string>>;
-  },
+  captures: PathCaptures,
   basePath: string,
   readBody: ValidateRequestOptions['readBody'],
 ) => Promise<RequestResult>;
+
+interface PathCaptures {
+  readonly rawParams: Readonly<Record<string, string>>;
+  readonly pathParams: Readonly<Record<string, string>>;
+}
 
 export function compileRequests(
   documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
-  const { formats, requests, validateFormats } = options;
-  const settings = typeof requests === 'object' ? requests : {};
-  const { allErrors = false, coerceBody = false, removeAdditional = false } = settings;
-  const policy = {
-    useDefaults: true,
-    allErrors,
-    access: { forbidden: 'readOnly' as const, schemas: documents.schemas },
-    formats,
-    validateFormats: validateFormats !== false,
-    mode: validateFormats === 'full' ? ('full' as const) : ('fast' as const),
-  };
-  const compileParameterValue = createParameterCompiler(documents, policy);
-  const compileBody = createCompiler(documents, {
-    ...policy,
-    coerceTypes: coerceBody,
-    removeAdditional,
-  });
+  const settings = typeof options.requests === 'object' ? options.requests : {};
+  const policies = resolveSchemaPolicies(documents, options, 'request');
+  const { allErrors } = policies;
+  const compileParameterValue = createParameterCompiler(documents, policies);
+  const compileBodySchema = createCompiler(documents, policies.body);
 
   return function prepare({ operation, parameters, requestBody, security }) {
     const checks = compileParameterChecks(parameters, compileParameterValue);
-    const matchMedia = compileMedia(requestBody?.content, compileBody);
+    const body = compileRequestBody(requestBody, compileBodySchema);
     const apiKeys = collectApiKeyNames(security);
-    const allowUnknown =
-      operation.definition['x-eov-allow-unknown-query-parameters'] ??
-      settings.allowUnknownQueryParameters;
+    const allowUnknown = allowsUnknownQuery(operation, settings);
 
     return compileRequest({
       operation,
       pathChecks: checks.path,
       headerChecks: checks.header,
-      queryChecks: checks.query,
       validateCookies: compileCookies(checks.cookie, apiKeys.cookie, allErrors),
-      queryKeys: apiKeys.query,
-      matchMedia,
-      hasBodyDeclaration: requestBody !== undefined,
-      required: requestBody?.required === true,
-      allowUnknown: allowUnknown === true,
+      validateQuery: compileQuery(checks.query, apiKeys.query, { allowUnknown, allErrors }),
+      body,
       allErrors,
     });
   };
 }
 
-type CompileParameterValue = ReturnType<typeof createParameterCompiler>;
-type ParameterValueCheck = ReturnType<CompileParameterValue>;
-
-interface ParameterChecks {
-  readonly path: Map<string, PathOrHeaderCheck>;
-  readonly header: Map<string, PathOrHeaderCheck>;
-  readonly query: Map<string, FieldCheck>;
-  readonly cookie: Map<string, FieldCheck>;
-}
-
-function compileParameterChecks(
-  parameters: OperationDeclarations['parameters'],
-  compileParameterValue: CompileParameterValue,
-): ParameterChecks {
-  const checks: ParameterChecks = {
-    path: new Map(),
-    header: new Map(),
-    query: new Map(),
-    cookie: new Map(),
-  };
-  for (const parameter of parameters) {
-    const { definition } = parameter;
-    const { in: location, name } = definition;
-    const header =
-      location === 'header' && typeof name === 'string' ? name.toLowerCase() : undefined;
-    // OpenAPI says these declarations SHALL be ignored. Media and security checks cover them.
-    if (header === 'accept' || header === 'content-type' || header === 'authorization') {
-      continue;
-    }
-
-    if (typeof name !== 'string') {
-      throw new TypeError('Expected a named parameter');
-    }
-
-    const check = compileParameterValue(parameter);
-    if (location === 'query') {
-      checks.query.set(name, compileFieldCheck(definition, check));
-      continue;
-    }
-
-    if (location === 'cookie') {
-      checks.cookie.set(name, compileFieldCheck(definition, check));
-      continue;
-    }
-
-    if (location === 'path') {
-      checks.path.set(name, compilePathOrHeaderCheck(definition, check));
-      continue;
-    }
-
-    if (header === undefined) {
-      throw new TypeError('Unsupported parameter location');
-    }
-
-    checks.header.set(header, compilePathOrHeaderCheck(definition, check));
-  }
-  return checks;
-}
-
-function compileFieldCheck(
-  definition: Parameter['definition'],
-  check: ParameterValueCheck,
-): FieldCheck {
-  const { in: location, style, explode } = definition;
-  const isCookie = location === 'cookie';
-  if (isCookie && style !== undefined && style !== 'form') {
-    throw new TypeError('Cookie parameters require form style');
-  }
-
-  const isDelimited = style === 'spaceDelimited' || style === 'pipeDelimited';
-  if (style !== undefined && style !== 'form' && style !== 'deepObject' && !isDelimited) {
-    throw new TypeError('Unsupported query parameter style');
-  }
-
-  if (isDelimited && check.kind === 'scalar') {
-    throw new TypeError('Delimited query parameters require an array or object');
-  }
-
-  if (style === 'deepObject' && (check.kind !== 'object' || explode === false)) {
-    throw new TypeError('deepObject requires an exploded object');
-  }
-
-  return {
-    ...check,
-    style: style ?? 'form',
-    explode: isDelimited ? explode === true : explode !== false,
-    allowEmpty: isCookie || definition.allowEmptyValue === true,
-    allowReserved: isCookie || definition.allowReserved === true,
-  };
-}
-
-function compilePathOrHeaderCheck(
-  definition: Parameter['definition'],
-  check: ParameterValueCheck,
-): PathOrHeaderCheck {
-  const style = definition.style ?? 'simple';
-  if (definition.in === 'header' && style !== 'simple') {
-    throw new TypeError('Only simple header parameters are supported');
-  }
-
-  if (style !== 'simple' && style !== 'label' && style !== 'matrix') {
-    throw new TypeError('Unsupported path parameter style');
-  }
-
-  return { ...check, style, explode: definition.explode === true };
-}
-
-function collectApiKeyNames(security: OperationDeclarations['security']): {
-  cookie: Set<string>;
-  query: Set<string>;
-} {
-  const names = { cookie: new Set<string>(), query: new Set<string>() };
-  for (const group of security) {
-    for (const { scheme } of group) {
-      const { in: location, name, type } = scheme;
-      if (type === 'apiKey' && location === 'cookie' && typeof name === 'string') {
-        names.cookie.add(name);
-      }
-      if (type === 'apiKey' && location === 'query' && typeof name === 'string') {
-        names.query.add(name);
-      }
-    }
-  }
-  return names;
+// The EOV extension applies on every adapter and in direct core use.
+function allowsUnknownQuery({ definition }: Operation, settings: RequestOptions): boolean {
+  const override = definition['x-eov-allow-unknown-query-parameters'];
+  const allowUnknown = override ?? settings.allowUnknownQueryParameters;
+  return allowUnknown === true;
 }
 
 interface RequestChecks {
-  validateCookies: ReturnType<typeof compileCookies>;
-  queryKeys: ReadonlySet<string>;
-  queryChecks: ReadonlyMap<string, FieldCheck>;
-  operation: Operation;
-  pathChecks: ReadonlyMap<string, PathOrHeaderCheck>;
-  headerChecks: ReadonlyMap<string, PathOrHeaderCheck>;
-  matchMedia: ReturnType<typeof compileMedia>;
-  hasBodyDeclaration: boolean;
-  required: boolean;
-  allowUnknown: boolean;
-  allErrors: boolean;
+  readonly operation: Operation;
+  readonly pathChecks: ReadonlyMap<string, PathOrHeaderCheck>;
+  readonly headerChecks: ReadonlyMap<string, PathOrHeaderCheck>;
+  readonly validateQuery: ReturnType<typeof compileQuery>;
+  readonly validateCookies: ReturnType<typeof compileCookies>;
+  readonly body: RequestBody;
+  readonly allErrors: boolean;
 }
 
-function compileRequest({
-  operation,
-  pathChecks,
-  headerChecks,
-  queryChecks,
-  queryKeys,
-  validateCookies,
-  matchMedia,
-  hasBodyDeclaration,
-  required,
-  allowUnknown,
-  allErrors,
-}: RequestChecks): ValidateRequest {
-  function invalid(status: number, issues: ValidationIssue[]): RequestResult {
-    return { kind: 'invalid', operation, error: new ValidationError(status, issues) };
+function compileRequest(checks: RequestChecks): ValidateRequest {
+  const { operation, body } = checks;
+
+  function invalid(error: ValidationError): RequestResult {
+    return { kind: 'invalid', operation, error };
   }
 
-  const validateQuery = compileQuery(queryChecks, queryKeys, { allowUnknown, allErrors });
-
-  return async function validateRequest(request, { rawParams, pathParams }, basePath, readBody) {
-    let { body: input } = request;
-    const normalized = normalizeHeaders(request);
-    const header = normalized['content-type'];
-    const media = matchMedia(header);
-    const needsMedia =
-      readBody !== undefined || input !== undefined || (hasBodyDeclaration && header !== undefined);
-    if (needsMedia && !media) {
-      return invalid(415, [
-        {
-          in: 'header',
-          path: '/content-type',
-          code: 'unsupported_media_type',
-          message: 'Expected a declared request media type',
-        },
-      ]);
-    }
-
-    if (readBody && media) {
-      try {
-        input = await readBody(media.type, media.charset);
-      } catch (error) {
-        if (error instanceof ValidationError) {
-          return { kind: 'invalid', operation, error };
-        }
-
-        if (error instanceof SyntaxError) {
-          return invalid(400, [
-            { in: 'body', path: '', code: 'malformed_json', message: 'Invalid JSON' },
-          ]);
-        }
-
-        throw error;
-      }
+  return async function validateRequest(request, captures, basePath, readBody) {
+    const headers = normalizeHeaders(request);
+    const input = await body.read(request.body, headers['content-type'], readBody);
+    if (!input.ok) {
+      return invalid(input.error);
     }
 
     const issues: ValidationIssue[] = [];
-    const path = validateParameters(
-      {
-        location: 'path',
-        checks: pathChecks,
-        raw: rawParams,
-        decoded: pathParams,
-        allErrors,
-      },
-      issues,
-    );
-    if (issues.length && !allErrors) {
-      return invalid(400, issues);
+    const parameters = validateRequestParameters(checks, { request, headers, captures }, issues);
+    if (!parameters) {
+      return invalid(new ValidationError(400, issues));
     }
 
-    const query = validateQuery(request.query, issues);
-    if (issues.length && !allErrors) {
-      return invalid(400, issues);
-    }
-
-    const headers = validateParameters(
-      { location: 'header', checks: headerChecks, raw: normalized, allErrors },
-      issues,
-    );
-    if (issues.length && !allErrors) {
-      return invalid(400, issues);
-    }
-
-    const cookies = validateCookies(request.cookies, normalized.cookie, issues);
-    if (issues.length && !allErrors) {
-      return invalid(400, issues);
-    }
-
-    const body = validateBody(input, media?.validate, required, issues);
+    const value = input.validate(issues);
     if (issues.length) {
-      return invalid(400, issues);
+      return invalid(new ValidationError(400, issues));
     }
 
-    const values = { path, query, headers, cookies, body };
-    return { kind: 'valid', operation, basePath, values };
+    return { kind: 'valid', operation, basePath, values: { ...parameters, body: value } };
   };
 }
 
-// Defaults, coercion and removeAdditional change the value, so validate a copy.
-function validateBody(
-  input: unknown,
-  validate: ValidateFunction | undefined,
-  required: boolean,
+interface ParameterInput {
+  readonly request: HttpRequest;
+  readonly headers: HeaderValues;
+  readonly captures: PathCaptures;
+}
+
+/** Returns undefined when an issue should stop validation. */
+function validateRequestParameters(
+  checks: RequestChecks,
+  { request, headers: raw, captures }: ParameterInput,
   issues: ValidationIssue[],
-): unknown {
-  const body = { value: structuredClone(input) };
-  if (body.value === undefined && required) {
-    issues.push({ in: 'body', path: '', code: 'required', message: 'Missing request body' });
+): Omit<RequestValues, 'body'> | undefined {
+  const { pathChecks, headerChecks, allErrors } = checks;
+
+  const path = validateParameters(
+    {
+      location: 'path',
+      checks: pathChecks,
+      raw: captures.rawParams,
+      decoded: captures.pathParams,
+      allErrors,
+    },
+    issues,
+  );
+  if (issues.length && !allErrors) {
+    return undefined;
   }
 
-  if (body.value !== undefined && validate && !validate(body)) {
-    collectSchemaIssues(issues, validate, 'body', '');
+  const query = checks.validateQuery(request.query, issues);
+  if (issues.length && !allErrors) {
+    return undefined;
   }
 
-  return body.value;
+  const headers = validateParameters(
+    { location: 'header', checks: headerChecks, raw, allErrors },
+    issues,
+  );
+  if (issues.length && !allErrors) {
+    return undefined;
+  }
+
+  const cookies = checks.validateCookies(request.cookies, raw.cookie, issues);
+  if (issues.length && !allErrors) {
+    return undefined;
+  }
+
+  return { path, query, headers, cookies };
 }

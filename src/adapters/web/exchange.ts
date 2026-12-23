@@ -1,14 +1,14 @@
-import { bodyError, resolveParser, readBytes, resolveLimit } from './body.ts';
-import { parseCookies } from './core/http/cookies.ts';
-import { collectFields } from './core/http/fields.ts';
+import { parseCookies } from '../../core/http/cookies.ts';
+import { collectFields } from '../../core/http/fields.ts';
 import type {
   HttpRequest,
   OpenApiDocument,
   RequestValues,
   ValidatorOptions,
-} from './core/types.ts';
-import { compileExchange } from './core/validator.ts';
-import { errorResponse, validateResponse } from './web-response.ts';
+} from '../../core/types.ts';
+import { compileExchange } from '../../core/validator.ts';
+import { bodyError, resolveParser, readBytes, resolveLimit } from '../shared/body.ts';
+import { errorResponse, validateResponse } from './response.ts';
 
 export interface WebOptions extends ValidatorOptions {
   /** Maximum request body size in bytes. Defaults to 1 MiB. */

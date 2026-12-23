@@ -2,26 +2,24 @@ import Draft04 from 'ajv-draft-04';
 import addFormats from 'ajv-formats';
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 
-import {
-  childSchemas,
-  documentSchemas,
-  DocumentError,
-  type DocumentOptions,
-  type Documents,
-  formatLocation,
-  loadDocuments,
-  type Located,
-  type ReferenceContext,
-  type SchemaEntry,
-  type SourceChecks,
-  type Version,
-} from './documents.ts';
-import { appendPointer, evaluatePointer } from './json-pointer.ts';
-import { normalizeSchema } from './normalize-schema.ts';
-import { errorProperty } from './schema/issues.ts';
-import document30 from './schemas/3.0-schema-2024-10-18.json' with { type: 'json' };
-import vocabulary from './schemas/3.1-meta-2024-11-10.json' with { type: 'json' };
-import document31 from './schemas/3.1-schema-2026-11-05.json' with { type: 'json' };
+import { appendPointer, evaluatePointer } from '../json-pointer.ts';
+import { errorProperty } from '../schema/issues.ts';
+import { normalizeSchema } from '../schema/normalize.ts';
+import document30 from '../schemas/3.0-schema-2024-10-18.json' with { type: 'json' };
+import vocabulary from '../schemas/3.1-meta-2024-11-10.json' with { type: 'json' };
+import document31 from '../schemas/3.1-schema-2026-11-05.json' with { type: 'json' };
+import { DocumentError } from './errors.ts';
+import { loadDocuments } from './load.ts';
+import { formatLocation, type Located } from './location.ts';
+import { childSchemas, documentSchemas } from './traversal.ts';
+import type {
+  DocumentOptions,
+  Documents,
+  ReferenceContext,
+  SchemaEntry,
+  SourceChecks,
+} from './types.ts';
+import type { Version } from './version.ts';
 
 const openApi = 'https://spec.openapis.org/oas/3.1/dialect/base';
 const draft = 'https://json-schema.org/draft/2020-12/schema';

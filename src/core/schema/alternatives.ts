@@ -1,7 +1,8 @@
 import { _, type Ajv2020, type KeywordCxt } from 'ajv/dist/2020.js';
 import { assignDefaults } from 'ajv/dist/compile/validate/defaults.js';
 
-import { childSchemas, isRecord, type Located } from './documents.ts';
+import { isRecord, type Located } from '../documents/location.ts';
+import { childSchemas } from '../documents/traversal.ts';
 
 export function compileAlternatives(context: Ajv2020, schemas: readonly Located[]): void {
   let branchDepth = 0;
@@ -102,6 +103,10 @@ function compileBranches(check: KeywordCxt): void {
 
 // Ajv normally suppresses defaults in composite rules because trials share
 // data. Our trials own their copies, so defaults can run before required.
+//
+// Ajv has no public option for this, so we call its internal assignDefaults
+// with compositeRule turned off. That module isn't covered by semver.
+// test/ajv/defaults.test.ts covers what we rely on. Run it on every Ajv upgrade.
 function registerBranchDefaults(
   context: Ajv2020,
   schemas: readonly Located[],

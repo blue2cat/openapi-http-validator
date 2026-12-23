@@ -1,10 +1,8 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
-import type { ValidationIssue } from './errors.ts';
-import { collectSchemaIssues } from './schema/issues.ts';
+import type { ValidationIssue } from '../errors.ts';
+import type { SchemaCheck, SchemaResult } from '../schema/compiler.ts';
 
 export interface ParameterCheck {
-  readonly validate: ValidateFunction | undefined;
+  readonly validate: SchemaCheck | undefined;
   readonly required: boolean;
   readonly json: boolean;
 }
@@ -14,18 +12,18 @@ export function validateValue(
   input: unknown,
   target: { location: 'header' | 'path' | 'query' | 'cookie'; pointer: string },
   issues: ValidationIssue[],
-): { ok: true; value: unknown } | { ok: false } {
+): SchemaResult {
   const { json, validate } = check;
   const { location, pointer } = target;
-  const parameter = { value: input };
   if (input === undefined) {
     issues.push({ in: location, path: pointer, code: 'required', message: 'Missing parameter' });
     return { ok: false };
   }
 
+  let value: unknown = input;
   if (json && typeof input === 'string') {
     try {
-      parameter.value = JSON.parse(input) as unknown;
+      value = JSON.parse(input) as unknown;
     } catch {
       issues.push({
         in: location,
@@ -37,10 +35,5 @@ export function validateValue(
     }
   }
 
-  if (validate && !validate(parameter)) {
-    collectSchemaIssues(issues, validate, location, pointer);
-    return { ok: false };
-  }
-
-  return { ok: true, value: parameter.value };
+  return validate ? validate(value, target, issues) : { ok: true, value };
 }

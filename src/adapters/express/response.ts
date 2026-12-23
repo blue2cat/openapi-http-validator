@@ -1,8 +1,8 @@
+import { ValidationError } from '../../core/errors.ts';
+import { isJson } from '../../core/http/media.ts';
+import type { HttpResponse, ResponseResult } from '../../core/types.ts';
 /* oxlint-disable no-param-reassign -- Express middleware installs hooks on the outgoing response. */
-import { staleBodyHeaders } from './body.ts';
-import { ValidationError } from './core/errors.ts';
-import { isJson } from './core/http/media.ts';
-import type { HttpResponse, ResponseResult } from './core/types.ts';
+import { staleBodyHeaders } from '../shared/body.ts';
 
 interface Check {
   validate: (response: HttpResponse) => ResponseResult;

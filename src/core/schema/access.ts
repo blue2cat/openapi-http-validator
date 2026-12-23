@@ -1,15 +1,9 @@
 import { _, type Ajv2020 } from 'ajv/dist/2020.js';
 
-import {
-  child,
-  childSchemas,
-  formatLocation,
-  isList,
-  isRecord,
-  type Located,
-  type SchemaEntry,
-} from './documents.ts';
-import type { SchemaIndex } from './source.ts';
+import { child, formatLocation, isList, isRecord, type Located } from '../documents/location.ts';
+import type { SchemaIndex } from '../documents/source.ts';
+import { childSchemas } from '../documents/traversal.ts';
+import type { SchemaEntry } from '../documents/types.ts';
 
 type Access = 'readOnly' | 'writeOnly';
 

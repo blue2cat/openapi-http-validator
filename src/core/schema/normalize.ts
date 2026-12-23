@@ -1,5 +1,7 @@
-import { subschemas, subschemaMaps } from './document-shapes.ts';
-import { isRecord, isReference, type SchemaEntry, type Version } from './documents.ts';
+import { isRecord, isReference } from '../documents/location.ts';
+import { subschemas, subschemaMaps } from '../documents/shapes.ts';
+import type { SchemaEntry } from '../documents/types.ts';
+import type { Version } from '../documents/version.ts';
 
 export function normalizeSchema(entry: SchemaEntry): SchemaEntry {
   const value = normalizeSchemaValue(entry.value, entry.version);
