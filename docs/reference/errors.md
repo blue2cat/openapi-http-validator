@@ -66,11 +66,12 @@ such as `type` or `required`. Other failures use these codes:
 | `not_found`                    | No documented path matches the request                                                   |
 | `method_not_allowed`           | The path doesn't document the request's method                                           |
 | `unsupported_media_type`       | Missing, invalid or unmatched request media type, or unsupported adapter type or charset |
-| `unsupported_content_encoding` | The adapter received a compressed or otherwise encoded request stream                    |
-| `malformed_utf8`               | The request stream contains invalid UTF-8                                                |
+| `unsupported_content_encoding` | The adapter received an unsupported request or response encoding                         |
+| `malformed_utf8`               | The request or response stream contains invalid UTF-8                                    |
 | `malformed_json`               | A parameter, request body or response body contains invalid JSON                         |
-| `body_consumed`                | The request stream was already consumed or locked without cached input                   |
-| `body_too_large`               | The request exceeds the adapter byte limit                                               |
+| `body_consumed`                | The body was already consumed or locked without cached input                             |
+| `body_too_large`               | The request or response exceeds its adapter byte limit                                   |
+| `body_read_failed`             | The Fetch or Hono response stream failed or yielded a non-byte chunk                     |
 | `unknown_parameter`            | The request has a parameter the operation doesn't declare                                |
 | `empty_value`                  | A parameter is empty, and the parameter doesn't allow empty values                       |
 | `reserved_character`           | A query parameter contains reserved characters, and it doesn't set `allowReserved`       |
