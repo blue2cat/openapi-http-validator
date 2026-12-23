@@ -1,6 +1,7 @@
 {
   "name": "openapi-http-validator",
   "version": "0.0.0",
+  "description": "Validate HTTP requests and responses against OpenAPI 3.0 and 3.1 in Express, Hono and Fetch applications.",
   "keywords": [
     "bun",
     "deno",
@@ -11,6 +12,7 @@
     "validation",
     "validator"
   ],
+  "homepage": "https://github.com/blue2cat/openapi-http-validator#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

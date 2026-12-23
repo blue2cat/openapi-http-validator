@@ -10,7 +10,7 @@ response usually make the best starting point.
 2. Create a branch from the latest `main` in your fork or local clone.
 3. Run `pnpm install --frozen-lockfile`, then `pnpm test`.
 
-See the [README](README.md#development) for individual checks. Run
+See [Development](#development) for individual checks. Run
 `pnpm verify` before each commit. If formatting fails, run `pnpm format`
 and review the diff.
 
@@ -94,8 +94,49 @@ as a new option, issue code or adapter, update the matching page in the same
 pull request. Preview it with `pnpm docs:dev`. `pnpm docs:build` fails on
 dead links.
 
+Give each page a `title` and `description` in its frontmatter. Search
+engines and link previews show them. The sidebar and heading are separate.
+
+Set `DOCS_URL` to the public site URL when building for deployment, such as
+`DOCS_URL=https://docs.example.com pnpm docs:build`. It adds canonical links,
+the share image, `sitemap.xml` and `robots.txt`, and sets the base path when
+the URL has one. Build from a full git clone so the sitemap's dates are right.
+
 ## Opening a pull request
 
 Target `main` and explain the behavior change and how you tested it.
 Use a short imperative commit subject, such as "Add query parameter tests".
 Mention any compatibility implications for existing users.
+
+## Development
+
+Requires Node.js 22.18+ (for tsdown) and pnpm. The package itself supports
+Node 22.12+.
+
+| Command              | What it does                                                   |
+| -------------------- | -------------------------------------------------------------- |
+| `pnpm install`       | Install dependencies                                           |
+| `pnpm test`          | Run unit tests (vitest)                                        |
+| `pnpm lint`          | Lint with type information (oxlint)                            |
+| `pnpm format`        | Format files (oxfmt)                                           |
+| `pnpm typecheck`     | Type-check with TypeScript 7                                   |
+| `pnpm build`         | Build ESM, CJS and type declarations into `dist/` (tsdown)     |
+| `pnpm check:package` | Check the packed package's exports and types (publint, attw)   |
+| `pnpm check:old-ts`  | Compile a consumer against the built types with TypeScript 5.0 |
+| `pnpm smoke`         | Load the built package from CJS and ESM, as consumers would    |
+| `pnpm docs:dev`      | Serve the documentation site with live reload (VitePress)      |
+| `pnpm docs:build`    | Build the documentation site; fails on dead links              |
+| `pnpm verify`        | All of the above, in CI order                                  |
+
+The script is called `verify` because `pnpm ci` is pnpm's own clean-install
+command, not a script.
+
+## Layout
+
+```
+src/core/     framework-independent validation
+src/*.ts      entry points: index, express, fetch, hono
+test/         unit tests (vitest)
+test/smoke/   checks against the built package
+docs/         documentation site (VitePress)
+```
