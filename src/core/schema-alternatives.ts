@@ -117,6 +117,7 @@ function registerBranchDefaults(
     if (!isRecord(at.value)) {
       return;
     }
+
     const { properties } = at.value;
     if (isRecord(properties)) {
       const values = Object.values(properties);

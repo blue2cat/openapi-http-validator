@@ -6,6 +6,7 @@ export function normalizeHeaders(request: Pick<HttpRequest, 'headers'>): HeaderV
     if (value === undefined || (typeof value !== 'string' && value.length === 0)) {
       continue;
     }
+
     const key = name.toLowerCase();
     const previous = headers.get(key);
     if (previous === undefined) {

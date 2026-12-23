@@ -58,12 +58,15 @@ function sourceVersion(document: unknown, inherited: Version = '3.1'): Version {
   if (typeof version !== 'string') {
     return inherited;
   }
+
   if (version.startsWith('3.0.')) {
     return '3.0';
   }
+
   if (version.startsWith('3.1.')) {
     return '3.1';
   }
+
   return inherited;
 }
 
@@ -206,6 +209,7 @@ function normalizeBaseUrl(baseUrl: string): string {
   if (url === undefined) {
     throw new DocumentError('invalid_base_url', baseUrl, `baseUrl must be an absolute URL`);
   }
+
   return url;
 }
 
@@ -297,7 +301,9 @@ function walkDocuments(
   const { missing } = walk.pending;
   for (const [url, references] of walk.pendingSchemas) {
     const [first] = references;
-    if (first !== undefined && !missing.has(url)) missing.set(url, first.from);
+    if (first !== undefined && !missing.has(url)) {
+      missing.set(url, first.from);
+    }
   }
 
   return walk;
@@ -319,6 +325,7 @@ function walkShape(walk: Walk, at: Located, shape: Shape, version: Version): voi
   if (resolved === undefined) {
     return;
   }
+
   const { target, version: targetVersion } = resolved;
   if (typeof shape === 'string' && !markVisited(walk, shape, target, targetVersion)) {
     return;
@@ -346,6 +353,7 @@ function resolveShape(
     if (shape.referenceObject) {
       return resolveObject(walk, at, { version, kind: 'callback' });
     }
+
     if (walk.inheritMaps) {
       const target = expandMap(walk, at, shape);
       return target === undefined ? undefined : { target, version };
@@ -354,6 +362,7 @@ function resolveShape(
   if (typeof shape === 'string' && referenceable.has(shape)) {
     return resolveObject(walk, at, { version, kind: shape });
   }
+
   if (isReference(at.value)) {
     throw misplacedReferenceError(at);
   }
@@ -374,30 +383,47 @@ function resolveObject(
 
 function* childFields(at: Located, shape: OpenApiShape): Generator<[Located, Shape]> {
   if (typeof shape !== 'string' && 'list' in shape) {
-    if (!isList(at.value)) return;
+    if (!isList(at.value)) {
+      return;
+    }
+
     for (const index of at.value.keys()) yield [child(at, index), shape.list];
     return;
   }
-  if (!isRecord(at.value)) return;
+
+  if (!isRecord(at.value)) {
+    return;
+  }
 
   if (typeof shape === 'string') {
     for (const [key, field] of Object.entries(fields[shape])) {
-      if (Object.hasOwn(at.value, key)) yield [child(at, key), field];
+      if (Object.hasOwn(at.value, key)) {
+        yield [child(at, key), field];
+      }
     }
     return;
   }
 
   for (const key of Object.keys(at.value)) {
-    if (shape.extensions && key.startsWith('x-')) continue;
+    if (shape.extensions && key.startsWith('x-')) {
+      continue;
+    }
+
     yield [child(at, key), shape.map];
   }
 }
 
 // EOV lets maps inherit entries through `$ref`. Local entries win.
 function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefined {
-  if (!isRecord(at.value)) return undefined;
+  if (!isRecord(at.value)) {
+    return undefined;
+  }
+
   let current: Expansion = { ...at, value: at.value };
-  if (!isReference(current.value)) return current;
+  if (!isReference(current.value)) {
+    return current;
+  }
+
   const chain = new Map<string, Expansion>();
 
   while (isReference(current.value)) {
@@ -411,14 +437,22 @@ function expandMap(walk: Walk, at: Located, shape: MapShape): Expansion | undefi
       current = done;
       break;
     }
-    if (chain.has(here)) throw cycleError(current);
+
+    if (chain.has(here)) {
+      throw cycleError(current);
+    }
+
     chain.set(here, current);
 
     const target = resolveReferenceTarget(walk, current, current.value.$ref);
-    if (target === undefined) return undefined;
+    if (target === undefined) {
+      return undefined;
+    }
+
     if (!isRecord(target.value)) {
       throw new DocumentError('invalid_reference', here, `${here}: $ref must name a map`);
     }
+
     current = { ...target, value: target.value };
   }
 
@@ -438,7 +472,10 @@ function mergeEntries(
 
   // Absolute references keep relative links in each entry tied to its original document.
   for (const key of Object.keys(inherited.value)) {
-    if (shape.extensions && key.startsWith('x-')) continue;
+    if (shape.extensions && key.startsWith('x-')) {
+      continue;
+    }
+
     entries.set(key, { $ref: formatLocation(child(inherited, key)) });
   }
 
@@ -548,6 +585,7 @@ function parseSchemaReference(
   if (scope.base === ROOT_URN) {
     throw new DocumentError('missing_base_url', here, `${problem}, which needs the baseUrl option`);
   }
+
   throw new DocumentError(
     'invalid_reference',
     here,
@@ -568,8 +606,10 @@ function registerSchema(walk: Walk, url: string, at: Located): void {
         { previousLocation },
       );
     }
+
     return;
   }
+
   walk.embeddedSchemas.set(url, at);
   const pending = walk.pendingSchemas.get(url);
   if (pending !== undefined) {
@@ -581,10 +621,15 @@ function registerSchema(walk: Walk, url: string, at: Located): void {
 }
 
 export function* childSchemas(at: Located): Generator<Located> {
-  if (!isRecord(at.value)) return;
+  if (!isRecord(at.value)) {
+    return;
+  }
 
   for (const keyword of subschemas) {
-    if (!Object.hasOwn(at.value, keyword)) continue;
+    if (!Object.hasOwn(at.value, keyword)) {
+      continue;
+    }
+
     const schema = child(at, keyword);
 
     if (isList(schema.value)) {
@@ -595,9 +640,14 @@ export function* childSchemas(at: Located): Generator<Located> {
   }
 
   for (const keyword of subschemaMaps) {
-    if (!Object.hasOwn(at.value, keyword)) continue;
+    if (!Object.hasOwn(at.value, keyword)) {
+      continue;
+    }
+
     const map = child(at, keyword);
-    if (!isRecord(map.value)) continue;
+    if (!isRecord(map.value)) {
+      continue;
+    }
 
     for (const key of Object.keys(map.value)) yield child(map, key);
   }
@@ -608,6 +658,7 @@ function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
   if (reference.version === '3.0' && !isPointer(fragment)) {
     throw unresolvedError(from, ref);
   }
+
   // For files like standalone parameter maps, we may only recognize an
   // anchor when we visit the parameter that contains it.
   const anchor = walk.anchors.get(`${url}#${fragment}`);
@@ -620,8 +671,11 @@ function walkSchemaReference(walk: Walk, reference: SchemaReference): void {
   if (embedded === undefined && !walk.documents.has(url)) {
     // A later local reference may reveal an embedded schema with this URL.
     const pending = walk.pendingSchemas.get(url);
-    if (pending === undefined) walk.pendingSchemas.set(url, [reference]);
-    else pending.push(reference);
+    if (pending === undefined) {
+      walk.pendingSchemas.set(url, [reference]);
+    } else {
+      pending.push(reference);
+    }
     return;
   }
 
@@ -663,7 +717,9 @@ function resolveSchemaBase(document: unknown, at: Located): string {
 
   for (const token of parsePointer(at.pointer)) {
     const id = isRecord(value) ? own(value, '$id') : undefined;
-    if (typeof id === 'string') base = resolveUrl(id, base) ?? base;
+    if (typeof id === 'string') {
+      base = resolveUrl(id, base) ?? base;
+    }
     value = isRecord(value) || isList(value) ? own(value, token) : undefined;
   }
 
@@ -674,12 +730,19 @@ function resolveSchemaBase(document: unknown, at: Located): string {
 // only search schemas so an example cannot define an anchor.
 function resolveAnchor(resource: Located, name: string): Located | undefined {
   const direct = findSchemaAnchor(resource, name);
-  if (direct !== undefined || resource.pointer !== '') return direct;
+  if (direct !== undefined || resource.pointer !== '') {
+    return direct;
+  }
 
   for (const schema of documentSchemas(resource, 'document')) {
-    if (hasSchemaId(schema)) continue;
+    if (hasSchemaId(schema)) {
+      continue;
+    }
+
     const target = findSchemaAnchor(schema, name);
-    if (target !== undefined) return target;
+    if (target !== undefined) {
+      return target;
+    }
   }
 
   return undefined;
@@ -690,7 +753,10 @@ export function* documentSchemas(at: Located, shape: Shape): Generator<Located> 
     yield at;
     return;
   }
-  if (isReference(at.value)) return;
+
+  if (isReference(at.value)) {
+    return;
+  }
 
   for (const [field, fieldShape] of childFields(at, shape)) {
     yield* documentSchemas(field, fieldShape);
@@ -702,14 +768,24 @@ function hasSchemaId(at: Located): boolean {
 }
 
 function findSchemaAnchor(at: Located, name: string): Located | undefined {
-  if (!isRecord(at.value)) return undefined;
-  if (own(at.value, '$anchor') === name || own(at.value, '$dynamicAnchor') === name) return at;
+  if (!isRecord(at.value)) {
+    return undefined;
+  }
+
+  if (own(at.value, '$anchor') === name || own(at.value, '$dynamicAnchor') === name) {
+    return at;
+  }
 
   for (const schema of childSchemas(at)) {
-    if (hasSchemaId(schema)) continue;
+    if (hasSchemaId(schema)) {
+      continue;
+    }
+
     const found = findSchemaAnchor(schema, name);
 
-    if (found !== undefined) return found;
+    if (found !== undefined) {
+      return found;
+    }
   }
 
   return undefined;
@@ -747,6 +823,7 @@ function resolveReferenceChain(
     if (ref === undefined) {
       return { target: current, version };
     }
+
     if (version === '3.1' && overrides !== undefined && isRecord(current.value)) {
       for (const key of ['description', 'summary'] as const) {
         const value = own(current.value, key);
@@ -757,7 +834,10 @@ function resolveReferenceChain(
     }
 
     const here = formatLocation(current);
-    if (seen.has(here)) throw cycleError(current);
+    if (seen.has(here)) {
+      throw cycleError(current);
+    }
+
     seen.add(here);
     current = resolveReferenceTarget(references, current, ref);
   }
@@ -765,9 +845,15 @@ function resolveReferenceChain(
 }
 
 function readReference(at: Located, keyword = '$ref'): string | undefined {
-  if (!isRecord(at.value) || !Object.hasOwn(at.value, keyword)) return undefined;
+  if (!isRecord(at.value) || !Object.hasOwn(at.value, keyword)) {
+    return undefined;
+  }
+
   const ref = at.value[keyword];
-  if (typeof ref === 'string') return ref;
+  if (typeof ref === 'string') {
+    return ref;
+  }
+
   const here = formatLocation(at);
   throw new DocumentError('invalid_reference', here, `${here}: ${keyword} must be a string`);
 }
@@ -785,11 +871,17 @@ function resolveReferenceTarget(
       `Expected a JSON Pointer in '${ref}'`,
     );
   }
+
   const { pending } = references;
 
   if (!references.documents.has(url)) {
-    if (pending === undefined) throw unresolvedError(from, ref);
-    if (!pending.missing.has(url)) pending.missing.set(url, from);
+    if (pending === undefined) {
+      throw unresolvedError(from, ref);
+    }
+
+    if (!pending.missing.has(url)) {
+      pending.missing.set(url, from);
+    }
     return undefined;
   }
 
@@ -797,9 +889,14 @@ function resolveReferenceTarget(
   const pointer = isPointer(fragment) ? fragment : `/${fragment}`;
   const value = evaluatePointer(references.documents.get(url), pointer);
 
-  if (value !== undefined) return { url, pointer, value };
+  if (value !== undefined) {
+    return { url, pointer, value };
+  }
 
-  if (pending === undefined) throw unresolvedError(from, ref);
+  if (pending === undefined) {
+    throw unresolvedError(from, ref);
+  }
+
   pending.error ??= unresolvedError(from, ref);
 
   return undefined;
@@ -809,6 +906,7 @@ function walkPathItem(walk: Walk, at: Located, version: Version): void {
   if (!markVisited(walk, 'pathItem', at, version)) {
     return;
   }
+
   const location = formatLocation(at);
   const context = { kind: 'pathItem', version } as const;
   if (isReference(at.value)) {
@@ -828,6 +926,7 @@ function walkPathItem(walk: Walk, at: Located, version: Version): void {
       if (field.value === undefined) {
         continue;
       }
+
       addPathField(declarations, name, field);
       walkShape(walk, field, shape, part.version);
     }
@@ -849,6 +948,7 @@ function addPathField(declarations: Map<string, Located>, name: string, field: L
       { previousLocation: formatLocation(field) },
     );
   }
+
   declarations.set(name, field);
 }
 
@@ -894,14 +994,19 @@ function applyExpansions(
 
 function replaceAt(value: unknown, tokens: readonly string[], replacement: unknown): unknown {
   const [token, ...rest] = tokens;
-  if (token === undefined) return replacement;
+  if (token === undefined) {
+    return replacement;
+  }
+
   if (isList(value)) {
     const copy = [...value];
     copy[Number(token)] = replaceAt(copy[Number(token)], rest, replacement);
     return copy;
   }
 
-  if (!isRecord(value)) return value;
+  if (!isRecord(value)) {
+    return value;
+  }
 
   // A computed key keeps `__proto__` from changing the object's prototype.
   return { ...value, [token]: replaceAt(own(value, token), rest, replacement) };
@@ -910,7 +1015,10 @@ function replaceAt(value: unknown, tokens: readonly string[], replacement: unkno
 function markVisited(walk: Walk, kind: string, at: Located, version: Version): boolean {
   const key = `${version} ${kind} ${formatLocation(at)}`;
 
-  if (walk.visited.has(key)) return false;
+  if (walk.visited.has(key)) {
+    return false;
+  }
+
   walk.visited.add(key);
 
   return true;
@@ -952,7 +1060,10 @@ function parseUrl(ref: string, base?: string): URL | undefined {
 
 function resolveUrl(ref: string, base?: string): string | undefined {
   const url = parseUrl(ref, base);
-  if (url === undefined) return undefined;
+  if (url === undefined) {
+    return undefined;
+  }
+
   url.hash = '';
   return url.href;
 }

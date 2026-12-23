@@ -8,6 +8,7 @@ export function parseParameterObject(
     if (key === undefined || value === undefined || properties.has(key)) {
       return { ok: false, code: 'type' };
     }
+
     properties.set(key, value);
   }
   return { ok: true, value: Object.fromEntries(properties) };

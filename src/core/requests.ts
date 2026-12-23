@@ -255,11 +255,13 @@ function compileRequest({
         if (error instanceof ValidationError) {
           return { kind: 'invalid', operation, error };
         }
+
         if (error instanceof SyntaxError) {
           return invalid(400, [
             { in: 'body', path: '', code: 'malformed_json', message: 'Invalid JSON' },
           ]);
         }
+
         throw error;
       }
     }

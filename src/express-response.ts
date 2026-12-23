@@ -162,6 +162,7 @@ function validateOutput(
     if (!parsed.ok) {
       return undefined;
     }
+
     body = parsed.body;
   }
 
@@ -172,6 +173,7 @@ function validateOutput(
       reportFailure(check, result.error, value);
       continue;
     }
+
     checked = true;
     headers['content-type'] = result.headers['content-type'];
     body = result.body;
@@ -204,14 +206,18 @@ function resolveBody({ method, value, encoding }: Input): unknown {
     if (!Buffer.isEncoding(encoding)) {
       throw new TypeError('Invalid response encoding');
     }
+
     return Buffer.from(value, encoding);
   }
+
   if (method === 'end' && (typeof value === 'function' || value === null)) {
     return undefined;
   }
+
   if (method === 'send' && value === null) {
     return '';
   }
+
   return value;
 }
 
@@ -219,6 +225,7 @@ function resolveType(method: Method, body: unknown): string {
   if (typeof body !== 'string') {
     return 'application/octet-stream';
   }
+
   return method === 'send' ? 'text/html' : 'text/plain';
 }
 
@@ -241,12 +248,15 @@ function serializeBody(body: unknown, rawJson: boolean): unknown {
   if (rawJson || Array.isArray(body)) {
     return JSON.stringify(body);
   }
+
   if (body instanceof Uint8Array) {
     return Buffer.from(body);
   }
+
   if (typeof body === 'number' || typeof body === 'boolean' || body === null) {
     return String(body);
   }
+
   return body;
 }
 
@@ -254,6 +264,7 @@ function reportFailure(check: Check, error: ValidationError, value: unknown): vo
   if (!check.report) {
     throw error;
   }
+
   check.report(error, value);
 }
 
@@ -262,6 +273,7 @@ function normalizeType(header: string | readonly string[] | undefined): string {
   if (line === undefined) {
     return '';
   }
+
   const [name = ''] = line.split(';', 1);
   const trimmed = name.trim();
   return trimmed.toLowerCase();

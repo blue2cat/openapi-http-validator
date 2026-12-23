@@ -39,6 +39,7 @@ export function compileMedia(
     if (!parsed) {
       throw new TypeError(`Invalid media type ${name}`);
     }
+
     // Charset affects decoding, not schema selection.
     parsed.parameters.delete('charset');
     const duplicate = declarations.some(
@@ -50,6 +51,7 @@ export function compileMedia(
     if (duplicate) {
       throw new TypeError(`Duplicate media type ${name}`);
     }
+
     const specificity = resolveSpecificity(parsed.type);
     const validate = media.schema && compile(media.schema);
     declarations.push({ ...parsed, specificity, validate });
@@ -62,16 +64,19 @@ export function compileMedia(
     if (header === undefined || (typeof header !== 'string' && header.length !== 1)) {
       return undefined;
     }
+
     const line = typeof header === 'string' ? header : header[0];
     const actual = parseMediaType(line);
     if (!actual || actual.type.includes('*')) {
       return undefined;
     }
+
     const family = actual.type.slice(0, actual.type.indexOf('/'));
     for (const entry of declarations) {
       if (entry.type !== actual.type && entry.type !== family + '/*' && entry.type !== '*/*') {
         continue;
       }
+
       if (hasParameters(actual.parameters, entry.parameters)) {
         return {
           type: actual.type,
@@ -88,12 +93,15 @@ function resolveSpecificity(type: string): number {
   if (type === '*/*') {
     return 0;
   }
+
   if (!type.includes('*')) {
     return 2;
   }
+
   if (type.indexOf('*') === type.length - 1 && type.endsWith('/*')) {
     return 1;
   }
+
   throw new TypeError(`Invalid media range ${type}`);
 }
 
@@ -111,6 +119,7 @@ export function parseParameterMediaType(name: string): string {
   if (!parsed) {
     throw new TypeError(`Invalid parameter media type ${name}`);
   }
+
   for (const key of parsed.parameters.keys()) {
     if (key !== 'charset') {
       throw new TypeError(`Unsupported media type parameter in ${name}`);
@@ -136,6 +145,7 @@ function parseMediaType(value: string | undefined): MediaType | undefined {
   if (typeof value !== 'string') {
     return undefined;
   }
+
   const input = value.trim();
   const essence = mediaTypePattern.exec(input);
   if (!essence) {
@@ -150,10 +160,12 @@ function parseMediaType(value: string | undefined): MediaType | undefined {
     if (match?.groups?.name === undefined || match.groups.value === undefined) {
       return undefined;
     }
+
     const name = match.groups.name.toLowerCase();
     if (parameters.has(name)) {
       return undefined;
     }
+
     const decoded = decodeParameterValue(match.groups.value);
     parameters.set(name, decoded);
     remaining = remaining.slice(match[0].length);
@@ -165,6 +177,7 @@ function decodeParameterValue(value: string): string {
   if (!value.startsWith('"')) {
     return value;
   }
+
   const unquoted = value.slice(1, -1);
   return unquoted.replace(/\\(.)/g, '$1');
 }

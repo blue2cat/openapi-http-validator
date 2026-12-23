@@ -54,6 +54,7 @@ export function middleware(options: ExpressOptions): Middleware {
   if (typeof writeBack !== 'boolean') {
     throw new TypeError('Invalid writeBack');
   }
+
   // Express routes case-insensitively by default. Matching paths any other way
   // would let a request skip validation and still reach a documented handler.
   const followsExpressCase = options.caseSensitivePaths === undefined;
@@ -69,6 +70,7 @@ export function middleware(options: ExpressOptions): Middleware {
   ) {
     throw new TypeError('Expected a synchronous responses.onError callback');
   }
+
   if (responses && typeof responses === 'object' && 'onError' in responses) {
     const { onError: _onError, ...core } = responses;
     settings.responses = core;
@@ -192,6 +194,7 @@ async function start(
   if (typeof apiSpec !== 'string') {
     return compileValidator(apiSpec, settings, adapter);
   }
+
   const { spec, baseUrl, readDocument } = await loadFileSource(apiSpec);
   if (
     !spec ||
@@ -201,6 +204,7 @@ async function start(
   ) {
     throw new TypeError('Expected an OpenAPI document');
   }
+
   return compileValidator(
     { ...spec, openapi: spec.openapi },
     { baseUrl, readDocument, ...settings },
@@ -220,11 +224,13 @@ function compileBearerCookie(scheme: Readonly<Record<string, unknown>>) {
   ) {
     return undefined;
   }
+
   return function readCookie(request: HttpRequest) {
     const cookies = request.cookies;
     if (!cookies || !Object.hasOwn(cookies, name)) {
       return undefined;
     }
+
     const token = cookies[name];
     return typeof token === 'string' ? `Bearer ${token}` : '';
   };

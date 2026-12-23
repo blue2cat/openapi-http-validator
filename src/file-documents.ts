@@ -43,6 +43,7 @@ async function readFileDocument(url: string): Promise<unknown> {
   if (/\.json$/i.test(path)) {
     return JSON.parse(text) as unknown;
   }
+
   return parseYaml(text);
 }
 
@@ -54,5 +55,6 @@ function parseYaml(text: string): unknown {
   if (problem !== undefined) {
     throw problem;
   }
+
   return document.toJS() as unknown;
 }

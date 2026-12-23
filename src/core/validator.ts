@@ -62,6 +62,7 @@ export async function compileExchange(
     if (result.kind !== 'matched') {
       return result;
     }
+
     // A template delimiter can split an otherwise valid percent escape.
     try {
       const pathParams = decodePath(result.rawParams);
@@ -79,6 +80,7 @@ export async function compileExchange(
     if (!prepared.response) {
       throw new TypeError('Response validation is disabled');
     }
+
     return prepared.response(response, hasBody);
   };
 
@@ -88,14 +90,17 @@ export async function compileExchange(
       if (result.kind === 'skipped') {
         return result;
       }
+
       if (result.kind === 'invalid') {
         const { error } = result;
         if ('allow' in result && result.allow) {
           return { kind: 'method_not_allowed', allow: result.allow };
         }
+
         if (error.status === 404) {
           return { kind: 'not_found' };
         }
+
         return { kind: 'malformed_path', error };
       }
 
@@ -112,6 +117,7 @@ export async function compileExchange(
       if (result.kind === 'skipped') {
         return result;
       }
+
       if (result.kind === 'invalid') {
         return { kind: 'invalid', operation: undefined, error: result.error };
       }
@@ -122,6 +128,7 @@ export async function compileExchange(
       if (error) {
         return { kind: 'invalid', operation, error };
       }
+
       if (!prepared.request) {
         return { kind: 'unchecked', operation, basePath };
       }

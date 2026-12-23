@@ -64,6 +64,7 @@ export function addRoute<T>(
     if (definition.in !== 'path' || typeof name !== 'string') {
       continue;
     }
+
     if (!unique.has(name)) {
       throw new DocumentError(
         'invalid_document',
@@ -134,6 +135,7 @@ function parseSegment(segment: string, names: string[], location: string): strin
         'Adjacent path parameters need a delimiter',
       );
     }
+
     names.push(placeholder.name);
     literals.push(segment.slice(start, placeholder.start));
     start = placeholder.end;
@@ -206,6 +208,7 @@ function matchSegment(literals: string[], segment: string, raw: string): string[
     if (end < 0) {
       return undefined;
     }
+
     captures.push(raw.slice(start, end));
     start = end + delimiter.length;
   }

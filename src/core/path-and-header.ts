@@ -29,6 +29,7 @@ export function validateParameters(
     if (input === undefined && !check.required) {
       continue;
     }
+
     const pointer = appendPointer('', name);
     const parsed = parseParameter(input, check, { name, location, decoded: decoded?.[name] });
     if (!parsed.ok) {
@@ -68,21 +69,25 @@ function parseParameter(
   if (input === undefined) {
     return { ok: true, value: undefined };
   }
+
   const raw = typeof input === 'string' ? input : input.join(', ');
   switch (check.style) {
     case 'simple':
       if (check.kind === 'scalar') {
         return { ok: true, value: context.decoded ?? raw };
       }
+
       return parseCollection(raw.split(','), check, context.location);
     case 'label': {
       if (!raw.startsWith('.')) {
         return { ok: false };
       }
+
       const value = raw.slice(1);
       if (check.kind === 'scalar') {
         return { ok: true, value: decodeURIComponent(value) };
       }
+
       const delimiter = check.explode ? '.' : ',';
       return parseCollection(value.split(delimiter), check, 'path');
     }
@@ -97,15 +102,18 @@ function parseMatrix(raw: string, check: PathOrHeaderCheck, name: string): Parse
   if (!raw.startsWith(';')) {
     return { ok: false };
   }
+
   const value = raw.slice(1);
   const fields = value.split(';');
   if (check.kind === 'object' && check.explode) {
     return parseCollection(fields, check, 'path');
   }
+
   const repeated = check.kind === 'array' && check.explode;
   if (!repeated && fields.length !== 1) {
     return { ok: false };
   }
+
   const items: string[] = [];
   for (const field of fields) {
     const separator = field.indexOf('=');
@@ -113,13 +121,16 @@ function parseMatrix(raw: string, check: PathOrHeaderCheck, name: string): Parse
     if (decodeURIComponent(key) !== name) {
       return { ok: false };
     }
+
     const item = separator < 0 ? '' : field.slice(separator + 1);
     if (check.kind === 'scalar') {
       return { ok: true, value: decodeURIComponent(item) };
     }
+
     if (!repeated) {
       return parseCollection(item.split(','), check, 'path');
     }
+
     items.push(decodeURIComponent(item));
   }
   return { ok: true, value: items };
@@ -138,6 +149,7 @@ function parseCollection(
       if (separator < 0) {
         return { ok: false };
       }
+
       items.push(field.slice(0, separator), field.slice(separator + 1));
     } else {
       items.push(field);
@@ -148,5 +160,6 @@ function parseCollection(
   if (check.kind === 'array') {
     return { ok: true, value: decoded };
   }
+
   return parseParameterObject(decoded);
 }

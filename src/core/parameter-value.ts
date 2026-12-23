@@ -21,6 +21,7 @@ export function validateValue(
     issues.push({ in: location, path: pointer, code: 'required', message: 'Missing parameter' });
     return { ok: false };
   }
+
   if (check.json && typeof input === 'string') {
     try {
       parameter.value = JSON.parse(input) as unknown;
@@ -38,5 +39,6 @@ export function validateValue(
     collectSchemaIssues(issues, check.validate, location, pointer);
     return { ok: false };
   }
+
   return { ok: true, value: parameter.value };
 }

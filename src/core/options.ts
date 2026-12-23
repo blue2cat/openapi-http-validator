@@ -72,6 +72,7 @@ export function validateOptions(options: ValidatorOptions): ValidatorOptions {
     validateFields(requests, requestChecks, 'requests.');
     return { ...settings, requests };
   }
+
   return settings;
 }
 
@@ -83,13 +84,16 @@ function validateFormats(
     if (check instanceof RegExp) {
       continue;
     }
+
     if (typeof check === 'function') {
       validateCallback(name, check);
       continue;
     }
+
     if (!isOptionsObject(check) || (check.type !== 'number' && check.type !== 'string')) {
       throw new TypeError(`Invalid format ${name}`);
     }
+
     validateCallback(name, check.validate);
     checks[name] = { ...check };
   }

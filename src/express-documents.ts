@@ -57,5 +57,6 @@ function localComponents(at: Located): Located {
   if (!components) {
     return at;
   }
+
   return { ...at, value: { ...value, components } };
 }

@@ -74,6 +74,7 @@ function indexSchemas(
       if (locations.has(key)) {
         continue;
       }
+
       locations.set(key, { schema });
       indexChildren(schema);
     }

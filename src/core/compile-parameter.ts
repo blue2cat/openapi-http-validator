@@ -25,6 +25,7 @@ export function createParameterCompiler(
       if (!schema) {
         throw new TypeError('Expected a parameter schema or content');
       }
+
       const shape = resolveShape(documents.schemas, schema);
       const validate = compileParameter(schema);
       return { ...shape, required, validate, json: false };
@@ -35,12 +36,14 @@ export function createParameterCompiler(
     if (!entry || content.size !== 1 || schema || hasSerialization) {
       throw new TypeError('Expected one parameter media type without schema, style or explode');
     }
+
     const [mediaType, media] = entry;
     const type = parseParameterMediaType(mediaType);
     const json = isJson(type);
     if (!json && type !== 'text/plain') {
       throw new TypeError('Unsupported parameter media type');
     }
+
     const compile = json ? compileJson : compileParameter;
     const validate = media.schema && compile(media.schema);
     // Content occupies one field even when the decoded value is an array or object.
@@ -63,6 +66,7 @@ function resolveShape(schemas: SchemaIndex, schema: Located): ParameterShape {
     if (!isRecord(at.value) || visited.has(location)) {
       return;
     }
+
     visited.add(location);
     const declared = at.value.type;
     const types = isList(declared) ? declared : [declared];
@@ -88,6 +92,7 @@ function resolveShape(schemas: SchemaIndex, schema: Located): ParameterShape {
       if (!isList(branches)) {
         continue;
       }
+
       const keywordPointer = appendPointer(at.pointer, keyword);
       for (const [index, value] of branches.entries()) {
         const pointer = appendPointer(keywordPointer, index);

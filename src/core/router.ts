@@ -157,6 +157,7 @@ function normalizeSlash(path: string, strict: boolean): string {
   if (!strict && path.length > 1 && path.endsWith('/')) {
     return path.slice(0, -1);
   }
+
   return path;
 }
 

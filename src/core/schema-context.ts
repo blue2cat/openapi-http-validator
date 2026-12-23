@@ -41,9 +41,11 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
       }
       continue;
     }
+
     if (resources.has(entry.url)) {
       continue;
     }
+
     const definitions = containers.get(entry.url) ?? new Map<string, Schema>();
     addEntry(definitions, redirects, entry);
     containers.set(entry.url, definitions);
@@ -83,6 +85,7 @@ export function compileContext(documents: Documents, policy: Policy = {}): Ajv20
       if (index < 0) {
         return redirects.get(resolved) ?? resolved;
       }
+
       const pointer = decodeURIComponent(resolved.slice(index + 1));
       const key = resolved.slice(0, index + 1) + encodePointerFragment(pointer);
       return redirects.get(key) ?? resolved;
@@ -109,6 +112,7 @@ function registerFormats(
       });
       continue;
     }
+
     if (typeof check === 'function') {
       context.addFormat(name, compileFormat(check));
     } else if (check.type === 'number') {
@@ -134,6 +138,7 @@ function readSchema({ url, pointer, value }: Located): Schema {
   ) {
     return value;
   }
+
   throw new Error(`Invalid schema at ${url}#${pointer}`);
 }
 
@@ -154,6 +159,7 @@ function addEntry(
       redirects.set(source, ancestor + fragment.slice(end));
       return;
     }
+
     end = fragment.lastIndexOf('/', end - 1);
   }
 

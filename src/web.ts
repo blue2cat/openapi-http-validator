@@ -90,11 +90,14 @@ async function readInput(request: Request, limit: number, cache?: BodyCache): Pr
     if (bytes.byteLength > limit) {
       throw bodyError(413, 'body_too_large');
     }
+
     return bytes;
   }
+
   if (!request.body || request.bodyUsed || request.body.locked) {
     throw bodyError(400, 'body_consumed');
   }
+
   const bytes = await readBytes(request.body, limit);
   if (cache) {
     Object.assign(cache, { arrayBuffer: Promise.resolve(bytes) });

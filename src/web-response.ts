@@ -18,6 +18,7 @@ export async function validateResponse(
     cancelBody(response);
     return errorResponse(prepared.error);
   }
+
   if (prepared.kind === 'valid') {
     return response;
   }
@@ -33,6 +34,7 @@ export async function validateResponse(
   if (bytes instanceof ValidationError) {
     return errorResponse(bytes);
   }
+
   const body = parseBody(bytes, json);
   if (body instanceof ValidationError) {
     return errorResponse(body);
@@ -43,12 +45,14 @@ export async function validateResponse(
     if (result.kind === 'invalid') {
       return errorResponse(result.error);
     }
+
     return rebuildResponse(response, result, { bytes, body, json });
   } catch (error) {
     // Deep JSON can exhaust the stack during cloning, validation or serialization.
     if (json && error instanceof RangeError) {
       return errorResponse(responseError('body_read_failed'));
     }
+
     throw error;
   }
 }
@@ -65,6 +69,7 @@ function rebuildResponse(
       headers.set(name, value);
       continue;
     }
+
     for (const line of value ?? []) {
       headers.append(name, line);
     }
@@ -78,6 +83,7 @@ function rebuildResponse(
   if (body === result.body) {
     return new Response(bytes, init);
   }
+
   // The core validates a copy. Equal JSON values can have different wire bytes.
   const output = json ? JSON.stringify(result.body) : String(result.body);
   const original = json ? JSON.stringify(body) : body;
@@ -101,11 +107,13 @@ function checkEncoding(
   if (!isIdentityEncoding(encoding)) {
     return responseError('unsupported_content_encoding');
   }
+
   const utf8 = isUtf8(charset);
   const text = type.startsWith('text/') && type !== 'text/event-stream';
   if (!utf8 || (!json && !text)) {
     return responseError('unsupported_media_type');
   }
+
   return undefined;
 }
 
@@ -133,6 +141,7 @@ async function readResponse(
     if (error instanceof ValidationError && error.status === 413) {
       return responseError('body_too_large');
     }
+
     return responseError('body_read_failed');
   }
 }
@@ -147,6 +156,7 @@ function parseBody(bytes: ArrayBuffer, json: boolean): unknown {
   if (!json) {
     return text;
   }
+
   try {
     return JSON.parse(text) as unknown;
   } catch {
