@@ -113,6 +113,22 @@ describe.each([4, 5])('Express %i', (version) => {
     });
   });
 
+  it('lets Express compute HEAD headers and suppress JSON without validating the body', async () => {
+    const client = serve((response) => response.json({ missing: true }));
+
+    const result = await client.head('/').expect(200);
+
+    expect(result.headers['content-length']).toBe('16');
+    expect(result.text).toBeUndefined();
+  });
+
+  it('still checks required HEAD headers', async () => {
+    const client = serve((response) => response.status(201).json({ id: 1 }));
+
+    const result = await client.head('/');
+    expect(result.status).toBe(500);
+  });
+
   it('checks text and serialized JSON sent with send', async () => {
     const short = serve((response) => response.status(202).type('text').send('no'));
     const invalid = serve((response) => response.type('json').send('{'));

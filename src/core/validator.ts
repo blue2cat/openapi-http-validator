@@ -39,6 +39,7 @@ export async function compileValidator(
 }
 
 export interface Exchange {
+  readonly operations: readonly Operation[];
   validator: Validator;
   prepareResponse(
     operation: Operation,
@@ -127,7 +128,8 @@ export async function compileExchange(
       return result.kind === 'body' ? result.validateBody(body) : result;
     },
   };
-  return { validator, prepareResponse };
+  const handles = operations.entries.map(({ operation }) => operation);
+  return { validator, prepareResponse, operations: handles };
 }
 
 function prepareOperations(

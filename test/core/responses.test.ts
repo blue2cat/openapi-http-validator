@@ -195,3 +195,19 @@ it.each(['application/json; charset', 'text/plain; charset=utf-8; Charset=utf-8'
     await expect(compile({ 200: { description: 'OK', headers } })).rejects.toThrow(TypeError);
   },
 );
+
+it('converts a numeric header constant only when its schema declares a numeric type', async () => {
+  const headers = {
+    'X-Typed': { schema: { type: 'integer', const: 0 } },
+    'X-Untyped': { schema: { const: 0 } },
+  };
+  const validate = await compile({ 200: { description: 'OK', headers } });
+
+  expect(validate({ status: 200, headers: { 'X-Typed': '0' } })).toMatchObject({ kind: 'valid' });
+  expect(validate({ status: 200, headers: { 'X-Untyped': '0' } })).toMatchObject({
+    kind: 'invalid',
+    error: {
+      issues: [{ in: 'header', path: '/x-untyped', code: 'const', params: { allowedValue: 0 } }],
+    },
+  });
+});
