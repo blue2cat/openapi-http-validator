@@ -173,13 +173,14 @@ Backwards compatibility is a priority.
 - Assert on an error's `code`, `in` and `path`, never on its message.
 - EOV's tests are being ported as data cases in `test/cases/`, typed in
   `test/cases/types.ts`. `test/parity/parity.test.ts` runs every case on every
-  runner: EOV 5.7.1 on Express 4 and 5, which is the oracle, and the core.
+  applicable runner. EOV 5.7.1 on Express 4 and 5 is the oracle.
 - A case's `from` names its EOV test exactly as `test/parity/eov-tests.json`
   lists it. Every case must pass on EOV. When we differ on purpose, set
   `differs` with the reason and what EOV does instead.
-- `test/parity/ledger.json` records each case's result on each runner. Cases
-  recorded as `fail` run as expected failures. After adding cases, or when
-  core code makes some pass, run `pnpm parity:update` and commit the ledger.
+- `test/parity/ledger.json` records each case's result on each runner.
+  Known mismatches must reproduce the recorded difference. Unexpected
+  exceptions always fail. After adding cases or changing results, run
+  `pnpm parity:update`, review the changes and commit the ledger.
 - Fixtures copied from EOV go in `test/fixtures/eov/`, unchanged and at the
   same path they have under EOV's `test/`, so relative `$ref`s resolve. Specs
   that EOV's tests build in code go in `test/fixtures/eov/inline/` as YAML.

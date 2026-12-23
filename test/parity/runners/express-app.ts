@@ -14,8 +14,10 @@ import {
   type Outcome,
   prop,
   type Runner,
+  type StartupRejection,
   toWire,
 } from '../helpers.ts';
+import { startupRejection } from './startup.ts';
 
 export interface AdapterInput {
   readonly testCase: Pick<Case, 'spec' | 'options' | 'express' | 'eovDiscriminator'>;
@@ -25,6 +27,7 @@ export interface AdapterInput {
 }
 
 export interface Adapter {
+  readonly ready?: Promise<unknown>;
   readonly layers: RequestHandler[];
   issues(error: unknown): readonly ExpectedIssue[];
   observe(
@@ -51,9 +54,15 @@ interface Exchange {
 }
 
 export function expressRunner(express: typeof express5, createAdapter: CreateAdapter): Runner {
-  return async (c: Case): Promise<Outcome> => {
+  return async (c: Case): Promise<Outcome | StartupRejection> => {
     const setup = c.express ?? {};
     const { adapter, gateway, checkSetup } = await prepareAdapters(c, createAdapter);
+    let rejection;
+    try {
+      await adapter.ready;
+    } catch (error) {
+      rejection = startupRejection(error, c);
+    }
     const { app, exchange } = createApp(express, c, adapter, gateway);
     const send = createSender(app, c.request);
     if (c.priorContentType) {
@@ -63,14 +72,18 @@ export function expressRunner(express: typeof express5, createAdapter: CreateAda
     }
     if (setup.loadFailure) {
       await send().expect(500);
-      checkLoadFailure(exchange);
+      checkLoadFailure(exchange, rejection);
       delete exchange.error;
     }
     const res = await send();
-    if (setup.loadFailure) {
-      checkLoadFailure(exchange);
+    if (setup.loadFailure || rejection) {
+      checkLoadFailure(exchange, rejection);
     }
     checkSetup();
+    if (rejection) {
+      deepStrictEqual(res.status, 500);
+      return rejection;
+    }
 
     const { error: middlewareError, observed } = exchange;
     const headers: unknown = res.headers;
@@ -205,7 +218,10 @@ function responseHeaders(headers: unknown): Record<string, string> {
   return result;
 }
 
-function checkLoadFailure({ error, observed }: Exchange): void {
+function checkLoadFailure({ error, observed }: Exchange, rejection?: StartupRejection): void {
+  if (rejection && prop(error, 'code') !== rejection.startupError) {
+    throw error;
+  }
   if (!(error instanceof Error) || observed) {
     throw new Error('Expected a spec load error');
   }
