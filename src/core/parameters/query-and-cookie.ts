@@ -1,6 +1,7 @@
 import type { ValidationIssue } from '../errors.ts';
 import { decodeCookie, parseCookieFields } from '../http/cookies.ts';
 import { appendPointer } from '../json-pointer.ts';
+import type { SchemaResult } from '../schema/compiler.ts';
 import type { HeaderValues, HttpRequest } from '../types.ts';
 import { parseParameterObject } from './object.ts';
 import { type ParameterCheck, validateValue } from './value.ts';
@@ -13,6 +14,8 @@ export interface FieldCheck extends ParameterCheck {
   readonly explode: boolean;
   readonly allowEmpty: boolean;
   readonly allowReserved: boolean;
+  /** Validated in place of an omitted query parameter. */
+  readonly defaultValue: unknown;
 }
 
 type Fields = Map<string, string[]>;
@@ -256,11 +259,22 @@ function validateDeclaredFields(
   const parameters = new Map<string, unknown>();
   for (const [name, check] of checks) {
     const fields = owned.get(name);
+    const pointer = appendPointer('', name);
+    if (!fields && location === 'query' && check.defaultValue !== undefined) {
+      const parameter = validateDefault(check, pointer, issues);
+      if (parameter.ok) {
+        parameters.set(name, parameter.value);
+      } else if (!allErrors) {
+        return undefined;
+      }
+
+      continue;
+    }
+
     if (!fields && !check.required) {
       continue;
     }
 
-    const pointer = appendPointer('', name);
     const parsed = fields ? parseParameter(check, fields, decodeValue) : undefined;
     if (parsed && !parsed.ok) {
       issues.push({ in: location, path: pointer, code: parsed.code, message: 'Invalid parameter' });
@@ -279,6 +293,16 @@ function validateDeclaredFields(
     }
   }
   return parameters;
+}
+
+function validateDefault(
+  { validate, defaultValue }: FieldCheck,
+  pointer: string,
+  issues: ValidationIssue[],
+): SchemaResult {
+  // Validation can change the value, so keep the declared default intact.
+  const value: unknown = structuredClone(defaultValue);
+  return validate ? validate(value, { location: 'query', pointer }, issues) : { ok: true, value };
 }
 
 function matchDeepField(

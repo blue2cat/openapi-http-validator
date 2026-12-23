@@ -43,9 +43,10 @@ export function compileRequests(
   const compileParameterValue = createParameterCompiler(documents, policies);
   const compileBodySchema = createCompiler(documents, policies.body);
 
-  return function prepare({ operation, parameters, requestBody, security }) {
+  return function prepare(declarations) {
+    const { operation, parameters, security } = declarations;
     const checks = compileParameterChecks(parameters, compileParameterValue);
-    const body = compileRequestBody(requestBody, compileBodySchema);
+    const body = compileRequestBody(declarations, compileBodySchema);
     const apiKeys = collectApiKeyNames(security);
     const allowUnknown = allowsUnknownQuery(operation, settings);
 

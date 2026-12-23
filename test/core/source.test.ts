@@ -254,3 +254,65 @@ it('reports a deep cycle without exhausting the call stack', async () => {
     code: 'invalid_document',
   });
 });
+
+describe('references to templated paths', () => {
+  const responses = { 200: { description: 'OK' } };
+  const target = { get: { responses } };
+
+  it.each(['3.0.4', '3.1.1'])('accepts unescaped braces in %s references', async (openapi) => {
+    const pointer = '#/paths/~1pets~1{id}';
+    const response = { $ref: `${pointer}/get/responses/200` };
+    const paths = {
+      '/pets/{id}': target,
+      '/animals/{id}': { $ref: pointer },
+      '/cats/{id}': { get: { responses: { 200: response } } },
+    };
+
+    await expect(loadSource({ ...root, openapi, paths })).resolves.toBeDefined();
+  });
+
+  it.each(['#/paths/~1a b', 'other{id}.yaml#/paths/~1pets'])(
+    'still rejects the malformed reference %s',
+    async ($ref) => {
+      const spec = { ...root, paths: { '/pets': { $ref } } };
+
+      await expect(loadSource(spec, { baseUrl })).rejects.toMatchObject({
+        code: 'invalid_document',
+        pointer: '/paths/~1pets/$ref',
+      });
+    },
+  );
+});
+
+function readFragment(openapi: string, schema: unknown) {
+  const parameters = [{ in: 'query', name: 'limit', schema }];
+  const get = { parameters, responses: { 200: { description: 'OK' } } };
+  const fragment = { openapi, paths: { '/pets': { get } } };
+  return async () => fragment;
+}
+
+describe('referenced files that declare a version', () => {
+  const paths = { '/pets': { $ref: 'pets.yaml#/paths/~1pets' } };
+
+  it.each(['3.0.4', '3.1.1'])('accepts a %s fragment without info', async (openapi) => {
+    const readDocument = readFragment(openapi, { type: 'integer' });
+
+    await expect(loadSource({ ...root, paths }, { baseUrl, readDocument })).resolves.toBeDefined();
+  });
+
+  it.each(['3.0.4', '3.1.1'])('still checks the used parts of a %s fragment', async (openapi) => {
+    const readDocument = readFragment(openapi, { type: 'number', minLength: 'invalid' });
+
+    await expect(loadSource({ ...root, paths }, { baseUrl, readDocument })).rejects.toMatchObject({
+      url: 'https://example.org/pets.yaml',
+      pointer: '/paths/~1pets/get/parameters/0/schema/minLength',
+    });
+  });
+
+  it('still requires info in the root document', async () => {
+    await expect(loadSource({ openapi: '3.1.0', paths: {} })).rejects.toMatchObject({
+      code: 'invalid_document',
+      pointer: '/info',
+    });
+  });
+});

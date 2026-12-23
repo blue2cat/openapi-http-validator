@@ -287,3 +287,66 @@ it('keeps unknown fields from supplying an unchecked exploded object', async () 
     error: { issues: [{ in: 'query', path: '/search', code: 'type' }] },
   });
 });
+
+it.each(['3.0.4', '3.1.1'])('fills omitted query parameters with %s defaults', async (openapi) => {
+  const limit = { type: 'integer', maximum: 200, default: 20 };
+  const defaults = [
+    { in: 'query', name: 'limit', schema: limit },
+    { in: 'query', name: 'referenced', schema: { $ref: '#/components/schemas/Limit' } },
+    { in: 'query', name: 'required', required: true, schema: limit },
+    { in: 'query', name: 'tags', schema: { ...strings, default: ['new'] } },
+    { in: 'query', name: 'page', content: { 'application/json': { schema: limit } } },
+    { in: 'query', name: 'search', schema: { type: 'string' } },
+  ];
+  const get = { parameters: defaults, responses };
+  const components = { schemas: { Limit: limit } };
+  const filled = await createValidator({ ...spec, openapi, components, paths: { '/': { get } } });
+
+  const omitted = await filled.validateRequest(request);
+  const supplied = await filled.validateRequest({ ...request, query: 'limit=5&tags=a' });
+
+  const query = { limit: 20, referenced: 20, required: 20, tags: ['new'], page: 20 };
+  expect.assert(omitted.kind === 'valid' && supplied.kind === 'valid');
+  expect(omitted.values.query).toEqual(query);
+  expect(supplied.values.query).toEqual({ ...query, limit: 5, tags: ['a'] });
+});
+
+it('prefers a default beside a 3.1 reference', async () => {
+  const schema = { $ref: '#/components/schemas/Limit', default: 5 };
+  const get = { parameters: [{ in: 'query', name: 'limit', schema }], responses };
+  const components = { schemas: { Limit: { type: 'integer', default: 20 } } };
+  const sibling = await createValidator({ ...spec, components, paths: { '/': { get } } });
+
+  const result = await sibling.validateRequest(request);
+
+  expect(result).toMatchObject({ kind: 'valid', values: { query: { limit: 5 } } });
+});
+
+it('returns a new copy of a default for each request', async () => {
+  const schema = { ...strings, default: ['new'] };
+  const get = { parameters: [{ in: 'query', name: 'tags', schema }], responses };
+  const source = { ...spec, paths: { '/': { get } } };
+  const copied = await createValidator(source);
+
+  const first = await copied.validateRequest(request);
+  expect.assert(first.kind === 'valid');
+  const { tags: firstTags } = first.values.query;
+  expect.assert(Array.isArray(firstTags));
+  firstTags.push('changed');
+  const second = await copied.validateRequest(request);
+
+  expect(second).toMatchObject({ values: { query: { tags: ['new'] } } });
+  expect(schema.default).toEqual(['new']);
+});
+
+it('checks a default against its schema', async () => {
+  const schema = { type: 'integer', maximum: 3, default: 10 };
+  const get = { parameters: [{ in: 'query', name: 'limit', schema }], responses };
+  const invalid = await createValidator({ ...spec, paths: { '/': { get } } });
+
+  const result = await invalid.validateRequest(request);
+
+  expect(result).toMatchObject({
+    error: { status: 400, issues: [{ in: 'query', path: '/limit', code: 'maximum' }] },
+  });
+});
