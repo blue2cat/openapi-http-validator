@@ -1,7 +1,7 @@
 import { bodyError, resolveParser, readBytes, resolveLimit } from './body.ts';
-/* oxlint-disable no-param-reassign -- Express exposes validated values and response hooks through mutable middleware arguments. */
-import { parseCookies } from './cookies.ts';
 import type { ValidationError } from './core/errors.ts';
+/* oxlint-disable no-param-reassign -- Express exposes validated values and response hooks through mutable middleware arguments. */
+import { parseCookies } from './core/http/cookies.ts';
 import type {
   HeaderValues,
   HttpRequest,

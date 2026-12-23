@@ -17,6 +17,7 @@ import {
 } from './documents.ts';
 import { appendPointer, evaluatePointer } from './json-pointer.ts';
 import { normalizeSchema } from './normalize-schema.ts';
+import { errorProperty } from './schema/issues.ts';
 import document30 from './schemas/3.0-schema-2024-10-18.json' with { type: 'json' };
 import vocabulary from './schemas/3.1-meta-2024-11-10.json' with { type: 'json' };
 import document31 from './schemas/3.1-schema-2026-11-05.json' with { type: 'json' };
@@ -289,10 +290,7 @@ function validate(
 
   const error = check.errors?.[0];
   let pointer = at.pointer + (error?.instancePath ?? '');
-  const property: unknown =
-    error?.params.missingProperty ??
-    error?.params.additionalProperty ??
-    error?.params.unevaluatedProperty;
+  const property = error && errorProperty(error);
   if (typeof property === 'string') {
     pointer = appendPointer(pointer, property);
   }

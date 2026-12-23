@@ -1,11 +1,13 @@
 import { createParameterCompiler } from './compile-parameter.ts';
 import type { Documents } from './documents.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
-import { compileMedia } from './media.ts';
+import { normalizeHeaders } from './http/headers.ts';
+import { compileMedia } from './http/media.ts';
 import type { Content, OperationDeclarations, Parameter } from './operations.ts';
 import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
+import { createCompiler } from './schema/compiler.ts';
+import { collectSchemaIssues } from './schema/issues.ts';
 import type { HeaderValues, HttpResponse, ResponseResult, ValidatorOptions } from './types.ts';
-import { createCompiler, collectSchemaIssues, normalizeHeaders } from './validation.ts';
 
 export type PreparedResponse =
   | ResponseResult

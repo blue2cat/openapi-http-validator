@@ -1,8 +1,8 @@
-import { readBytes, staleBodyHeaders } from './body.ts';
+import { isIdentityEncoding, isUtf8, readBytes, staleBodyHeaders } from './body.ts';
 import { ValidationError } from './core/errors.ts';
+import { isJson } from './core/http/media.ts';
 import type { PreparedResponse } from './core/responses.ts';
 import type { ResponseResult } from './core/types.ts';
-import { isJson } from './core/validation.ts';
 
 export function errorResponse(error: ValidationError): Response {
   const issues = error.issues.map(({ in: location, path, code }) => ({ in: location, path, code }));
@@ -98,10 +98,10 @@ function checkEncoding(
   json: boolean,
 ): ValidationError | undefined {
   const encoding = response.headers.get('content-encoding');
-  if (encoding !== null && encoding.toLowerCase() !== 'identity') {
+  if (!isIdentityEncoding(encoding)) {
     return responseError('unsupported_content_encoding');
   }
-  const utf8 = charset === undefined || /^utf-?8$/i.test(charset);
+  const utf8 = isUtf8(charset);
   const text = type.startsWith('text/') && type !== 'text/event-stream';
   if (!utf8 || (!json && !text)) {
     return responseError('unsupported_media_type');

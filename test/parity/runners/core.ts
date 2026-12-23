@@ -1,4 +1,4 @@
-import { parseCookies } from '../../../src/cookies.ts';
+import { parseCookies } from '../../../src/core/http/cookies.ts';
 import {
   createValidator,
   type HttpRequest,

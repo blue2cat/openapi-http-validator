@@ -1,5 +1,6 @@
 import { ValidationError } from './core/errors.ts';
-import { isJson } from './core/validation.ts';
+import { collectFields } from './core/http/fields.ts';
+import { isJson } from './core/http/media.ts';
 
 // Serializing a checked body can change its bytes.
 export const staleBodyHeaders: readonly string[] = Object.freeze([
@@ -24,18 +25,24 @@ export function bodyError(status: number, code: string): ValidationError {
   ]);
 }
 
-const utf8Charset = /^utf-?8$/i;
+export function isUtf8(charset: string | undefined): boolean {
+  return charset === undefined || /^utf-?8$/i.test(charset);
+}
+
+export function isIdentityEncoding(encoding: unknown): boolean {
+  return (
+    encoding === undefined ||
+    encoding === null ||
+    (typeof encoding === 'string' && encoding.toLowerCase() === 'identity')
+  );
+}
 
 export function resolveParser(
   type: string,
   charset: string | undefined,
   encoding: unknown,
 ): (bytes: ArrayBuffer) => unknown {
-  if (
-    encoding !== undefined &&
-    encoding !== null &&
-    (typeof encoding !== 'string' || encoding.toLowerCase() !== 'identity')
-  ) {
+  if (!isIdentityEncoding(encoding)) {
     throw new ValidationError(415, [
       {
         in: 'header',
@@ -45,7 +52,7 @@ export function resolveParser(
       },
     ]);
   }
-  const utf8 = charset === undefined || utf8Charset.test(charset);
+  const utf8 = isUtf8(charset);
   const json = isJson(type);
   const form = type === 'application/x-www-form-urlencoded';
   if (!utf8 || (!json && !form && !type.startsWith('text/'))) {
@@ -79,20 +86,9 @@ function decodeText(bytes: ArrayBuffer): string {
 }
 
 function parseForm(text: string): Record<string, string | string[]> {
-  const fields = new Map<string, string | string[]>();
   // A leading question mark belongs to the first field name in a body.
   const pairs = new URLSearchParams('&' + text);
-  for (const [name, value] of pairs) {
-    const previous = fields.get(name);
-    if (previous === undefined) {
-      fields.set(name, value);
-    } else if (typeof previous === 'string') {
-      fields.set(name, [previous, value]);
-    } else {
-      previous.push(value);
-    }
-  }
-  return Object.fromEntries(fields);
+  return collectFields(pairs);
 }
 
 export async function readBytes(

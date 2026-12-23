@@ -5,6 +5,7 @@ import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
 import { compileResponses, type PreparedResponse } from './responses.ts';
 import { compileRouter } from './router.ts';
+import { checkSchema } from './schema/compiler.ts';
 import { compileSecurity, type CompileFallback } from './security.ts';
 import { loadSource } from './source.ts';
 import type {
@@ -14,7 +15,6 @@ import type {
   Validator,
   ValidatorOptions,
 } from './types.ts';
-import { checkSchema } from './validation.ts';
 
 /** Checks an OpenAPI document and compiles its routes and request validators at startup. */
 export async function createValidator(
