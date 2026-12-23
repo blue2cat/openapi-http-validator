@@ -117,6 +117,8 @@ OAuth 2 and OpenID Connect require a bearer token before the handler runs. Decla
 
 For [JSON, text and URL-encoded forms](../reference/validation.md#request-bodies), let the validator read the body after security checks. Set `maxBodyBytes` to change the 1 MiB limit. If another parser reads the body first, set the limit there.
 
+EOV accepts any body on an operation without a `requestBody`. The new validator ignores one on GET, HEAD and DELETE and rejects it with 415 on other methods. EOV also rejects a request with no body and no Content-Type, even when the body is optional. Set `required: true` on a `requestBody` your handler needs.
+
 ## Check routes and references
 
 - Remove `useRequestUrl`. The validator uses `req.originalUrl`. If you mount `/pets` under `/api`, set `servers: [{ url: '/api' }]`. Paths outside all server prefixes skip validation.

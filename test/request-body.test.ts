@@ -291,3 +291,50 @@ it('shares repeated enum details only within one validation result', async () =>
   expect(values).toBe(issues[1]?.params?.allowedValues);
   expect(values).not.toBe(second.error.issues[0]?.params?.allowedValues);
 });
+
+const operation = { responses: { 200: { description: 'OK' } } };
+const withoutBody = {
+  openapi: '3.1.0',
+  info: { title: 'Undeclared bodies', version: '1' },
+  paths: { '/': { get: operation, head: operation, delete: operation, post: operation } },
+};
+const undeclared = await createValidator(withoutBody);
+
+it.each(['GET', 'HEAD', 'DELETE'])(
+  'ignores an undeclared %s body without reading it',
+  async (method) => {
+    const readBody = vi.fn<() => Promise<unknown>>();
+    const headers = { 'content-type': 'application/json' };
+    const message = { method, path: '/', headers };
+
+    const unread = await undeclared.validateRequest(message, { readBody });
+    const parsed = await undeclared.validateRequest({ ...message, body: { unchecked: true } });
+
+    expect(readBody).not.toHaveBeenCalled();
+    expect(unread).toMatchObject({ kind: 'valid', values: { body: undefined } });
+    expect(parsed).toMatchObject({ kind: 'valid', values: { body: undefined } });
+  },
+);
+
+it('rejects an undeclared POST body', async () => {
+  const headers = { 'content-type': 'application/json' };
+  const result = await undeclared.validateRequest({ ...input, headers, body: {} });
+
+  expect(result).toMatchObject({
+    error: {
+      status: 415,
+      issues: [{ in: 'header', path: '/content-type', code: 'unsupported_media_type' }],
+    },
+  });
+});
+
+it('checks a GET body that the operation declares', async () => {
+  const requestBody = { content: { 'application/json': { schema: { type: 'object' } } } };
+  const get = { ...operation, requestBody };
+  const declared = await createValidator({ ...withoutBody, paths: { '/': { get } } });
+  const headers = { 'content-type': 'application/json' };
+
+  const result = await declared.validateRequest({ method: 'GET', path: '/', headers, body: 1 });
+
+  expect(result).toMatchObject({ error: { issues: [{ in: 'body', path: '', code: 'type' }] } });
+});

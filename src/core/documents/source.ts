@@ -124,6 +124,13 @@ function createChecks(validateSpec: boolean): SourceChecks {
       }
     }
 
+    // A referenced file can declare its version without being a whole document.
+    // Discovery checks the parts that are used, as it does without a version.
+    const isFragment = !isRoot && evaluatePointer(at.value, '/info') === undefined;
+    if (isFragment) {
+      return;
+    }
+
     if (validateSpec) {
       const { document } = getChecks(version);
       validate(at, document, 'invalid_document');
@@ -291,6 +298,28 @@ function compilePattern(at: Located, pointer: string, pattern: string): void {
   }
 }
 
+/**
+ * RFC 3986 requires braces to be percent-encoded, but references to templated
+ * paths such as `#/paths/~1pets~1{id}` commonly leave them as they are.
+ */
+function compileReferenceFormat(): (value: string) => boolean {
+  const standard = addFormats.get('uri-reference', 'full');
+  if (!(standard instanceof RegExp)) {
+    throw new TypeError('Expected a uri-reference pattern');
+  }
+
+  return function isReference(value) {
+    const start = value.indexOf('#');
+    if (start < 0) {
+      return standard.test(value);
+    }
+
+    const fragment = value.slice(start);
+    const encoded = fragment.replace(/[{}]/g, encodeURIComponent);
+    return standard.test(value.slice(0, start) + encoded);
+  };
+}
+
 function compileChecks(version: Version) {
   const options = {
     strict: false,
@@ -301,6 +330,7 @@ function compileChecks(version: Version) {
 
   const context = version === '3.0' ? new Draft04(options) : new Ajv2020(options);
   addFormats(context);
+  context.addFormat('uri-reference', compileReferenceFormat());
 
   if (version === '3.1') {
     context.addSchema(vocabulary);

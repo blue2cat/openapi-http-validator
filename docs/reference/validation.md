@@ -11,6 +11,10 @@ The validator converts parameters to their declared types. For example,
 `?limit=2` gives you the number `2` when `limit` is an integer.
 Undeclared query parameters fail with `unknown_parameter` by default.
 
+An omitted query parameter takes its schema's `default`, even when the
+parameter is required. The default must pass the schema too. Path, header
+and cookie parameters don't take defaults.
+
 | Location | Supported styles                                        | Example                                 |
 | -------- | ------------------------------------------------------- | --------------------------------------- |
 | Path     | `simple`, `label`, `matrix`                             | `/pets/42`, `/pets/.42`, `/pets/;id=42` |
@@ -38,6 +42,10 @@ JSON values keep their JSON types. Invalid JSON produces `malformed_json`.
 Send one Content-Type header matching the document whenever a body is
 present. Missing or unmatched media types produce 415. A missing required
 body produces 400. An empty stream counts as absent. JSON `null` is a value.
+
+If a GET, HEAD or DELETE operation declares no `requestBody`, the validator
+ignores any body and leaves the validated `body` undefined. Other methods
+reject an undeclared body with 415.
 
 The adapters read uncompressed UTF-8 bodies.
 

@@ -76,6 +76,11 @@ redirect targets. Without a reader, external references fail at startup.
 Express loads local references relative to the supplied file when
 `apiSpec` is a file path. Dynamic references are unsupported.
 
+A referenced file can hold only part of a document. If it has no `info`,
+the validator checks only the parts you reference, even when the file
+declares an `openapi` version. References to templated paths can keep their
+braces, as in `paths.yaml#/paths/~1pets~1{id}`.
+
 ## Formats
 
 `validateFormats` accepts `'fast'` or `true` for standard checks, `'full'`

@@ -7,7 +7,8 @@ import { createCompiler } from '../schema/compiler.ts';
 import type { SchemaPolicies } from '../schema/policy.ts';
 import type { ParameterCheck } from './value.ts';
 
-type CompileParameter = (parameter: Parameter) => ParameterCheck & ParameterShape;
+type CompiledParameter = ParameterCheck & ParameterShape & { readonly defaultValue: unknown };
+type CompileParameter = (parameter: Parameter) => CompiledParameter;
 
 export function createParameterCompiler(
   documents: Source,
@@ -21,7 +22,7 @@ export function createParameterCompiler(
     required,
     schema,
     content,
-  }: Parameter): ParameterCheck & ParameterShape {
+  }: Parameter): CompiledParameter {
     if (definition.content === undefined) {
       if (!schema) {
         throw new TypeError('Expected a parameter schema or content');
@@ -29,7 +30,8 @@ export function createParameterCompiler(
 
       const shape = resolveShape(documents.schemas, schema);
       const validate = compileParameter(schema);
-      return { ...shape, required, validate, json: false };
+      const defaultValue = resolveDefault(documents.schemas, schema);
+      return { ...shape, required, validate, json: false, defaultValue };
     }
 
     const [entry] = content;
@@ -48,8 +50,17 @@ export function createParameterCompiler(
 
     const compile = json ? compileJson : compileParameter;
     const validate = media.schema ? compile(media.schema) : undefined;
+    const defaultValue = media.schema ? resolveDefault(documents.schemas, media.schema) : undefined;
     // Content occupies one field even when the decoded value is an array or object.
-    return { kind: 'scalar', properties: new Set(), additional: false, required, validate, json };
+    return {
+      kind: 'scalar',
+      properties: new Set(),
+      additional: false,
+      required,
+      validate,
+      json,
+      defaultValue,
+    };
   };
 }
 
@@ -57,6 +68,26 @@ interface ParameterShape {
   kind: 'scalar' | 'array' | 'object';
   properties: Set<string>;
   additional: boolean;
+}
+
+/** Follows references to the nearest `default`. A sibling of `$ref` comes first. */
+function resolveDefault(schemas: SchemaIndex, schema: Located): unknown {
+  const visited = new Set<string>();
+  let at: Located | undefined = schema;
+  while (at && isRecord(at.value)) {
+    if (at.value.default !== undefined) {
+      return at.value.default;
+    }
+
+    const location = formatLocation(at);
+    if (visited.has(location)) {
+      return undefined;
+    }
+
+    visited.add(location);
+    at = schemas.resolveTarget(at);
+  }
+  return undefined;
 }
 
 function resolveShape(schemas: SchemaIndex, schema: Located): ParameterShape {
