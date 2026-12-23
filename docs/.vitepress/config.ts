@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { defineConfig, type HeadConfig } from 'vitepress';
 
+import pkg from '../../package.json' with { type: 'json' };
+
 const repository = 'https://github.com/blue2cat/openapi-http-validator';
 const siteUrl = parseSiteUrl(process.env['DOCS_URL']);
 const base = siteUrl?.pathname ?? '/';
@@ -52,8 +54,15 @@ export default defineConfig({
   themeConfig: {
     logo: '/logo.svg',
     nav: [
-      { text: 'Guide', link: '/guide/', activeMatch: '^/guide/' },
+      { text: 'Quick start', link: '/guide/', activeMatch: '^/guide/' },
       { text: 'API reference', link: '/reference/options', activeMatch: '^/reference/' },
+      {
+        text: pkg.version,
+        items: [
+          { text: 'Releases', link: `${repository}/releases` },
+          { text: 'npm', link: `https://www.npmjs.com/package/${pkg.name}` },
+        ],
+      },
     ],
     sidebar: [
       {

@@ -9,9 +9,7 @@ This guide covers `express-openapi-validator` (EOV) 5.7.1 on Express 4 and 5. Yo
 
 ## Replace the middleware
 
-```sh
-npm install openapi-http-validator
-```
+<!--@include: ../.vitepress/snippets/install.md-->
 
 **Before** — EOV accepts extra query parameters and checks responses in this example.
 

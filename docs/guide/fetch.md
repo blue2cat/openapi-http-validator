@@ -11,7 +11,7 @@ This example uses the [Pets document](./index.md#define-an-endpoint).
 ```js
 import { createMiddleware } from 'openapi-http-validator/fetch';
 
-import spec from './openapi.mjs';
+import spec from './openapi.json' with { type: 'json' };
 
 const validate = await createMiddleware(spec, { validateResponses: true });
 

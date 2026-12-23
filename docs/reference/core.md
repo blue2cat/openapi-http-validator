@@ -17,7 +17,7 @@ compiles the routes and schemas before it accepts requests.
 ```js
 import { createValidator } from 'openapi-http-validator';
 
-import spec from './openapi.mjs';
+import spec from './openapi.json' with { type: 'json' };
 
 const validator = await createValidator(spec, { validateResponses: true });
 ```

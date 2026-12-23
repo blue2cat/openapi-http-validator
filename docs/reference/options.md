@@ -109,25 +109,3 @@ const validator = await createValidator(spec, {
 | `useRequestUrl`             | Express        | `false` | Match [mounted routes](../guide/express.md#mounted-routers) using `req.url`.               |
 | `writeBack`                 | Express        | `false` | Copy validated values to the request.                                                      |
 | `validateResponses.onError` | Express        | Unset   | [Handle invalid responses](../guide/express.md#responses) before sending them.             |
-
-## Migrating from 0.1.0
-
-Rename these options when upgrading from `openapi-http-validator` 0.1.0.
-The old names raise a `TypeError` at startup. Values and defaults stay the same.
-
-| Previous name      | New name                     |
-| ------------------ | ---------------------------- |
-| `requests`         | `validateRequests`           |
-| `responses`        | `validateResponses`          |
-| `security`         | `validateSecurity`           |
-| `baseUrl`          | `documentUrl`                |
-| `formats`          | `customFormats`              |
-| `allErrors`        | `collectAllIssues`           |
-| `removeAdditional` | `removeAdditionalProperties` |
-| `maxBodyBytes`     | `maxRequestBodyBytes`        |
-| `maxResponseBytes` | `maxResponseBodyBytes`       |
-
-Update nested options in both directions. For example, `requests.allErrors`
-becomes `validateRequests.collectAllIssues`, and Express's `responses.onError`
-becomes `validateResponses.onError`. Leave the `responses` and `security`
-fields in your OpenAPI document unchanged.

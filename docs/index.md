@@ -58,6 +58,4 @@ features:
     link: /reference/errors
 ---
 
-```sh
-npm install openapi-http-validator
-```
+<!--@include: ./.vitepress/snippets/install.md-->

@@ -5,9 +5,12 @@ Use middleware for Express, Fetch or Hono, or call the validator directly.
 
 ## Installation
 
-```sh
-npm install openapi-http-validator
-```
+| Package manager                                                                      | Command                              |
+| ------------------------------------------------------------------------------------ | ------------------------------------ |
+| <img src="docs/public/package-managers/npm.svg" width="16" height="16" alt=""> npm   | `npm install openapi-http-validator` |
+| <img src="docs/public/package-managers/pnpm.svg" width="16" height="16" alt=""> pnpm | `pnpm add openapi-http-validator`    |
+| <img src="docs/public/package-managers/bun.svg" width="16" height="16" alt=""> Bun   | `bun add openapi-http-validator`     |
+| <img src="docs/public/package-managers/yarn.svg" width="16" height="16" alt=""> Yarn | `yarn add openapi-http-validator`    |
 
 ## Quick start
 

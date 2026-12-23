@@ -13,7 +13,7 @@ import express from 'express';
 import { isValidationError } from 'openapi-http-validator';
 import { middleware } from 'openapi-http-validator/express';
 
-import spec from './openapi.mjs';
+import spec from './openapi.json' with { type: 'json' };
 
 const app = express();
 const validate = middleware({ apiSpec: spec, validateResponses: true });

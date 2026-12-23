@@ -12,7 +12,7 @@ Register the middleware before your routes. This example uses the
 import { Hono } from 'hono';
 import { createMiddleware } from 'openapi-http-validator/hono';
 
-import spec from './openapi.mjs';
+import spec from './openapi.json' with { type: 'json' };
 
 const app = new Hono();
 app.use(await createMiddleware(spec, { validateResponses: true }));

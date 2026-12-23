@@ -346,6 +346,36 @@
   min-width: 14rem;
 }
 
+/* Package manager tabs in the shared install snippet. */
+.vp-code-group .tabs label::before {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-inline-end: 0.375rem;
+  vertical-align: -0.1875rem;
+  background: center / contain no-repeat;
+}
+
+.vp-code-group .tabs label[data-title='npm']::before {
+  content: '';
+  background-image: url('/package-managers/npm.svg');
+}
+
+.vp-code-group .tabs label[data-title='pnpm']::before {
+  content: '';
+  background-image: url('/package-managers/pnpm.svg');
+}
+
+.vp-code-group .tabs label[data-title='Bun']::before {
+  content: '';
+  background-image: url('/package-managers/bun.svg');
+}
+
+.vp-code-group .tabs label[data-title='Yarn']::before {
+  content: '';
+  background-image: url('/package-managers/yarn.svg');
+}
+
 .vp-doc div[class*='language-'] {
   border-radius: 8px;
 }
