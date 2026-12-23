@@ -7,7 +7,7 @@ wrapper). It is meant to replace
 [express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
 (EOV).
 
-Status: 0.1.0. The core validates requests and responses, and the Express,
+Status: 0.2.0. The core validates requests and responses, and the Express,
 Fetch and Hono adapters are implemented. The public types are in
 `src/core/types.ts` and `src/core/errors.ts`.
 
