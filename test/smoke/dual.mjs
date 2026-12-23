@@ -14,4 +14,4 @@ assert.ok(fromEsm instanceof cjs.ValidationError, 'ESM error should be instanceo
 assert.ok(esm.isValidationError(fromCjs));
 assert.ok(cjs.isValidationError(fromEsm));
 
-console.log(`dual: ok (Node ${process.version})`);
+console.log('dual: ok');

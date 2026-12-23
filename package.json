@@ -92,6 +92,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
+    "test:bun": "bun test ./test/smoke/bun.test.mjs && bun test/smoke/require.cjs && bun test/smoke/import.mjs && bun test/smoke/dual.mjs",
     "test:watch": "vitest",
     "check:package": "publint --strict && attw --pack .",
     "check:old-ts": "node node_modules/typescript-5.0/bin/tsc -p test/smoke/ts",
