@@ -11,9 +11,9 @@ export const staleBodyHeaders: readonly string[] = Object.freeze([
   'repr-digest',
 ]);
 
-export function resolveLimit(limit = 1048576): number {
+export function resolveLimit(limit = 1048576, name = 'maxBodyBytes'): number {
   if (!Number.isSafeInteger(limit) || limit < 0) {
-    throw new TypeError('Invalid maxBodyBytes');
+    throw new TypeError(`Invalid ${name}`);
   }
   return limit;
 }
@@ -99,20 +99,25 @@ export async function readBytes(
   stream: AsyncIterable<Uint8Array>,
   limit: number,
 ): Promise<ArrayBuffer> {
-  const chunks: Uint8Array[] = [];
+  let bytes = new Uint8Array(0);
   let size = 0;
   for await (const chunk of stream) {
-    size += chunk.byteLength;
-    if (size > limit) {
+    if (!(chunk instanceof Uint8Array)) {
+      throw new TypeError('Expected a byte stream');
+    }
+    const nextSize = size + chunk.byteLength;
+    if (nextSize > limit) {
       throw bodyError(413, 'body_too_large');
     }
-    chunks.push(chunk);
+    // Copy as we read so tiny slices cannot retain arbitrarily large buffers.
+    if (nextSize > bytes.length) {
+      const capacity = Math.max(nextSize, bytes.length * 2);
+      const expanded = new Uint8Array(Math.min(limit, capacity));
+      expanded.set(bytes);
+      bytes = expanded;
+    }
+    bytes.set(chunk, size);
+    size = nextSize;
   }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes.buffer;
+  return size === bytes.length ? bytes.buffer : bytes.buffer.slice(0, size);
 }

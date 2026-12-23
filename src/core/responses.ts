@@ -7,7 +7,19 @@ import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts
 import type { HeaderValues, HttpResponse, ResponseResult, ValidatorOptions } from './types.ts';
 import { createCompiler, collectSchemaIssues, normalizeHeaders } from './validation.ts';
 
-type ValidateResponse = (response: HttpResponse) => ResponseResult;
+export type PreparedResponse =
+  | ResponseResult
+  | {
+      readonly kind: 'body';
+      readonly type: string;
+      readonly charset: string | undefined;
+      validateBody(body: unknown): ResponseResult;
+    };
+
+type PrepareResponse = (
+  response: Pick<HttpResponse, 'status' | 'headers'>,
+  hasBody: boolean,
+) => PreparedResponse;
 
 interface ResponseCheck {
   headers: ReadonlyMap<string, PathOrHeaderCheck>;
@@ -19,7 +31,7 @@ interface ResponseCheck {
 export function compileResponses(
   documents: Documents,
   options: ValidatorOptions,
-): (declarations: OperationDeclarations) => ValidateResponse {
+): (declarations: OperationDeclarations) => PrepareResponse {
   const settings = typeof options.responses === 'object' ? options.responses : {};
   const policy = {
     allErrors: settings.allErrors ?? false,
@@ -70,8 +82,8 @@ function compileHeaders(
 function compileResponse(
   checks: ReadonlyMap<string, ResponseCheck>,
   { method, allErrors }: { method: string; allErrors: boolean },
-): ValidateResponse {
-  return function validateResponse(response) {
+): PrepareResponse {
+  return function prepareResponse(response, hasBody) {
     const check = matchResponse(checks, response.status);
     const issues: ValidationIssue[] = [];
     if (!check) {
@@ -89,12 +101,15 @@ function compileResponse(
 
     const noBody = method === 'HEAD' || isBodylessStatus(response.status) || !check.hasContent;
     if (noBody) {
-      if (response.body !== undefined) {
+      if (hasBody) {
         return invalid(issues, 'unexpected_body');
       }
       return issues.length ? invalid(issues) : { kind: 'valid', headers, body: undefined };
     }
-    return validateBody(check, { headers, body: response.body }, issues);
+    if (!hasBody) {
+      return invalid(issues, 'required');
+    }
+    return prepareBody(check, headers, issues);
   };
 }
 
@@ -121,29 +136,33 @@ function isBodylessStatus(status: number): boolean {
   return status < 200 || status === 204 || status === 205 || status === 304;
 }
 
-function validateBody(
+function prepareBody(
   check: ResponseCheck,
-  { headers, body }: { headers: HeaderValues; body: unknown },
+  headers: HeaderValues,
   issues: ValidationIssue[],
-): ResponseResult {
-  if (body === undefined) {
-    return invalid(issues, 'required');
-  }
+): PreparedResponse {
   const actual = headers['content-type'];
   const media = check.matchMedia(actual ?? check.fallback);
   if (!media) {
     return invalid(issues, 'no_response_schema');
   }
 
-  const copy = { value: structuredClone(body) };
-  if (media.validate && !media.validate(copy)) {
-    collectSchemaIssues(issues, media.validate, 'response', '');
-  }
-  if (issues.length) {
-    return invalid(issues);
-  }
   const checked = actual === undefined ? { ...headers, 'content-type': check.fallback } : headers;
-  return { kind: 'valid', headers: checked, body: copy.value };
+  return {
+    kind: 'body',
+    type: media.type,
+    charset: media.charset,
+    validateBody(body) {
+      const copy = { value: structuredClone(body) };
+      if (media.validate && !media.validate(copy)) {
+        collectSchemaIssues(issues, media.validate, 'response', '');
+      }
+      if (issues.length) {
+        return invalid(issues);
+      }
+      return { kind: 'valid', headers: checked, body: copy.value };
+    },
+  };
 }
 
 function invalid(

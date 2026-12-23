@@ -1,18 +1,14 @@
-import { bodyError, resolveParser, readBytes, resolveLimit, staleBodyHeaders } from './body.ts';
+import { bodyError, resolveParser, readBytes, resolveLimit } from './body.ts';
 import { parseCookies } from './cookies.ts';
-import { ValidationError } from './core/errors.ts';
-import type {
-  OpenApiDocument,
-  RequestValues,
-  ValidatorOptions,
-  Validator,
-  Operation,
-} from './core/types.ts';
-import { createValidator } from './core/validator.ts';
+import type { OpenApiDocument, RequestValues, ValidatorOptions } from './core/types.ts';
+import { compileExchange } from './core/validator.ts';
+import { errorResponse, validateResponse } from './web-response.ts';
 
 export interface WebOptions extends ValidatorOptions {
   /** Maximum request body size in bytes. Defaults to 1 MiB. */
   readonly maxBodyBytes?: number;
+  /** Maximum bytes buffered per checked response. Defaults to 1 MiB. */
+  readonly maxResponseBytes?: number;
 }
 
 export interface BodyCache {
@@ -30,9 +26,10 @@ interface Call {
 type Run = (request: Request, handler: Handler, call: Call) => Promise<Response>;
 
 export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Promise<Run> {
-  const { maxBodyBytes, ...settings } = options;
+  const { maxBodyBytes, maxResponseBytes, ...settings } = options;
   const limit = resolveLimit(maxBodyBytes);
-  const validator = await createValidator(spec, settings);
+  const responseLimit = resolveLimit(maxResponseBytes, 'maxResponseBytes');
+  const exchange = await compileExchange(spec, settings);
   return async function run(request, handler, { context, path, cache }) {
     const url = new URL(request.url);
     const input = {
@@ -48,7 +45,7 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
       const bytes = await readInput(request, limit, cache);
       return parse(bytes);
     };
-    const result = await validator.validateRequest(
+    const result = await exchange.validator.validateRequest(
       input,
       request.body ? { context, readBody } : { context },
     );
@@ -59,8 +56,29 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
     if (!settings.responses || result.kind === 'skipped') {
       return response;
     }
-    return validateResponse(validator, result.operation, response);
+    const headers = collectResponseHeaders(response.headers);
+    const prepared = exchange.prepareResponse(
+      result.operation,
+      { status: response.status, headers },
+      response.body !== null,
+    );
+    return validateResponse(prepared, response, responseLimit);
   };
+}
+
+function collectResponseHeaders(headers: Headers): Record<string, string | string[]> {
+  const values = new Map<string, string | string[]>();
+  for (const [name, value] of headers) {
+    const previous = values.get(name);
+    if (previous === undefined) {
+      values.set(name, value);
+    } else if (typeof previous === 'string') {
+      values.set(name, [previous, value]);
+    } else {
+      previous.push(value);
+    }
+  }
+  return Object.fromEntries(values);
 }
 
 async function readInput(request: Request, limit: number, cache?: BodyCache): Promise<ArrayBuffer> {
@@ -79,49 +97,4 @@ async function readInput(request: Request, limit: number, cache?: BodyCache): Pr
     Object.assign(cache, { arrayBuffer: Promise.resolve(bytes) });
   }
   return bytes;
-}
-
-async function validateResponse(
-  validator: Validator,
-  operation: Operation,
-  response: Response,
-): Promise<Response> {
-  let body: unknown;
-  if (response.body) {
-    try {
-      body = await response.json();
-    } catch {
-      return errorResponse(
-        new ValidationError(500, [
-          { in: 'response', path: '', code: 'malformed_json', message: 'Invalid JSON response' },
-        ]),
-      );
-    }
-  }
-  const headers = Object.fromEntries(response.headers);
-  const result = validator.validateResponse(operation, { status: response.status, headers, body });
-  if (result.kind === 'invalid') {
-    return errorResponse(result.error);
-  }
-  if (!response.body) {
-    return response;
-  }
-  const outgoing = new Headers(response.headers);
-  const type = result.headers['content-type'];
-  if (typeof type === 'string') {
-    outgoing.set('content-type', type);
-  }
-  for (const name of staleBodyHeaders) {
-    outgoing.delete(name);
-  }
-  return Response.json(result.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: outgoing,
-  });
-}
-
-function errorResponse(error: ValidationError): Response {
-  const issues = error.issues.map(({ in: location, path, code }) => ({ in: location, path, code }));
-  return Response.json({ issues }, { status: error.status, headers: { ...error.headers } });
 }

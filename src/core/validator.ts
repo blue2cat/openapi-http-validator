@@ -3,11 +3,17 @@ import { ValidationError } from './errors.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
-import { compileResponses } from './responses.ts';
+import { compileResponses, type PreparedResponse } from './responses.ts';
 import { compileRouter } from './router.ts';
 import { compileSecurity, type CompileFallback } from './security.ts';
 import { loadSource } from './source.ts';
-import type { OpenApiDocument, Validator, ValidatorOptions } from './types.ts';
+import type {
+  HttpResponse,
+  Operation,
+  OpenApiDocument,
+  Validator,
+  ValidatorOptions,
+} from './types.ts';
 import { checkSchema } from './validation.ts';
 
 /** Checks an OpenAPI document and compiles its routes and request validators at startup. */
@@ -23,6 +29,24 @@ export async function compileValidator(
   options: ValidatorOptions,
   compileFallback?: CompileFallback,
 ): Promise<Validator> {
+  const exchange = await compileExchange(spec, options, compileFallback);
+  return exchange.validator;
+}
+
+export interface Exchange {
+  validator: Validator;
+  prepareResponse(
+    operation: Operation,
+    response: Pick<HttpResponse, 'status' | 'headers'>,
+    hasBody: boolean,
+  ): PreparedResponse;
+}
+
+export async function compileExchange(
+  spec: OpenApiDocument,
+  options: ValidatorOptions,
+  compileFallback?: CompileFallback,
+): Promise<Exchange> {
   const settings = validateOptions(options);
   const documents = await loadSource(spec, settings);
   const operations = prepareOperations(documents, settings, compileFallback);
@@ -45,7 +69,15 @@ export async function compileValidator(
     }
   }
 
-  return {
+  const prepareResponse: Exchange['prepareResponse'] = (operation, response, hasBody) => {
+    const { prepared } = operations.resolveOperation(operation);
+    if (!prepared.response) {
+      throw new TypeError('Response validation is disabled');
+    }
+    return prepared.response(response, hasBody);
+  };
+
+  const validator: Validator = {
     match(method, path) {
       const result = matchOperation(method, path);
       if (result.kind === 'skipped') {
@@ -93,13 +125,11 @@ export async function compileValidator(
     },
 
     validateResponse(operation, response) {
-      const { prepared } = operations.resolveOperation(operation);
-      if (prepared.response) {
-        return prepared.response(response);
-      }
-      throw new TypeError('Response validation is disabled');
+      const result = prepareResponse(operation, response, response.body !== undefined);
+      return result.kind === 'body' ? result.validateBody(response.body) : result;
     },
   };
+  return { validator, prepareResponse };
 }
 
 function prepareOperations(

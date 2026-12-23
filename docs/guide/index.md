@@ -510,8 +510,35 @@ handler unchecked. Use the Hono adapter for Hono apps.
 An already consumed or locked body yields 400 with `body_consumed`.
 Oversized bodies yield 413. Fetch and Hono return JSON validation errors
 with an `issues` array containing `in`, `path` and `code`. They preserve
-error headers such as `Allow`. Response validation buffers the response and
-sends the transformed JSON to the client.
+error headers such as `Allow`.
+
+#### Fetch and Hono responses
+
+With `responses` enabled, the adapters check the status and headers before
+reading the body. They buffer finite UTF-8 JSON (including `+json`) and
+`text/*` responses. Set `maxResponseBytes` to a nonnegative integer to
+limit the bytes read from each response (default 1 MiB). This limit is
+independent of `maxBodyBytes`. Exceeding it cancels the stream and returns
+500 with `body_too_large`, regardless of the declared `Content-Length`.
+
+Use a separate route without response validation for streaming. Event
+streams (`text/event-stream`), binary media and non-UTF-8 charsets fail
+with `unsupported_media_type`. A supported stream must finish before the
+client receives any bytes. The byte limit imposes no timeout. Apply
+compression after validation. Encodings other than `identity` fail with
+`unsupported_content_encoding`.
+
+The adapters send the headers they checked before reading the stream.
+Later changes to the handler's headers have no effect. Header validation
+includes all `Set-Cookie` fields in order.
+
+Unchanged bodies keep their original bytes, including JSON whitespace.
+An incorrect `Content-Length` is dropped.
+When validation changes a value, the adapter sends the checked value and
+removes `Content-Length`, `Content-Encoding`, `ETag`, `Content-MD5`, `Digest`,
+`Content-Digest` and `Repr-Digest`. The status, status text, separate
+`Set-Cookie` fields and other headers survive. Invalid responses become
+fresh JSON errors with status 500 and no headers from the rejected response.
 
 ### Hono
 
