@@ -3,6 +3,7 @@ import { child, formatLocation, isList, isRecord, type Located } from './documen
 import { resolveReference } from './documents/references.ts';
 import type { SchemaIndex, Source } from './documents/source.ts';
 import type { Documents, SchemaEntry } from './documents/types.ts';
+import { normalizeParameter, type ParameterFields } from './parameters/declaration.ts';
 import type { Operation } from './types.ts';
 
 type Definition = Readonly<Record<string, unknown>>;
@@ -13,7 +14,7 @@ interface MediaType {
   readonly schema: SchemaEntry | undefined;
 }
 
-export interface Parameter extends MediaType {
+export interface Parameter extends MediaType, ParameterFields {
   readonly content: Content;
 }
 
@@ -29,6 +30,14 @@ interface SecurityRequirement {
   readonly name: string;
   readonly scheme: Definition;
   readonly scopes: readonly string[];
+  /** Where an `apiKey` scheme sends its credential. */
+  readonly apiKey: ApiKey | undefined;
+}
+
+interface ApiKey {
+  readonly location: string;
+  /** Lower-case for headers. */
+  readonly name: string;
 }
 
 export interface OperationDeclarations {
@@ -239,10 +248,18 @@ function resolveRequirement(context: Context, at: Located): SecurityRequirement[
 
     freezeMetadata(scopes);
     freezeMetadata(scheme);
-    requirements.push({ name, scopes, scheme });
+    requirements.push({ name, scopes, scheme, apiKey: resolveApiKey(scheme) });
   }
 
   return requirements;
+}
+
+function resolveApiKey({ type, in: location, name }: Definition): ApiKey | undefined {
+  if (type !== 'apiKey' || typeof location !== 'string' || typeof name !== 'string') {
+    return undefined;
+  }
+
+  return { location, name: location === 'header' ? name.toLowerCase() : name };
 }
 
 function isScopeList(value: unknown): value is readonly string[] {
@@ -273,30 +290,28 @@ function resolveParameters(context: Context, at: Located | undefined): Map<strin
 
   for (const index of at.value.keys()) {
     const declaration = child(at, index);
-    const parameter = resolveParameter(context, declaration);
-    const key = parameterKey(declaration, parameter.definition);
+    const media = resolveParameterMedia(context, declaration);
+    const { name, in: location } = media.definition;
+    if (typeof name !== 'string' || typeof location !== 'string') {
+      throw invalid(declaration);
+    }
 
+    const fields = normalizeParameter(media.definition, { name, location });
+    const key = JSON.stringify([location, fields.name]);
     if (parameters.has(key)) {
       throw invalid(declaration);
     }
 
-    parameters.set(key, parameter);
+    parameters.set(key, { ...media, ...fields });
   }
 
   return parameters;
 }
 
-function parameterKey(at: Located, definition: Definition): string {
-  const { name, in: location } = definition;
-  if (typeof name !== 'string' || typeof location !== 'string') {
-    throw invalid(at);
-  }
-
-  const normalized = location === 'header' ? name.toLowerCase() : name;
-  return JSON.stringify([location, normalized]);
-}
-
-function resolveParameter(context: Context, at: Located): Parameter {
+function resolveParameterMedia(
+  context: Context,
+  at: Located,
+): MediaType & Pick<Parameter, 'content'> {
   const target = resolveReference(context.documents, at);
   const { definition, schema } = resolveMediaType(context, target);
   const content = resolveContent(context, target);
@@ -375,8 +390,9 @@ function resolveHeaders(context: Context, at: Located): ReadonlyMap<string, Para
       throw invalid(declaration);
     }
 
-    const header = resolveParameter(context, declaration);
-    headers.set(key, header);
+    const media = resolveParameterMedia(context, declaration);
+    const fields = normalizeParameter(media.definition, { name, location: 'header' });
+    headers.set(key, { ...media, ...fields });
   }
 
   return headers;

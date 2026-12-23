@@ -79,13 +79,8 @@ function checkDeclaredPathParameters<T>(
   names: ReadonlySet<string>,
   location: string,
 ): void {
-  for (const { definition } of entry.parameters) {
-    const { name } = definition;
-    if (definition.in !== 'path' || typeof name !== 'string') {
-      continue;
-    }
-
-    if (!names.has(name)) {
+  for (const { location: parameterLocation, name } of entry.parameters) {
+    if (parameterLocation === 'path' && !names.has(name)) {
       throw new DocumentError(
         'invalid_document',
         location,

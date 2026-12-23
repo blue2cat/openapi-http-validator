@@ -60,13 +60,13 @@ function compileHeaders(
 ): ReadonlyMap<string, PathOrHeaderCheck> {
   const headers = new Map<string, PathOrHeaderCheck>();
   for (const [name, header] of declarations) {
-    const { style, explode } = header.definition;
-    if (style !== undefined && style !== 'simple') {
+    const { style, explode } = header;
+    if (style !== 'simple') {
       throw new TypeError('Only simple response headers are supported');
     }
 
     const check = compileHeader(header);
-    headers.set(name, { ...check, style: 'simple', explode: explode === true });
+    headers.set(name, { ...check, style, explode });
   }
   return headers;
 }

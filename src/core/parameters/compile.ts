@@ -18,10 +18,10 @@ export function createParameterCompiler(
 
   return function compileParameterValue({
     definition,
+    required,
     schema,
     content,
   }: Parameter): ParameterCheck & ParameterShape {
-    const required = definition.in === 'path' || definition.required === true;
     if (definition.content === undefined) {
       if (!schema) {
         throw new TypeError('Expected a parameter schema or content');

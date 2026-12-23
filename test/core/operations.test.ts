@@ -182,3 +182,44 @@ it('reports a document value that cannot be copied as a document error', async (
     expect.objectContaining({ code: 'invalid_document', url: source.rootUrl }),
   );
 });
+
+it.each(['3.0.3', '3.1.0'])('applies OpenAPI defaults to %s declarations', async (openapi) => {
+  const schema = { type: 'array', items: { type: 'string' } };
+  const parameters = [
+    { name: 'id', in: 'path', required: true, schema },
+    { name: 'X-Tags', in: 'header', schema },
+    { name: 'tags', in: 'query', schema },
+    { name: 'piped', in: 'query', style: 'pipeDelimited', schema },
+    { name: 'joined', in: 'query', explode: false, allowReserved: true, schema },
+    { name: 'seen', in: 'cookie', required: true, schema },
+  ];
+  const responses = { 200: { description: 'ok', headers: { 'X-Total': { schema } } } };
+  const source = await loadSource({
+    openapi,
+    info,
+    paths: { '/pets/{id}': { get: { parameters, responses, security: [{ key: [] }] } } },
+    components: {
+      securitySchemes: { key: { type: 'apiKey', in: 'header', name: 'X-Key' } },
+    },
+  });
+  const { entries } = compileOperations(source, () => undefined);
+  const [get] = entries;
+
+  const simple = { style: 'simple', explode: false };
+  const form = { style: 'form', explode: true };
+  expect(get?.parameters).toMatchObject([
+    { location: 'path', name: 'id', required: true, ...simple },
+    { location: 'header', name: 'x-tags', required: false, ...simple },
+    { location: 'query', name: 'tags', required: false, allowReserved: false, ...form },
+    { location: 'query', name: 'piped', style: 'pipeDelimited', explode: false },
+    { location: 'query', name: 'joined', style: 'form', explode: false, allowReserved: true },
+    { location: 'cookie', name: 'seen', required: true, ...form },
+  ]);
+  expect(get?.parameters[1]?.definition).toEqual(parameters[1]);
+  expect(get?.responses.get('200')?.headers.get('x-total')).toMatchObject({
+    location: 'header',
+    name: 'x-total',
+    ...simple,
+  });
+  expect(get?.security).toMatchObject([[{ apiKey: { location: 'header', name: 'x-key' } }]]);
+});

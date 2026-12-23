@@ -216,3 +216,20 @@ it.each([
     .set('Authorization', 'Basic abc')
     .expect(401);
 });
+
+it('gives handlers only the documented input fields', async () => {
+  const received: string[][] = [];
+  function accept(handlerInput: object) {
+    received.push(Object.keys(handlerInput).toSorted());
+    return true;
+  }
+  const handlers = { basic: accept, session: accept, key: accept, token: accept };
+  const validator = await createValidator(spec, { security: { handlers } });
+
+  await validator.validateRequest({ ...input, ...credentials });
+
+  expect(received.length).toBeGreaterThan(0);
+  for (const fields of received) {
+    expect(fields).toEqual(['context', 'name', 'request', 'scheme', 'scopes']);
+  }
+});

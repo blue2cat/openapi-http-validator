@@ -148,14 +148,15 @@ async function authenticateGroup(group: readonly Check[], request: HttpRequest, 
   return undefined;
 }
 
-function resolveCredential({ scheme }: Requirement): Credential {
-  const { in: location, name, type } = scheme;
-  if (type === 'apiKey' && typeof name === 'string' && name) {
+function resolveCredential({ scheme, apiKey }: Requirement): Credential {
+  if (apiKey?.name) {
+    const { location, name: key } = apiKey;
     if (location === 'header' || location === 'query' || location === 'cookie') {
-      const key = location === 'header' ? name.toLowerCase() : name;
       return { location, key };
     }
   }
+
+  const { type } = scheme;
 
   const authorization = { location: 'header', key: 'authorization' } as const;
   if (type === 'http' && typeof scheme.scheme === 'string') {
@@ -180,6 +181,7 @@ function compileCredential(
   fallback: ReturnType<CompileFallback>,
 ) {
   const { location, key, pattern } = resolveCredential(requirement);
+  const { name, scheme, scopes } = requirement;
   const path = appendPointer('', key);
 
   function error(status: number) {
@@ -199,7 +201,7 @@ function compileCredential(
     }
 
     try {
-      const result: unknown = await handler({ ...requirement, request, context });
+      const result: unknown = await handler({ name, scheme, scopes, request, context });
       return result === true ? undefined : error(401);
     } catch (cause) {
       if (!hasErrorStatus(cause)) {
@@ -234,13 +236,9 @@ export interface ApiKeyNames {
 export function collectApiKeyNames(security: OperationDeclarations['security']): ApiKeyNames {
   const names = { cookie: new Set<string>(), query: new Set<string>() };
   for (const group of security) {
-    for (const { scheme } of group) {
-      const { in: location, name, type } = scheme;
-      if (type === 'apiKey' && location === 'cookie' && typeof name === 'string') {
-        names.cookie.add(name);
-      }
-      if (type === 'apiKey' && location === 'query' && typeof name === 'string') {
-        names.query.add(name);
+    for (const { apiKey } of group) {
+      if (apiKey?.location === 'cookie' || apiKey?.location === 'query') {
+        names[apiKey.location].add(apiKey.name);
       }
     }
   }

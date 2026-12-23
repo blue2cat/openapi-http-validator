@@ -13,6 +13,9 @@ export interface ParameterChecks {
   readonly cookie: Map<string, FieldCheck>;
 }
 
+// OpenAPI says these declarations SHALL be ignored. Media and security checks cover them.
+const ignoredHeaders: ReadonlySet<string> = new Set(['accept', 'content-type', 'authorization']);
+
 /** Checks each declaration's serialization at startup and groups the results by location. */
 export function compileParameterChecks(
   parameters: OperationDeclarations['parameters'],
@@ -25,56 +28,37 @@ export function compileParameterChecks(
     cookie: new Map(),
   };
   for (const parameter of parameters) {
-    const { definition } = parameter;
-    const { in: location, name } = definition;
-    const header =
-      location === 'header' && typeof name === 'string' ? name.toLowerCase() : undefined;
-    // OpenAPI says these declarations SHALL be ignored. Media and security checks cover them.
-    if (header === 'accept' || header === 'content-type' || header === 'authorization') {
+    const { location, name } = parameter;
+    if (location === 'header' && ignoredHeaders.has(name)) {
       continue;
-    }
-
-    if (typeof name !== 'string') {
-      throw new TypeError('Expected a named parameter');
     }
 
     const check = compileParameterValue(parameter);
-    if (location === 'query') {
-      checks.query.set(name, compileFieldCheck(definition, check));
-      continue;
+    switch (location) {
+      case 'query':
+      case 'cookie':
+        checks[location].set(name, compileFieldCheck(parameter, check));
+        break;
+      case 'path':
+      case 'header':
+        checks[location].set(name, compilePathOrHeaderCheck(parameter, check));
+        break;
+      default:
+        throw new TypeError('Unsupported parameter location');
     }
-
-    if (location === 'cookie') {
-      checks.cookie.set(name, compileFieldCheck(definition, check));
-      continue;
-    }
-
-    if (location === 'path') {
-      checks.path.set(name, compilePathOrHeaderCheck(definition, check));
-      continue;
-    }
-
-    if (header === undefined) {
-      throw new TypeError('Unsupported parameter location');
-    }
-
-    checks.header.set(header, compilePathOrHeaderCheck(definition, check));
   }
   return checks;
 }
 
-function compileFieldCheck(
-  definition: Parameter['definition'],
-  check: ParameterValueCheck,
-): FieldCheck {
-  const { in: location, style, explode } = definition;
+function compileFieldCheck(parameter: Parameter, check: ParameterValueCheck): FieldCheck {
+  const { location, style, explode, allowEmptyValue, allowReserved } = parameter;
   const isCookie = location === 'cookie';
-  if (isCookie && style !== undefined && style !== 'form') {
+  if (isCookie && style !== 'form') {
     throw new TypeError('Cookie parameters require form style');
   }
 
   const isDelimited = style === 'spaceDelimited' || style === 'pipeDelimited';
-  if (style !== undefined && style !== 'form' && style !== 'deepObject' && !isDelimited) {
+  if (style !== 'form' && style !== 'deepObject' && !isDelimited) {
     throw new TypeError('Unsupported query parameter style');
   }
 
@@ -82,25 +66,24 @@ function compileFieldCheck(
     throw new TypeError('Delimited query parameters require an array or object');
   }
 
-  if (style === 'deepObject' && (check.kind !== 'object' || explode === false)) {
+  if (style === 'deepObject' && (check.kind !== 'object' || !explode)) {
     throw new TypeError('deepObject requires an exploded object');
   }
 
   return {
     ...check,
-    style: style ?? 'form',
-    explode: isDelimited ? explode === true : explode !== false,
-    allowEmpty: isCookie || definition.allowEmptyValue === true,
-    allowReserved: isCookie || definition.allowReserved === true,
+    style,
+    explode,
+    allowEmpty: isCookie || allowEmptyValue,
+    allowReserved: isCookie || allowReserved,
   };
 }
 
 function compilePathOrHeaderCheck(
-  definition: Parameter['definition'],
+  { location, style, explode }: Parameter,
   check: ParameterValueCheck,
 ): PathOrHeaderCheck {
-  const style = definition.style ?? 'simple';
-  if (definition.in === 'header' && style !== 'simple') {
+  if (location === 'header' && style !== 'simple') {
     throw new TypeError('Only simple header parameters are supported');
   }
 
@@ -108,5 +91,5 @@ function compilePathOrHeaderCheck(
     throw new TypeError('Unsupported path parameter style');
   }
 
-  return { ...check, style, explode: definition.explode === true };
+  return { ...check, style, explode };
 }
