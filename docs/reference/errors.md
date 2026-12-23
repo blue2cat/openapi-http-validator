@@ -71,7 +71,7 @@ such as `type` or `required`. Other failures use these codes:
 | `malformed_json`               | A parameter, request body or response body contains invalid JSON                         |
 | `body_consumed`                | The body was already consumed or locked without cached input                             |
 | `body_too_large`               | The request or response exceeds its adapter byte limit                                   |
-| `body_read_failed`             | The Fetch or Hono response stream failed or yielded a non-byte chunk                     |
+| `body_read_failed`             | Response stream failure, non-byte chunk or deeply nested JSON exceeding runtime limits   |
 | `unknown_parameter`            | The request has a parameter the operation doesn't declare                                |
 | `empty_value`                  | A parameter is empty, and the parameter doesn't allow empty values                       |
 | `reserved_character`           | A query parameter contains reserved characters, and it doesn't set `allowReserved`       |

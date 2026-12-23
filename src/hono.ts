@@ -34,10 +34,16 @@ export async function createMiddleware(
     }
 
     Object.assign(context, { res: response });
-    // Hono merges the previous headers into a replacement response.
-    for (const name of downstream?.headers.keys() ?? []) {
-      if (!response.headers.has(name)) {
-        context.res.headers.delete(name);
+    // Hono merges downstream headers, which may have changed during the read.
+    if (downstream && context.res !== response) {
+      const merged = context.res.headers;
+      for (const name of downstream.headers.keys()) {
+        merged.delete(name);
+      }
+      for (const [name, value] of response.headers) {
+        if (downstream.headers.has(name)) {
+          merged.append(name, value);
+        }
       }
     }
     return context.res;

@@ -56,7 +56,7 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
     if (!settings.responses || result.kind === 'skipped') {
       return response;
     }
-    const headers = Object.fromEntries(response.headers);
+    const headers = collectResponseHeaders(response.headers);
     const prepared = exchange.prepareResponse(
       result.operation,
       { status: response.status, headers },
@@ -64,6 +64,21 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
     );
     return validateResponse(prepared, response, responseLimit);
   };
+}
+
+function collectResponseHeaders(headers: Headers): Record<string, string | string[]> {
+  const values = new Map<string, string | string[]>();
+  for (const [name, value] of headers) {
+    const previous = values.get(name);
+    if (previous === undefined) {
+      values.set(name, value);
+    } else if (typeof previous === 'string') {
+      values.set(name, [previous, value]);
+    } else {
+      previous.push(value);
+    }
+  }
+  return Object.fromEntries(values);
 }
 
 async function readInput(request: Request, limit: number, cache?: BodyCache): Promise<ArrayBuffer> {

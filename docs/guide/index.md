@@ -528,6 +528,10 @@ client receives any bytes. The byte limit imposes no timeout. Apply
 compression after validation. Encodings other than `identity` fail with
 `unsupported_content_encoding`.
 
+The adapters send the headers they checked before reading the stream.
+Later changes to the handler's headers have no effect. Header validation
+includes all `Set-Cookie` fields in order.
+
 Unchanged bodies keep their original bytes, including JSON whitespace.
 An incorrect `Content-Length` is dropped.
 When validation changes a value, the adapter sends the checked value and

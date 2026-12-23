@@ -18,6 +18,10 @@ const responses = {
     content: { 'text/plain': { schema: { type: 'string', minLength: 2 } } },
   },
   202: { description: 'Stream', content: { '*/*': {} } },
+  203: {
+    ...json,
+    headers: { 'Set-Cookie': { required: true, schema: { type: 'string', pattern: '^a=' } } },
+  },
   204: { description: 'Empty' },
   503: json,
 };
@@ -106,6 +110,61 @@ describe.each([
     expect([...response.headers]).toEqual([...original.headers]);
     expect(response.headers.getSetCookie()).toEqual(cookies);
     await expect(response.text()).resolves.toBe(text);
+  });
+
+  it('checks every Set-Cookie field before sending the response', async () => {
+    const send = await create(options);
+    const headers = new Headers();
+    headers.append('set-cookie', 'b=2');
+    headers.append('set-cookie', 'a=1');
+    const bytes = new TextEncoder().encode('{"id":4}');
+
+    const response = await send(new Response(bytes, { status: 203, headers }));
+
+    expect(response.status).toBe(500);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    await expect(response.json()).resolves.toEqual({
+      issues: [{ in: 'header', path: '/set-cookie', code: 'pattern' }],
+    });
+  });
+
+  it('sends the headers checked before reading the stream', async () => {
+    const send = await create(options);
+    const bytes = new TextEncoder().encode('{"id":4}');
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          original.headers.set('x-trace', 'changed');
+          original.headers.append('set-cookie', 'b=2');
+          original.headers.set('content-encoding', 'gzip');
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const headers = { 'x-trace': 'original', 'set-cookie': 'a=1' };
+    const original = new Response(stream, { headers });
+
+    const response = await send(original);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-trace')).toBe('original');
+    expect(response.headers.getSetCookie()).toEqual(['a=1']);
+    expect(response.headers.has('content-encoding')).toBe(false);
+    await expect(response.json()).resolves.toEqual({ id: 4 });
+  });
+
+  it('returns a clean error when nested JSON exceeds the runtime stack', async () => {
+    const send = await create(options);
+    const nested = '['.repeat(50000) + '0' + ']'.repeat(50000);
+    const headers = { 'content-type': 'application/json', 'set-cookie': 'a=1' };
+    const original = new Response(nested, { status: 202, headers });
+
+    const response = await send(original);
+
+    expect(response.headers.getSetCookie()).toEqual([]);
+    await expectFailure(response, 'body_read_failed');
   });
 
   it('discards headers and cookies on rejected JSON', async () => {

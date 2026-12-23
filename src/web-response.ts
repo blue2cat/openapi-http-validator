@@ -38,11 +38,19 @@ export async function validateResponse(
     return errorResponse(body);
   }
 
-  const result = prepared.validateBody(body);
-  if (result.kind === 'invalid') {
-    return errorResponse(result.error);
+  try {
+    const result = prepared.validateBody(body);
+    if (result.kind === 'invalid') {
+      return errorResponse(result.error);
+    }
+    return rebuildResponse(response, result, { bytes, body, json });
+  } catch (error) {
+    // Deep JSON can exhaust the stack during cloning, validation or serialization.
+    if (json && error instanceof RangeError) {
+      return errorResponse(responseError('body_read_failed'));
+    }
+    throw error;
   }
-  return rebuildResponse(response, result, { bytes, body, json });
 }
 
 function rebuildResponse(
@@ -50,10 +58,16 @@ function rebuildResponse(
   result: Extract<ResponseResult, { kind: 'valid' }>,
   { bytes, body, json }: { bytes: ArrayBuffer; body: unknown; json: boolean },
 ): Response {
-  const headers = new Headers(response.headers);
-  const type = result.headers['content-type'];
-  if (typeof type === 'string') {
-    headers.set('content-type', type);
+  // The stream may have changed response.headers since the initial checks.
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(result.headers)) {
+    if (typeof value === 'string') {
+      headers.set(name, value);
+      continue;
+    }
+    for (const line of value ?? []) {
+      headers.append(name, line);
+    }
   }
   const init = { status: response.status, statusText: response.statusText, headers };
   const length = headers.get('content-length');
