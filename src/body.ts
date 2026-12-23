@@ -57,7 +57,8 @@ export function resolveParser(
   const utf8 = isUtf8(charset);
   const json = isJson(type);
   const form = type === 'application/x-www-form-urlencoded';
-  if (!utf8 || (!json && !form && !type.startsWith('text/'))) {
+  const isParseable = json || form || type.startsWith('text/');
+  if (!utf8 || !isParseable) {
     throw new ValidationError(415, [
       {
         in: 'header',
@@ -119,6 +120,7 @@ export async function readBytes(
       expanded.set(bytes);
       bytes = expanded;
     }
+
     bytes.set(chunk, size);
     size = nextSize;
   }

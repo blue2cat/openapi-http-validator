@@ -2,7 +2,7 @@ import { isIdentityEncoding, isUtf8, readBytes, staleBodyHeaders } from './body.
 import { ValidationError } from './core/errors.ts';
 import { isJson } from './core/http/media.ts';
 import type { PreparedResponse } from './core/responses.ts';
-import type { ResponseResult } from './core/types.ts';
+import type { HeaderValues, ResponseResult } from './core/types.ts';
 
 export function errorResponse(error: ValidationError): Response {
   const issues = error.issues.map(({ in: location, path, code }) => ({ in: location, path, code }));
@@ -63,17 +63,7 @@ function rebuildResponse(
   { bytes, body, json }: { bytes: ArrayBuffer; body: unknown; json: boolean },
 ): Response {
   // The stream may have changed response.headers since the initial checks.
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(result.headers)) {
-    if (typeof value === 'string') {
-      headers.set(name, value);
-      continue;
-    }
-
-    for (const line of value ?? []) {
-      headers.append(name, line);
-    }
-  }
+  const headers = toHeaders(result.headers);
   const init = { status: response.status, statusText: response.statusText, headers };
   const length = headers.get('content-length');
   if (length !== null && length !== String(bytes.byteLength)) {
@@ -96,6 +86,21 @@ function rebuildResponse(
   }
   headers.delete('content-encoding');
   return new Response(output, init);
+}
+
+function toHeaders(values: HeaderValues): Headers {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(values)) {
+    if (typeof value === 'string') {
+      headers.set(name, value);
+      continue;
+    }
+
+    for (const line of value ?? []) {
+      headers.append(name, line);
+    }
+  }
+  return headers;
 }
 
 function checkEncoding(
@@ -153,6 +158,7 @@ function parseBody(bytes: ArrayBuffer, json: boolean): unknown {
   } catch {
     return responseError('malformed_utf8');
   }
+
   if (!json) {
     return text;
   }

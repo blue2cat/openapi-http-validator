@@ -152,10 +152,13 @@ function validateOutput(
   if (!json && body !== undefined) {
     headers['content-type'] ??= resolveType(method, value);
   }
+
   const media = normalizeType(headers['content-type']);
   if (!json && body instanceof Uint8Array && media.startsWith('text/')) {
     body = new TextDecoder().decode(body);
   }
+
+  // A string or bytes sent with a JSON media type is checked as parsed JSON.
   const rawJson = !json && body !== undefined && isJson(media);
   if (rawJson) {
     const parsed = parseJson(body, checks);
@@ -178,6 +181,7 @@ function validateOutput(
     headers['content-type'] = result.headers['content-type'];
     body = result.body;
   }
+
   if (!checked || body === undefined) {
     return undefined;
   }

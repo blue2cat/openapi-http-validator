@@ -21,12 +21,14 @@ export interface ExpressOptions extends ValidatorOptions {
     | boolean
     | (ResponseOptions & {
         /** Observe a validation failure and allow the original response through. */
-        readonly onError?: (error: ValidationError, body: unknown, request: Request) => void;
+        readonly onError?: OnError;
       });
   readonly apiSpec: OpenApiDocument | string;
   readonly writeBack?: boolean;
   readonly maxBodyBytes?: number;
 }
+
+type OnError = (error: ValidationError, body: unknown, request: Request) => void;
 
 interface Request {
   app: { enabled(setting: string): boolean };
@@ -61,20 +63,13 @@ export function middleware(options: ExpressOptions): Middleware {
   const settings = followsExpressCase ? { ...rest, caseSensitivePaths: false } : rest;
   const limit = resolveLimit(maxBodyBytes);
   const responses = settings.responses;
-  const onError =
-    typeof responses === 'object' && responses !== null ? responses.onError : undefined;
-  if (
-    onError !== undefined &&
-    (typeof onError !== 'function' ||
-      Object.prototype.toString.call(onError) !== '[object Function]')
-  ) {
-    throw new TypeError('Expected a synchronous responses.onError callback');
-  }
-
+  const onError = resolveOnError(responses);
+  // The core rejects options it doesn't know, and onError is Express-only.
   if (responses && typeof responses === 'object' && 'onError' in responses) {
     const { onError: _onError, ...core } = responses;
     settings.responses = core;
   }
+
   const ready = start(apiSpec, settings);
   // A request can arrive long after startup rejected.
   void ready.catch(() => undefined);
@@ -184,6 +179,24 @@ function writeValuesBack(request: Request, values: RequestValues): void {
     writable: true,
     enumerable: true,
   });
+}
+
+function resolveOnError(responses: ExpressOptions['responses']): OnError | undefined {
+  const onError =
+    typeof responses === 'object' && responses !== null ? responses.onError : undefined;
+  if (onError === undefined) {
+    return undefined;
+  }
+
+  // An async function reports `[object AsyncFunction]`.
+  const isSynchronous =
+    typeof onError === 'function' &&
+    Object.prototype.toString.call(onError) === '[object Function]';
+  if (!isSynchronous) {
+    throw new TypeError('Expected a synchronous responses.onError callback');
+  }
+
+  return onError;
 }
 
 async function start(
