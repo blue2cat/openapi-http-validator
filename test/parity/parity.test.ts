@@ -1,35 +1,39 @@
-import { MIMEType } from 'node:util';
-
 import { describe, expect, it } from 'vitest';
 
-import type { RequestValues } from '../../src/index.ts';
 import { internalCases } from '../cases/eov-internals.ts';
 import { cases, dropped } from '../cases/index.ts';
-import {
-  type Expectation,
-  type ExpectedIssue,
-  expressRunners,
-  runnerNames,
-} from '../cases/types.ts';
+import { expressRunners, runnerNames } from '../cases/types.ts';
+import { checkCase, runCase } from './compare.ts';
+import { appliesTo, isEovRunner } from './eligibility.ts';
 import inventory from './eov-tests.json' with { type: 'json' };
-import type { Outcome } from './helpers.ts';
-import { readLedger } from './ledger.ts';
-import { appliesTo, isEovRunner, runners } from './runners/index.ts';
+import { readLedger, skippedState } from './ledger.ts';
+import { runners } from './runners/index.ts';
 
-// Set by `pnpm parity:update`, which records which cases pass.
+// The updater reads each completed comparison from Vitest's task metadata.
 const updating = process.env.PARITY_UPDATE === '1';
 const ledger = readLedger();
 
 for (const name of runnerNames) {
   // oxlint-disable-next-line vitest/valid-title -- runner names are string literals
   describe(name, () => {
-    for (const testCase of cases.filter((c) => appliesTo(c, name))) {
-      const fails = !updating && ledger[testCase.id]?.[name] === 'fail';
+    for (const testCase of cases) {
+      if (skippedState(testCase, name)) {
+        continue;
+      }
       // oxlint-disable-next-line vitest/valid-title -- case ids are strings
-      it(testCase.id, { fails }, async () => {
-        const want = isEovRunner(name) && testCase.differs ? testCase.differs.eov : testCase.expect;
-        const outcome = await runners[name](testCase);
-        expect(observed(outcome, want)).toEqual(expected(want));
+      it(testCase.id, async ({ task }) => {
+        const oracle = isEovRunner(name);
+        if (!oracle && !updating) {
+          await checkCase(runners[name], testCase, ledger[testCase.id]?.[name]);
+          return;
+        }
+        const want = oracle && testCase.differs ? testCase.differs.eov : testCase.expect;
+        const state = await runCase(runners[name], testCase, want);
+        Object.assign(task.meta, { parity: state });
+        if (!oracle) {
+          return;
+        }
+        expect(state).toBe('pass');
       });
     }
   });
@@ -57,9 +61,8 @@ describe('cases', () => {
 
   it('come from tests in the EOV inventory', () => {
     const known = new Set([...inventory.tests, ...inventory.skipped]);
-    const unknown = [...cases, ...internalCases, ...dropped]
-      .map((c) => c.from)
-      .filter((from) => !known.has(from));
+    const sources = [...cases, ...internalCases, ...dropped].map((testCase) => testCase.from);
+    const unknown = sources.filter((from) => !known.has(from));
     expect(unknown).toEqual([]);
   });
 
@@ -68,11 +71,12 @@ describe('cases', () => {
     for (const c of cases) {
       for (const name of runnerNames) {
         const state = ledger[c.id]?.[name];
-        if (state === undefined) problems.push(`${c.id}: no ${name} entry`);
-        else if ((state === 'n/a') === appliesTo(c, name))
+        const skipped = skippedState(c, name);
+        if (!state || (skipped && state !== skipped)) {
           problems.push(`${c.id}: ${name} is ${state}`);
-        else if (state === 'fail' && isEovRunner(name)) {
-          problems.push(`${c.id}: fails on ${name}; fix the case, or record why we differ`);
+        }
+        if (isEovRunner(name) && state !== 'pass') {
+          problems.push(`${c.id}: oracle must pass on ${name}`);
         }
       }
     }
@@ -82,75 +86,3 @@ describe('cases', () => {
     expect(problems).toEqual([]);
   });
 });
-
-const parts = ['path', 'query', 'headers', 'cookies', 'body'] as const;
-
-// Only what the expectation checks, so one `toEqual` shows a single diff.
-function observed(outcome: Outcome, want: Expectation): object {
-  return {
-    status: outcome.status,
-    issues: sortIssues(outcome.issues),
-    ...(want.validated && { validated: pickValidated(outcome.validated, want.validated) }),
-    ...(want.route !== undefined && { route: outcome.route }),
-    ...(want.headers && { headers: responseHeaders(outcome.headers, want.headers) }),
-    ...('body' in want && { body: outcome.body }),
-  };
-}
-
-function expected(want: Expectation): object {
-  return {
-    status: want.status,
-    issues: sortIssues(want.issues ?? []),
-    ...(want.validated && { validated: want.validated }),
-    ...(want.route !== undefined && { route: want.route }),
-    ...(want.headers && { headers: responseHeaders(want.headers, want.headers) }),
-    ...('body' in want && { body: want.body }),
-  };
-}
-
-function pickValidated(
-  actual: RequestValues | undefined,
-  want: Partial<RequestValues>,
-): object | undefined {
-  if (!actual) return undefined;
-  return Object.fromEntries(
-    parts
-      .filter((part) => part in want)
-      .map((part) => [
-        part,
-        part === 'headers' ? pick(actual.headers, Object.keys(want.headers ?? {})) : actual[part],
-      ]),
-  );
-}
-
-function pick(record: Readonly<Record<string, unknown>>, keys: readonly string[]): object {
-  return Object.fromEntries(keys.map((key) => [key, record[key]]));
-}
-
-function issueKey(issue: ExpectedIssue): string {
-  return `${issue.in} ${issue.path} ${issue.code}`;
-}
-
-function sortIssues(issues: readonly ExpectedIssue[]): ExpectedIssue[] {
-  return issues
-    .map(({ in: location, path, code }) => ({ in: location, path, code }))
-    .toSorted((a, b) => issueKey(a).localeCompare(issueKey(b)));
-}
-
-// Express 4 and 5 put the implicit UTF-8 charset in different positions.
-function responseHeaders(
-  actual: Readonly<Record<string, string>>,
-  want: Readonly<Record<string, string>>,
-): object {
-  const headers = pick(actual, Object.keys(want));
-  const type = actual['content-type'];
-  if (!type || !want['content-type']) return headers;
-  const media = new MIMEType(type);
-  return {
-    ...headers,
-    'content-type': {
-      type: media.essence,
-      parameters: { charset: 'utf-8', ...Object.fromEntries(media.params) },
-    },
-  };
-}

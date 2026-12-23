@@ -1,4 +1,9 @@
-import type { RequestValues, ValidationIssue, ValidatorOptions } from '../../src/index.ts';
+import type {
+  DocumentErrorCode,
+  RequestValues,
+  ValidationIssue,
+  ValidatorOptions,
+} from '../../src/index.ts';
 
 /** Converts values of one `format` between strings and richer types. */
 export interface SerDes {
@@ -22,6 +27,9 @@ export interface Case {
   readonly from: string;
   /** Path under `test/fixtures/`, e.g. `eov/resources/path.params.yaml`. */
   readonly spec: string;
+  /** Expected compilation rejection on project runners. EOV still checks HTTP. */
+  readonly startupError?: DocumentErrorCode;
+  readonly unsupported?: 'throwing-security-handler' | 'missing-security-handler';
   /** In this project's names; the EOV runners translate them. */
   readonly options?: ValidatorOptions & { readonly serDes?: readonly SerDes[] };
   /** First validate the same request with this Content-Type on the same validator. */

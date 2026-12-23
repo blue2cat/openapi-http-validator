@@ -66,6 +66,7 @@ export const serverCases: readonly Case[] = [
   },
   {
     id: 'routing/server-variable-without-default-fails-requests',
+    startupError: 'invalid_document',
     from: 'openapi_3.1/server_variable.spec.ts › server variable - OpenAPI 3.1 › returns 500 when server variable has no default property',
     spec: 'eov/openapi_3.1/resources/server_variable_no_default.yaml',
     options: { requests: true, responses: true },

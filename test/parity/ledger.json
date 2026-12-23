@@ -252,37 +252,37 @@
     "eov-express5": "pass"
   },
   "body.accept-absent": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response::no_response_schema];body=undefined",
+    "express4": "mismatch:status=500;issues=[response::no_response_schema]",
+    "express5": "mismatch:status=500;issues=[response::no_response_schema]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.accept-any": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response::no_response_schema];body=undefined",
+    "express4": "mismatch:status=500;issues=[response::no_response_schema]",
+    "express5": "mismatch:status=500;issues=[response::no_response_schema]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.accept-application": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response::no_response_schema];body=undefined",
+    "express4": "mismatch:status=500;issues=[response::no_response_schema]",
+    "express5": "mismatch:status=500;issues=[response::no_response_schema]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.accept-explicit-charset": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response::no_response_schema];body=undefined",
+    "express4": "mismatch:status=500;issues=[response::no_response_schema]",
+    "express5": "mismatch:status=500;issues=[response::no_response_schema]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "body.accept-implicit-charset": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response::no_response_schema];body=undefined",
+    "express4": "mismatch:status=500;issues=[response::no_response_schema]",
+    "express5": "mismatch:status=500;issues=[response::no_response_schema]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -322,9 +322,9 @@
     "eov-express5": "pass"
   },
   "body.array-coercion": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=400;issues=[query:/filter/names:type];validated=undefined",
+    "express4": "mismatch:status=400;issues=[query:/filter/names:type];validated=undefined",
+    "express5": "mismatch:status=400;issues=[query:/filter/names:type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -441,9 +441,9 @@
     "eov-express5": "pass"
   },
   "body.invalid-response": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:issues=[response::no_response_schema]",
+    "express4": "mismatch:issues=[response::no_response_schema]",
+    "express5": "mismatch:issues=[response::no_response_schema]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -462,9 +462,9 @@
     "eov-express5": "pass"
   },
   "body.missing-media-type": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=200;issues=[]",
+    "express4": "mismatch:status=200;issues=[]",
+    "express5": "mismatch:status=200;issues=[]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -651,9 +651,9 @@
     "eov-express5": "pass"
   },
   "documents.components-only": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=200;issues=[]",
+    "express4": "mismatch:status=200;issues=[]",
+    "express5": "mismatch:status=200;issues=[]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -700,9 +700,9 @@
     "eov-express5": "pass"
   },
   "documents.info-summary": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=200;issues=[]",
+    "express4": "mismatch:status=200;issues=[]",
+    "express5": "mismatch:status=200;issues=[]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -722,8 +722,8 @@
   },
   "documents.invalid-json": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:issues=[query:/testJson[foo]:unknown_parameter]",
+    "express5": "mismatch:issues=[query:/testJson[foo]:unknown_parameter]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -742,30 +742,30 @@
     "eov-express5": "pass"
   },
   "documents.invalid-spec": {
-    "core": "fail",
-    "express4": "pass",
-    "express5": "pass",
+    "core": "startup:invalid_document",
+    "express4": "startup:invalid_document",
+    "express5": "startup:invalid_document",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.invalid-unchecked-spec": {
     "core": "n/a",
-    "express4": "pass",
-    "express5": "pass",
+    "express4": "startup:invalid_document",
+    "express5": "startup:invalid_document",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.license-identifier": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=200;issues=[]",
+    "express4": "mismatch:status=200;issues=[]",
+    "express5": "mismatch:status=200;issues=[]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.missing-body": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:issues=[body::required]",
+    "express5": "mismatch:issues=[body::required]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -806,8 +806,8 @@
   },
   "documents.missing-spec": {
     "core": "n/a",
-    "express4": "pass",
-    "express5": "pass",
+    "express4": "startup:read_failed",
+    "express5": "startup:read_failed",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -911,8 +911,8 @@
   },
   "documents.object.invalid-json": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:issues=[query:/testJson[foo]:unknown_parameter]",
+    "express5": "mismatch:issues=[query:/testJson[foo]:unknown_parameter]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -932,8 +932,8 @@
   },
   "documents.object.missing-body": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:issues=[body::required]",
+    "express5": "mismatch:issues=[body::required]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1169,9 +1169,9 @@
     "eov-express5": "pass"
   },
   "documents.webhooks-only": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=200;issues=[]",
+    "express4": "mismatch:status=200;issues=[]",
+    "express5": "mismatch:status=200;issues=[]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1268,29 +1268,29 @@
   },
   "operations.coerce-id": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "unsupported:operationHandlers",
+    "express5": "unsupported:operationHandlers",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "operations.default-function": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "unsupported:operationHandlers",
+    "express5": "unsupported:operationHandlers",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "operations.default-object": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "unsupported:operationHandlers",
+    "express5": "unsupported:operationHandlers",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "operations.default-resolver": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "unsupported:operationHandlers",
+    "express5": "unsupported:operationHandlers",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1303,22 +1303,22 @@
   },
   "operations.mapped-ping": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "unsupported:operationHandlers",
+    "express5": "unsupported:operationHandlers",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "operations.module-resolver": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "unsupported:operationHandlers",
+    "express5": "unsupported:operationHandlers",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "path.component-ref": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "startup:invalid_schema",
+    "express4": "startup:invalid_schema",
+    "express5": "startup:invalid_schema",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1547,16 +1547,16 @@
     "eov-express5": "pass"
   },
   "responses.date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response:/created_at:type];body=undefined",
+    "express4": "mismatch:status=500;issues=[response:/created_at:type];body={}",
+    "express5": "mismatch:status=500;issues=[response:/created_at:type];body={}",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "responses.date-time": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response:/created_at:type];body=undefined",
+    "express4": "mismatch:status=500;issues=[response:/created_at:type];body={}",
+    "express5": "mismatch:status=500;issues=[response:/created_at:type];body={}",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1589,9 +1589,9 @@
     "eov-express5": "pass"
   },
   "responses.extra": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1666,16 +1666,16 @@
     "eov-express5": "pass"
   },
   "responses.nested-date-time": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=500;issues=[response:/users/0/created_at:type];body=undefined",
+    "express4": "mismatch:status=500;issues=[response:/users/0/created_at:type];body={}",
+    "express5": "mismatch:status=500;issues=[response:/users/0/created_at:type];body={}",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "responses.nested-extra": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1736,9 +1736,9 @@
     "eov-express5": "pass"
   },
   "responses.remove-extra": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined;body=undefined",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined;body={}",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined;body={}",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1757,9 +1757,9 @@
     "eov-express5": "pass"
   },
   "responses.remove-nested-extra": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined;body=undefined",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined;body={}",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined;body={}",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1828,15 +1828,15 @@
   },
   "routing/express-use-request-url-passes-valid-request": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=404;issues=[path::not_found];route=undefined;body={}",
+    "express5": "mismatch:status=404;issues=[path::not_found];route=undefined;body={}",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "routing/express-use-request-url-validates-rewritten-url": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=404;issues=[path::not_found]",
+    "express5": "mismatch:status=404;issues=[path::not_found]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2072,9 +2072,9 @@
     "eov-express5": "pass"
   },
   "routing/server-variable-without-default-fails-requests": {
-    "core": "fail",
-    "express4": "pass",
-    "express5": "pass",
+    "core": "startup:invalid_document",
+    "express4": "startup:invalid_document",
+    "express5": "startup:invalid_document",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2086,9 +2086,9 @@
     "eov-express5": "pass"
   },
   "routing/server-variables-as-segments-other-values": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2100,9 +2100,9 @@
     "eov-express5": "pass"
   },
   "routing/server-variables-in-one-segment-other-values": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2583,9 +2583,9 @@
     "eov-express5": "pass"
   },
   "security.attempted-scheme": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:throwing-security-handler",
+    "express4": "unsupported:throwing-security-handler",
+    "express5": "unsupported:throwing-security-handler",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2765,16 +2765,16 @@
     "eov-express5": "pass"
   },
   "security.handler-rejects": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:throwing-security-handler",
+    "express4": "unsupported:throwing-security-handler",
+    "express5": "unsupported:throwing-security-handler",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "security.handler-throws": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:throwing-security-handler",
+    "express4": "unsupported:throwing-security-handler",
+    "express5": "unsupported:throwing-security-handler",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2814,9 +2814,9 @@
     "eov-express5": "pass"
   },
   "security.missing-handler": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:missing-security-handler",
+    "express4": "unsupported:missing-security-handler",
+    "express5": "unsupported:missing-security-handler",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -2940,240 +2940,240 @@
     "eov-express5": "pass"
   },
   "serialization.additional-properties": {
-    "core": "fail",
+    "core": "mismatch:body={ other_info: { something: { inner_date: 2020-12-20T07:28:19.213Z } }, outer_date: 2020-12-20T07:28:19.213Z }",
     "express4": "pass",
     "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.any-of": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.body-dates": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.inline-invalid-date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.inline-wrong-type": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.invalid-body-id": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.invalid-date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.invalid-path-id": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.list-any-of": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.list-get": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.list-invalid-date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.list-invalid-id": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.list-invalid-path-id": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.list-non-string": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.list-post": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.nested-get": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.nested-invalid-date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.nested-post": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.nested-wrong-type": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.query-dates": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-any-of": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-get": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-inline-invalid-date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-invalid-date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-invalid-id": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-invalid-path-id": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-nested-get": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-nested-invalid-date": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-nested-post": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-post": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.serialize-wrong-type": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "unsupported:serDes",
+    "express4": "unsupported:serDes",
+    "express5": "unsupported:serDes",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialization.single-tag": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=400;issues=[query:/settings/tag_ids:type];validated=undefined",
+    "express4": "mismatch:status=400;issues=[query:/settings/tag_ids:type];validated=undefined",
+    "express5": "mismatch:status=400;issues=[query:/settings/tag_ids:type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialized.defaults": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=400;issues=[query:/settings[tag_ids][0]:unknown_parameter];validated=undefined",
+    "express4": "mismatch:status=400;issues=[query:/settings[tag_ids][0]:unknown_parameter];validated=undefined",
+    "express5": "mismatch:status=400;issues=[query:/settings[tag_ids][0]:unknown_parameter];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialized.defaults_2": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=400;issues=[query:/settings[tag_ids][0]:unknown_parameter];validated=undefined",
+    "express4": "mismatch:status=400;issues=[query:/settings[tag_ids][0]:unknown_parameter];validated=undefined",
+    "express5": "mismatch:status=400;issues=[query:/settings[tag_ids][0]:unknown_parameter];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -3185,30 +3185,30 @@
     "eov-express5": "pass"
   },
   "serialized.invalid": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:issues=[query:/settings:unknown_parameter]",
+    "express4": "mismatch:issues=[query:/settings:unknown_parameter]",
+    "express5": "mismatch:issues=[query:/settings:unknown_parameter]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialized.object": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=400;issues=[query:/fooBar:unknown_parameter];validated=undefined",
+    "express4": "mismatch:status=400;issues=[query:/fooBar:unknown_parameter];validated=undefined",
+    "express5": "mismatch:status=400;issues=[query:/fooBar:unknown_parameter];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialized.optional": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:validated={ query: {} }",
+    "express4": "mismatch:validated={ query: {} }",
+    "express5": "mismatch:validated={ query: {} }",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialized.pagesort-id": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:validated={ query: {} }",
+    "express4": "mismatch:validated={ query: {} }",
+    "express5": "mismatch:validated={ query: {} }",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -3220,16 +3220,16 @@
     "eov-express5": "pass"
   },
   "serialized.pedestrian": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:validated={ query: {} }",
+    "express4": "mismatch:validated={ query: {} }",
+    "express5": "mismatch:validated={ query: {} }",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "serialized.scalar": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=400;issues=[query:/fooBar:unknown_parameter];validated=undefined",
+    "express4": "mismatch:status=400;issues=[query:/fooBar:unknown_parameter];validated=undefined",
+    "express5": "mismatch:status=400;issues=[query:/fooBar:unknown_parameter];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -3248,37 +3248,37 @@
     "eov-express5": "pass"
   },
   "serialized.tags": {
-    "core": "fail",
-    "express4": "fail",
-    "express5": "fail",
+    "core": "mismatch:status=400;issues=[query:/settings/tag_ids:type];validated=undefined",
+    "express4": "mismatch:status=400;issues=[query:/settings/tag_ids:type];validated=undefined",
+    "express5": "mismatch:status=400;issues=[query:/settings/tag_ids:type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.body-ref": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.disabled-empty": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=200;issues=[]",
+    "express5": "mismatch:status=200;issues=[]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.disabled-fields": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.disabled-file": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -3312,29 +3312,29 @@
   },
   "uploads.file-metadata": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "unsupported:fileFilter",
+    "express5": "unsupported:fileFilter",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.missing-file": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=200;issues=[]",
+    "express5": "mismatch:status=200;issues=[]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.missing-metadata": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type]",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.nested-ref": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -3347,15 +3347,15 @@
   },
   "uploads.octet-stream": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];route=undefined",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];route=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "uploads.schema-ref": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
+    "express5": "mismatch:status=415;issues=[header:/content-type:unsupported_media_type];validated=undefined",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

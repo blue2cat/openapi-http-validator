@@ -2,6 +2,7 @@ import type { Case } from './types.ts';
 export const parameterCases: readonly Case[] = [
   {
     id: 'path.component-ref',
+    startupError: 'invalid_schema',
     from: 'component.params.spec.ts › express-openapi-validator › should handle components.parameter $refs',
     spec: 'eov/resources/component.params.yaml',
     request: { method: 'GET', url: '/api/v1/meeting/01701deb-34cb-46c2-972d-6eeea3850342' },

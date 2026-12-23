@@ -1,12 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { middleware, type Middleware } from '../../../src/express.ts';
-import {
-  DocumentError,
-  isValidationError,
-  type OpenApiDocument,
-  type RequestValues,
-} from '../../../src/index.ts';
+import { isValidationError, type OpenApiDocument, type RequestValues } from '../../../src/index.ts';
 import { fixtureUrl, prop } from '../helpers.ts';
 import type { Adapter, AdapterInput } from './express-app.ts';
 
@@ -31,10 +26,8 @@ export function createExpressAdapter({
   });
   return {
     layers: [validate],
+    ready: validate.ready,
     issues(error) {
-      if (error instanceof DocumentError) {
-        return [];
-      }
       if (!isValidationError(error)) {
         throw error;
       }

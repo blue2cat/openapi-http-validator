@@ -13,12 +13,14 @@ import {
   lowerCaseKeys,
   type Outcome,
   prop,
+  type StartupRejection,
   toWire,
   type WireRequest,
 } from '../helpers.ts';
+import { startupRejection } from './startup.ts';
 
 /** Runs a case on the core, with no HTTP. Deep-freezes specs, options and requests. */
-export async function runCore(c: Case): Promise<Outcome> {
+export async function runCore(c: Case): Promise<Outcome | StartupRejection> {
   const url = fixtureUrl(c.spec);
   const spec = deepFreeze(await loadDocument(url));
   if (!isDocument(spec)) throw new Error(`${c.spec} is not an OpenAPI document`);
@@ -27,7 +29,12 @@ export async function runCore(c: Case): Promise<Outcome> {
     baseUrl: url.href,
     readDocument: async (u: string) => deepFreeze(await loadDocument(u)),
   });
-  const validator = await createValidator(spec, options);
+  let validator;
+  try {
+    validator = await createValidator(spec, options);
+  } catch (error) {
+    return startupRejection(error, c);
+  }
 
   const wire = toWire(c.request);
   const queryStart = wire.url.indexOf('?');

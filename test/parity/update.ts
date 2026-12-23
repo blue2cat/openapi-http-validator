@@ -1,33 +1,34 @@
 import { startVitest } from 'vitest/node';
 
-import { runnerNames } from '../cases/types.ts';
-import { countPassing, isRunnerName, type Ledger, readLedger, writeLedger } from './ledger.ts';
+import { cases } from '../cases/index.ts';
+import { prop } from './helpers.ts';
+import { isLedgerState, isRunnerName, type Ledger, ledgerFile, updateLedger } from './ledger.ts';
 
 process.env.PARITY_UPDATE = '1';
 const vitest = await startVitest(['test/parity/parity.test.ts'], { run: true, watch: false });
-
-const before = readLedger();
-const after: Ledger = {};
-const problems: string[] = [];
-for (const module of vitest.state.getTestModules()) {
-  problems.push(...module.errors().map((e) => e.message));
-  for (const test of module.children.allTests()) {
-    const passed = test.result().state === 'passed';
-    const suite = test.parent.type === 'suite' ? test.parent.name : '';
-    if (isRunnerName(suite)) (after[test.name] ??= {})[suite] = passed ? 'pass' : 'fail';
-    else if (!passed && test.result().state !== 'skipped') problems.push(test.fullName);
+const results: Ledger = {};
+try {
+  for (const module of vitest.state.getTestModules()) {
+    if (module.state() !== 'passed') {
+      throw new Error('Parity suite failed. Leaving the ledger unchanged.');
+    }
+    for (const test of module.children.allTests()) {
+      const suite = test.parent.type === 'suite' ? test.parent.name : '';
+      if (!isRunnerName(suite)) {
+        continue;
+      }
+      const state = prop(test.meta(), 'parity');
+      const entry = (results[test.name] ??= {});
+      if (test.result().state !== 'passed' || !isLedgerState(state) || entry[suite]) {
+        throw new Error(`Invalid parity result for ${test.fullName}`);
+      }
+      entry[suite] = state;
+    }
   }
+} finally {
+  await vitest.close();
 }
-await vitest.close();
-
-if (problems.length > 0 || Object.keys(after).length === 0) {
-  console.error(`Not updating the ledger. Fix these first:\n${problems.join('\n')}`);
-  process.exitCode = 1;
-} else {
-  writeLedger(after);
-  for (const name of runnerNames) {
-    console.log(`${name}: ${countPassing(before, name)} → ${countPassing(after, name)} pass`);
-  }
-  // Failing cases fail the vitest run; that's expected here.
-  process.exitCode = 0;
+if (process.exitCode || vitest.state.getUnhandledErrors().length) {
+  throw new Error('Parity run failed. Leaving the ledger unchanged.');
 }
+updateLedger(ledgerFile, cases, results);

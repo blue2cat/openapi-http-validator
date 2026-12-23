@@ -86,6 +86,7 @@ const documents: readonly Case[] = [
   },
   {
     id: 'documents.invalid-spec',
+    startupError: 'invalid_document',
     from: 'invalid.apispec.spec.ts › invalid api spec › should propagate spec errors when validateApiSpec is true',
     spec: 'eov/inline/invalid.apispec.yaml',
     request: { method: 'GET', url: '/dev/hello/echo' },
@@ -93,6 +94,7 @@ const documents: readonly Case[] = [
   },
   {
     id: 'documents.invalid-unchecked-spec',
+    startupError: 'invalid_document',
     from: 'invalid.apispec.spec.ts › invalid api spec › should fail gracefully when validateApiSpec is false',
     spec: 'eov/inline/invalid.apispec.yaml',
     options: { validateSpec: false },
@@ -574,6 +576,7 @@ const documents: readonly Case[] = [
   },
   {
     id: 'documents.missing-spec',
+    startupError: 'read_failed',
     from: 'missing.spec.ts › express-openapi-validator › should propagate missing spec to err handler',
     spec: 'eov/resources/does-not-exist.yaml',
     request: { method: 'GET', url: '/test' },

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { parse } from 'yaml';
 
-import type { RequestValues } from '../../src/index.ts';
+import type { DocumentError, RequestValues } from '../../src/index.ts';
 import type { Case, CaseRequest, ExpectedIssue } from '../cases/types.ts';
 
 /** What a runner saw: the response, and what the handler received. */
@@ -18,7 +18,11 @@ export interface Outcome {
   readonly body: unknown;
 }
 
-export type Runner = (c: Case) => Promise<Outcome>;
+export interface StartupRejection {
+  readonly startupError: DocumentError['code'];
+}
+
+export type Runner = (c: Case) => Promise<Outcome | StartupRejection>;
 
 /** A case's request as it goes over HTTP. */
 export interface WireRequest {
