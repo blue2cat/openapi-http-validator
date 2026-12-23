@@ -1,3 +1,8 @@
+---
+title: Validation options
+description: 'Every openapi-http-validator option and its default: request and response checks, security, routing, formats, external references and body limits.'
+---
+
 # Options
 
 Pass options as the second argument to `createValidator` or `createMiddleware`.

@@ -1,5 +1,8 @@
 ---
 layout: landing
+title: openapi-http-validator
+titleTemplate: OpenAPI validation for Node.js
+description: Validate HTTP requests and responses against your OpenAPI 3.0 or 3.1 document in Express, Hono or any Fetch handler.
 sidebar: false
 
 hero:

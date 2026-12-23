@@ -1,3 +1,8 @@
+---
+title: OpenAPI request and response rules
+description: How parameters, request bodies, responses, media types and schemas are checked against your OpenAPI document, including type conversion.
+---
+
 # Requests and responses
 
 ## Parameters

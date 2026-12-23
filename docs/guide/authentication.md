@@ -1,3 +1,8 @@
+---
+title: OpenAPI security and authentication
+description: Declare OpenAPI security schemes and register handlers that verify bearer tokens, API keys and scopes before a request is accepted.
+---
+
 # Authentication
 
 **By default, the validator checks only that required credentials are

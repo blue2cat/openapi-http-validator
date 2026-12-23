@@ -1,3 +1,8 @@
+---
+title: Express OpenAPI validation middleware
+description: Validate Express 4 and 5 requests and responses against an OpenAPI document, and migrate from express-openapi-validator.
+---
+
 # Express
 
 Use `middleware` with Express 4 or 5. Pass a local YAML or JSON file path

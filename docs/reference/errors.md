@@ -1,3 +1,8 @@
+---
+title: Validation errors and issue codes
+description: The ValidationError shape, every issue code and its meaning, and the DocumentError raised when an OpenAPI document is invalid.
+---
+
 # Errors
 
 A `ValidationError` includes an HTTP status and an array of issues.

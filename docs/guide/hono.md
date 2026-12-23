@@ -1,3 +1,8 @@
+---
+title: Hono OpenAPI validation middleware
+description: Add OpenAPI request and response validation to a Hono app, and read typed path, query, header and body values from the context.
+---
+
 # Hono
 
 Register the middleware before your routes. This example uses the

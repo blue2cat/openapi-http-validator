@@ -1,3 +1,8 @@
+---
+title: OpenAPI validation for Fetch handlers
+description: Wrap a Fetch Request and Response handler to validate requests and responses against your OpenAPI 3.0 or 3.1 document.
+---
+
 # Fetch
 
 Wrap a handler that takes a standard `Request` and returns a `Response`.

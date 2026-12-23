@@ -1,3 +1,8 @@
+---
+title: Get started with OpenAPI validation
+description: Install openapi-http-validator, define an OpenAPI 3.0 or 3.1 endpoint and validate your first HTTP request in Node.js.
+---
+
 # Getting started
 
 `openapi-http-validator` checks incoming requests against your OpenAPI 3.0
