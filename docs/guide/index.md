@@ -174,6 +174,11 @@ a `TypeError`. For example, `requests.coerceBody` accepts only `true`,
   | Array                 | `?ids=2&ids=3`            | `?ids=2,3`                       |
   | Object named `filter` | `?role=admin&active=true` | `?filter=role,admin,active,true` |
 
+  Referenced array and object schemas use the same serialization as inline
+  schemas. For example, in OpenAPI 3.1, if `$ref: '#tags'` points to an
+  integer array with `$anchor: tags`, `?tag=1&tag=2` yields `[1, 2]` for
+  the `tag` parameter. This also works with embedded `$id` resources.
+
   A single array item still produces an array. Encode commas inside an item
   as `%2C`. For example, `?tags=a%2Cb,c` with `explode: false` yields
   `['a,b', 'c']`. A plus sign means a space. Use `%2B` for a literal plus.

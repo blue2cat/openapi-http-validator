@@ -1,4 +1,11 @@
-import { type Documents, formatLocation, isList, isRecord, type Located } from './documents.ts';
+import {
+  childSchemas,
+  type Documents,
+  formatLocation,
+  isList,
+  isRecord,
+  type Located,
+} from './documents.ts';
 import { appendPointer } from './json-pointer.ts';
 import { parseParameterMediaType } from './media.ts';
 import type { Parameter } from './operations.ts';
@@ -13,7 +20,14 @@ export function createParameterCompiler(
 ): CompileParameter {
   const schemas = new Map<string, Located>();
   for (const entry of documents.schemaEntries) {
-    schemas.set(formatLocation(entry), entry);
+    indexSchema(entry);
+  }
+
+  function indexSchema(at: Located): void {
+    schemas.set(formatLocation(at), at);
+    for (const nested of childSchemas(at)) {
+      indexSchema(nested);
+    }
   }
 
   const compileParameter = createCompiler(documents, { ...policy, coerceTypes: true });
@@ -29,7 +43,7 @@ export function createParameterCompiler(
       if (!schema) {
         throw new TypeError('Expected a parameter schema or content');
       }
-      const shape = resolveShape(schemas, schema);
+      const shape = resolveShape(schemas, documents.schemaTargets, schema);
       const validate = compileParameter(schema);
       return { ...shape, required, validate, json: false };
     }
@@ -58,7 +72,11 @@ interface ParameterShape {
   additional: boolean;
 }
 
-function resolveShape(schemas: ReadonlyMap<string, Located>, schema: Located): ParameterShape {
+function resolveShape(
+  schemas: ReadonlyMap<string, Located>,
+  targets: Documents['schemaTargets'],
+  schema: Located,
+): ParameterShape {
   const shape: ParameterShape = { kind: 'scalar', properties: new Set(), additional: false };
   const visited = new Set<string>();
 
@@ -83,7 +101,8 @@ function resolveShape(schemas: ReadonlyMap<string, Located>, schema: Located): P
     const additional = at.value.additionalProperties;
     shape.additional ||= additional === true || isRecord(additional);
 
-    const target = resolvePointerReference(schemas, at);
+    const reference = targets.get(location);
+    const target = reference && schemas.get(formatLocation(reference));
     if (target) {
       visit(target);
     }
@@ -102,21 +121,4 @@ function resolveShape(schemas: ReadonlyMap<string, Located>, schema: Located): P
 
   visit(schema);
   return shape;
-}
-
-// Anchors and references relative to an embedded `$id` are left to the compiler.
-function resolvePointerReference(
-  schemas: ReadonlyMap<string, Located>,
-  at: Located,
-): Located | undefined {
-  const ref = isRecord(at.value) ? at.value.$ref : undefined;
-  if (typeof ref !== 'string' || !URL.canParse(ref, at.url)) {
-    return undefined;
-  }
-
-  const target = new URL(ref, at.url);
-  const pointer = decodeURIComponent(target.hash.slice(1));
-  target.hash = '';
-  const location = formatLocation({ url: target.href, pointer });
-  return schemas.get(location);
 }
