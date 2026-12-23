@@ -5,6 +5,7 @@ import type { HttpResponse, ResponseResult } from '../../core/types.ts';
 import { staleBodyHeaders } from '../shared/body.ts';
 
 interface Check {
+  head: boolean;
   validate: (response: HttpResponse) => ResponseResult;
   report: ((error: ValidationError, body: unknown) => void) | undefined;
   next: (error: unknown) => void;
@@ -15,6 +16,7 @@ const pending: unique symbol = Symbol('response checks');
 export interface ExpressResponse {
   locals: Record<string, unknown>;
   statusCode: number;
+  status(code: number): ExpressResponse;
   headersSent: boolean;
   getHeaders(): Record<string, string | string[] | number | undefined>;
   setHeader(name: string, value: string): void;
@@ -148,7 +150,8 @@ function validateOutput(
   const headers = collectHeaders(response);
   const { method, value } = input;
   const json = method === 'json' || (method === 'send' && isJsonValue(value));
-  let body = resolveBody(input);
+  // Express computes HEAD representation headers from the original value, then drops it.
+  let body = checks[0]?.head ? undefined : resolveBody(input);
   if (!json && body !== undefined) {
     headers['content-type'] ??= resolveType(method, value);
   }

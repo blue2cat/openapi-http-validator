@@ -36,16 +36,23 @@ from `openapi-http-validator`.
 
 ## Issues
 
-| Field     | Type            | Description                                                                                  |
-| --------- | --------------- | -------------------------------------------------------------------------------------------- |
-| `in`      | `IssueLocation` | One of `method`, `path`, `query`, `header`, `cookie`, `body` or `response`                   |
-| `path`    | `string`        | JSON Pointer within that part, such as `/items/0/name` or `/limit`. Empty for the whole part |
-| `code`    | `string`        | Stable reason to match on. See [Issue codes](#issue-codes)                                   |
-| `message` | `string`        | Human-readable explanation. The wording may change in any release                            |
+| Field     | Type                                | Description                                                                                  |
+| --------- | ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| `in`      | `IssueLocation`                     | One of `method`, `path`, `query`, `header`, `cookie`, `body` or `response`                   |
+| `path`    | `string`                            | JSON Pointer within that part, such as `/items/0/name` or `/limit`. Empty for the whole part |
+| `code`    | `string`                            | Stable reason to match on. See [Issue codes](#issue-codes)                                   |
+| `params`  | `Readonly<Record<string, unknown>>` | Optional schema constraint details                                                           |
+| `message` | `string`                            | Human-readable explanation. The wording may change in any release                            |
 
 `in` is `method` for an undocumented method (405) and `response` for a problem
 in the response body, status or media type. Response header issues use `header`
 and a lower-case header name in the pointer.
+
+For schema failures, `params` includes keyword-specific details such as
+`allowedValues` for `enum`, `limit` for `minimum`, `format` for `format` and
+`missingProperty` for `required`. Messages can include those values. Choose
+which fields to expose to clients. The default Fetch and Hono error responses
+include only `in`, `path` and `code`.
 
 ## Issue codes
 
@@ -78,6 +85,9 @@ A document error stops startup. Check `code` for the reason, such as
 `invalid_document` or `unresolved_reference`. Use `location` to find the
 source URL and JSON Pointer. For conflicting declarations, check
 `previousLocation` for the other definition.
+
+Use `$ref` for recursive schemas. A circular JavaScript object in a document
+fails startup with `invalid_document` at the pointer that closes the cycle.
 
 The package exports `DocumentError` and the `DocumentErrorCode` type.
 Invalid validator options raise a `TypeError`.

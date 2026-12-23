@@ -26,7 +26,9 @@ indexed arrays are unsupported.
 
 Header names ignore case. Query and cookie names are case-sensitive.
 The validator handles Content-Type and Authorization separately from
-ordinary header parameters.
+ordinary header parameters. Header values arrive as strings. In OpenAPI 3.1,
+use `{ type: integer, const: 0 }` to accept a header containing `0`.
+A numeric `const` alone does not trigger conversion.
 
 For a parameter using `content`, declare one JSON or plain text media type.
 JSON values keep their JSON types. Invalid JSON produces `malformed_json`.

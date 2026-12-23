@@ -13,12 +13,13 @@ import type {
   HeaderValues,
   HttpRequest,
   OpenApiDocument,
+  Operation,
   ValidatorOptions,
   Validator,
   ResponseOptions,
   RequestValues,
 } from './core/types.ts';
-import { compileValidator } from './core/validator.ts';
+import { compileExchange, type Exchange } from './core/validator.ts';
 
 export interface ExpressOptions extends ValidatorOptions {
   readonly responses?:
@@ -28,6 +29,10 @@ export interface ExpressOptions extends ValidatorOptions {
         readonly onError?: OnError;
       });
   readonly apiSpec: OpenApiDocument | string;
+  /** Resolve each documented operation once, before ready fulfills. */
+  readonly resolveHandler?: (
+    operation: Operation,
+  ) => Handler | undefined | Promise<Handler | undefined>;
   readonly writeBack?: boolean;
   readonly maxBodyBytes?: number;
 }
@@ -42,13 +47,19 @@ interface Request {
   cookies?: Record<string, string>;
   signedCookies?: Record<string, string>;
   body?: unknown;
-  params: object;
+  params: Record<string, unknown>;
+  query: unknown;
   readableEnded: boolean;
   readableDidRead?: boolean;
   destroyed?: boolean;
   iterator(options: { destroyOnReturn: boolean }): AsyncIterable<Uint8Array>;
 }
 type Next = (error?: unknown) => void;
+// Express 4 and 5 handlers can declare more specific request and response types.
+type Handler = {
+  handle(request: Request, response: ExpressResponse, next: Next): unknown;
+}['handle'];
+
 export interface Middleware {
   (request: Request, response: ExpressResponse, next: Next): void;
   readonly ready: Promise<Validator>;
@@ -56,9 +67,13 @@ export interface Middleware {
 
 /** Starts compilation immediately. Await ready before listening to surface startup errors. */
 export function middleware(options: ExpressOptions): Middleware {
-  const { apiSpec, writeBack = false, maxBodyBytes, ...rest } = options;
+  const { apiSpec, writeBack = false, maxBodyBytes, resolveHandler, ...rest } = options;
   if (typeof writeBack !== 'boolean') {
     throw new TypeError('Invalid writeBack');
+  }
+
+  if (resolveHandler !== undefined && typeof resolveHandler !== 'function') {
+    throw new TypeError('Invalid resolveHandler');
   }
 
   // Express routes case-insensitively by default. Matching paths any other way
@@ -74,7 +89,19 @@ export function middleware(options: ExpressOptions): Middleware {
     settings.responses = core;
   }
 
-  const ready = start(apiSpec, settings);
+  const handlers = new Map<Operation, Handler>();
+  const ready = start(apiSpec, settings).then(async ({ validator, operations }) => {
+    if (resolveHandler !== undefined) {
+      const pending = operations.map((operation) =>
+        resolveOperationHandler(operation, resolveHandler),
+      );
+      for (const [operation, handler] of await Promise.all(pending)) {
+        handlers.set(operation, handler);
+      }
+    }
+
+    return validator;
+  });
   // A request can arrive long after startup rejected.
   void ready.catch(() => undefined);
 
@@ -110,13 +137,20 @@ export function middleware(options: ExpressOptions): Middleware {
     if (settings.responses) {
       const { operation } = result;
       interceptResponse(response, {
+        head: operation.method === 'HEAD',
         validate: (output) => validator.validateResponse(operation, output),
         report: onError ? (error, output) => onError(error, output, request) : undefined,
         next,
       });
     }
 
-    next();
+    const handler = handlers.get(result.operation);
+    if (handler === undefined) {
+      next();
+      return;
+    }
+
+    await handler(request, response, next);
   }
 
   function validate(request: Request, response: ExpressResponse, next: Next) {
@@ -129,6 +163,18 @@ export function middleware(options: ExpressOptions): Middleware {
     void handle(request, response, proceed).catch(proceed);
   }
   return Object.assign(validate, { ready });
+}
+
+async function resolveOperationHandler(
+  operation: Operation,
+  resolveHandler: NonNullable<ExpressOptions['resolveHandler']>,
+): Promise<readonly [Operation, Handler]> {
+  const handler = await resolveHandler(operation);
+  if (typeof handler !== 'function') {
+    throw new TypeError(`Missing handler for ${operation.method} ${operation.path}`);
+  }
+
+  return [operation, handler];
 }
 
 function toHttpRequest(request: Request): HttpRequest {
@@ -206,10 +252,10 @@ function resolveOnError(responses: ExpressOptions['responses']): OnError | undef
 async function start(
   apiSpec: OpenApiDocument | string,
   settings: ValidatorOptions,
-): Promise<Validator> {
+): Promise<Exchange> {
   const adapter = { compileFallback: compileBearerCookie, loadDocuments: loadExpressDocuments };
   if (typeof apiSpec !== 'string') {
-    return compileValidator(apiSpec, settings, adapter);
+    return compileExchange(apiSpec, settings, adapter);
   }
 
   const { spec, baseUrl, readDocument } = await loadFileSource(apiSpec);
@@ -222,7 +268,7 @@ async function start(
     throw new TypeError('Expected an OpenAPI document');
   }
 
-  return compileValidator(
+  return compileExchange(
     { ...spec, openapi: spec.openapi },
     { baseUrl, readDocument, ...settings },
     adapter,

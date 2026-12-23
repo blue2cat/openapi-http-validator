@@ -240,3 +240,32 @@ it('counts cached Hono bytes before decoding them', async () => {
     issues: [{ in: 'body', path: '', code: 'body_too_large' }],
   });
 });
+
+it('reports schema constraints in issue params', async () => {
+  const allowedValues = ['IA-Desktop', 'IA-Mobile'];
+  const schema = {
+    type: 'object',
+    properties: {
+      client: { enum: allowedValues },
+      count: { minimum: 1 },
+      email: { type: 'string', format: 'email' },
+    },
+  };
+  const source = document({ 'application/json': { schema } });
+  const check = await createValidator(source, { requests: { allErrors: true } });
+  const headers = { 'content-type': 'application/json' };
+  const body = { client: 'other', count: 0, email: 'invalid' };
+
+  const result = await check.validateRequest({ ...input, headers, body });
+
+  expect(result).toMatchObject({
+    kind: 'invalid',
+    error: {
+      issues: [
+        { in: 'body', path: '/client', code: 'enum', params: { allowedValues } },
+        { in: 'body', path: '/count', code: 'minimum', params: { limit: 1 } },
+        { in: 'body', path: '/email', code: 'format', params: { format: 'email' } },
+      ],
+    },
+  });
+});

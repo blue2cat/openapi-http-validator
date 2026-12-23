@@ -226,3 +226,18 @@ describe('source validation', () => {
     expect(documents.byUrl.get(baseUrl)).not.toBe(original);
   });
 });
+
+it.each([true, false])(
+  'rejects dereferenced cycles before traversal with validateSpec=%s',
+  async (validateSpec) => {
+    const properties: Record<string, unknown> = {};
+    const node = { type: 'object', properties };
+    properties.next = node;
+    const spec = { ...root, components: { schemas: { Node: node } } };
+
+    await expect(loadSource(spec, { validateSpec })).rejects.toMatchObject({
+      code: 'invalid_document',
+      pointer: '/components/schemas/Node/properties/next',
+    });
+  },
+);

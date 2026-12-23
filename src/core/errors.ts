@@ -15,6 +15,8 @@ export interface ValidationIssue {
    * `no_response_schema`.
    */
   readonly code: string;
+  /** Details for schema failures, such as allowedValues, limit or format. */
+  readonly params?: Readonly<Record<string, unknown>>;
   /** Human-readable explanation. The wording may change in any release. */
   readonly message: string;
 }

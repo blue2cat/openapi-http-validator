@@ -111,7 +111,7 @@ OAuth 2 and OpenID Connect require a bearer token before the handler runs. Decla
 
 ## Handle routes, uploads and dates
 
-- **Routes.** Remove `operationHandlers`. Register each handler with Express instead of looking up the operation ID on `req.openapi`.
+- **Routes.** Replace `operationHandlers` with [`resolveHandler`](./express.md#operation-handlers) to resolve each handler at startup. You can also register routes directly with Express.
 - **Uploads.** Replace `fileUploader` or `multerOpts` with multipart middleware before validation. The validator checks `req.body`. Check `req.file` or `req.files` yourself.
 - **Dates.** Remove `serDes`. Dates stay strings. Convert them to `Date` objects after validation if needed. Send dates as strings.
 
