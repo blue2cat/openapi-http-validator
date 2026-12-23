@@ -224,3 +224,25 @@ function hasErrorStatus(error: unknown): error is { status: number } {
     error.status <= 599
   );
 }
+
+export interface ApiKeyNames {
+  readonly cookie: ReadonlySet<string>;
+  readonly query: ReadonlySet<string>;
+}
+
+/** Names of declared credentials, which parameter checks must not reject as unknown. */
+export function collectApiKeyNames(security: OperationDeclarations['security']): ApiKeyNames {
+  const names = { cookie: new Set<string>(), query: new Set<string>() };
+  for (const group of security) {
+    for (const { scheme } of group) {
+      const { in: location, name, type } = scheme;
+      if (type === 'apiKey' && location === 'cookie' && typeof name === 'string') {
+        names.cookie.add(name);
+      }
+      if (type === 'apiKey' && location === 'query' && typeof name === 'string') {
+        names.query.add(name);
+      }
+    }
+  }
+  return names;
+}
