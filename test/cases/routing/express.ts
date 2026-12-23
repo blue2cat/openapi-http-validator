@@ -1,6 +1,4 @@
-import type { Case, ExpressSetup } from '../types.ts';
-
-const runners = ['eov-express4', 'eov-express5'] as const;
+import { expressRunners, type Case, type ExpressSetup } from '../types.ts';
 
 const urlFrom = (useRequestUrl: boolean, title: string): string =>
   `user-request-url.router.spec.ts › when useRequestUrl is set to "${String(useRequestUrl)}" on the child router › ${title}`;
@@ -25,7 +23,7 @@ export const expressRoutingCases: readonly Case[] = [
     request: { method: 'GET', url: '/v1/api-path/pets?qparam=test' },
     respond: { body: [{ name: 'test', tag: 'tag' }] },
     expect: { status: 500, issues: [{ in: 'response', path: '/0/id', code: 'required' }] },
-    runners,
+    runners: expressRunners,
     express: { handlerAt: ['/v1', '/api-path', '/pets'] },
   },
   {
@@ -34,7 +32,7 @@ export const expressRoutingCases: readonly Case[] = [
     spec: 'eov/inline/router.yaml',
     request: { method: 'GET', url: '/api/notDefined' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
-    runners,
+    runners: expressRunners,
     express: { mount: '/api' },
   },
   {
@@ -44,7 +42,7 @@ export const expressRoutingCases: readonly Case[] = [
     options: { responses: true },
     request: { method: 'GET', url: '/api/pets/1' },
     expect: { status: 400, issues: [{ in: 'path', path: '/petId', code: 'minLength' }] },
-    runners,
+    runners: expressRunners,
     express: { gateway, useRequestUrl: true },
   },
   {
@@ -54,7 +52,7 @@ export const expressRoutingCases: readonly Case[] = [
     options: { responses: true },
     request: { method: 'GET', url: '/api/pets/not-uuid' },
     expect: { status: 400, issues: [{ in: 'path', path: '/petId', code: 'format' }] },
-    runners,
+    runners: expressRunners,
     express: { gateway, useRequestUrl: true },
   },
   {
@@ -65,7 +63,7 @@ export const expressRoutingCases: readonly Case[] = [
     request: { method: 'GET', url: `/api/pets/${pet.id}` },
     respond: { body: pet },
     expect: { status: 200, route: '/internal/api/pets/{petId}', body: pet },
-    runners,
+    runners: expressRunners,
     express: { gateway, useRequestUrl: true },
   },
   {
@@ -75,7 +73,7 @@ export const expressRoutingCases: readonly Case[] = [
     options: { responses: true },
     request: { method: 'GET', url: '/api/pets/valid-pet-id' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
-    runners,
+    runners: expressRunners,
     express: { gateway, useRequestUrl: false },
   },
 ];

@@ -1,4 +1,4 @@
-import type { Case } from './types.ts';
+import { expressRunners, type Case } from './types.ts';
 
 export const operationsCases: readonly Case[] = [
   {
@@ -8,7 +8,7 @@ export const operationsCases: readonly Case[] = [
     request: { method: 'GET', url: '/' },
     expect: { status: 200, body: { success: true } },
     express: { operationHandlers: 'default' },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'operations.default-object',
@@ -17,7 +17,7 @@ export const operationsCases: readonly Case[] = [
     request: { method: 'GET', url: '/' },
     expect: { status: 200, body: { message: 'It Works!' } },
     express: { operationHandlers: 'default' },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'operations.disabled',
@@ -26,7 +26,7 @@ export const operationsCases: readonly Case[] = [
     express: {},
     request: { method: 'GET', url: '/v1/ping' },
     expect: { status: 200, route: '/v1/ping', body: {} },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'operations.default-resolver',
@@ -35,7 +35,7 @@ export const operationsCases: readonly Case[] = [
     express: { operationHandlers: 'default' },
     request: { method: 'GET', url: '/v1/ping' },
     expect: { status: 200, body: 'pong' },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'operations.module-resolver',
@@ -44,7 +44,7 @@ export const operationsCases: readonly Case[] = [
     express: { operationHandlers: 'module' },
     request: { method: 'GET', url: '/v1/ping' },
     expect: { status: 200, body: 'pong' },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'operations.mapped-ping',
@@ -53,7 +53,7 @@ export const operationsCases: readonly Case[] = [
     express: { operationHandlers: 'module' },
     request: { method: 'GET', url: '/v1/ping' },
     expect: { status: 200, body: 'pong' },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'operations.coerce-id',
@@ -62,6 +62,6 @@ export const operationsCases: readonly Case[] = [
     express: { operationHandlers: 'module' },
     request: { method: 'GET', url: '/v1/users/123/info' },
     expect: { status: 200, body: { id: 123 } },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
 ];

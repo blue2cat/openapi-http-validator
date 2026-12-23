@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 import type { RequestValues } from '../../src/index.ts';
 import { internalCases } from '../cases/eov-internals.ts';
 import { cases, dropped } from '../cases/index.ts';
-import { type Expectation, type ExpectedIssue, runnerNames } from '../cases/types.ts';
+import {
+  type Expectation,
+  type ExpectedIssue,
+  expressRunners,
+  runnerNames,
+} from '../cases/types.ts';
 import inventory from './eov-tests.json' with { type: 'json' };
 import type { Outcome } from './helpers.ts';
 import { readLedger } from './ledger.ts';
@@ -36,8 +41,17 @@ describe('cases', () => {
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 
-  it('run only on Express runners when they set `express`', () => {
-    const misplaced = cases.filter((c) => c.express && appliesTo(c, 'core')).map((c) => c.id);
+  it('include every Express runner and exclude the core for Express setups', () => {
+    const misplaced: string[] = [];
+    for (const testCase of cases) {
+      if (!testCase.express) {
+        continue;
+      }
+      const missing = expressRunners.some((name) => !appliesTo(testCase, name));
+      if (missing || appliesTo(testCase, 'core')) {
+        misplaced.push(testCase.id);
+      }
+    }
     expect(misplaced).toEqual([]);
   });
 

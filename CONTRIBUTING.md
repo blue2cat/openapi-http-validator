@@ -69,7 +69,10 @@ Add a case under `test/cases/` using the exact upstream test name from
 `test/` directory so relative references resolve.
 
 Cases must pass against express-openapi-validator on Express 4 and 5.
-Use `differs` to explain intentional differences and the upstream behavior.
+Use `runners: expressRunners` for Express-only cases so both versions run
+against our adapter and the upstream middleware. Our runners check `expect`.
+Use `differs` to explain intentional differences and give the upstream
+runners their own expectation.
 When adding cases or making previously failing cases pass, run
 `pnpm parity:update`, review the changes and commit `test/parity/ledger.json`.
 Investigate any new failures before submitting.

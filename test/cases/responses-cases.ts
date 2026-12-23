@@ -1,4 +1,4 @@
-import type { Case } from './types.ts';
+import { expressRunners, type Case } from './types.ts';
 
 const date = new Date('2020-12-20T07:28:19.213Z');
 export const responsesCases: readonly Case[] = [
@@ -132,7 +132,7 @@ export const responsesCases: readonly Case[] = [
       callbackIssue: { in: 'response', path: '/0/id', code: 'type' },
     },
     respond: { body: [{ id: 'bad_id', name: 'name', tag: 'tag' }] },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'responses.on-error-not-called',
@@ -142,7 +142,7 @@ export const responsesCases: readonly Case[] = [
     expect: { status: 200, body: ['user1', 'user2', 'user3'] },
     express: { onResponseError: 'unexpected' },
     respond: { body: ['user1', 'user2', 'user3'] },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'responses.on-error-throw',
@@ -159,7 +159,7 @@ export const responsesCases: readonly Case[] = [
       callbackIssue: { in: 'response', path: '/0/id', code: 'type' },
     },
     respond: { body: [{ id: 'bad_id_throw', name: 'name', tag: 'tag' }] },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'responses.remove-invalid-type',

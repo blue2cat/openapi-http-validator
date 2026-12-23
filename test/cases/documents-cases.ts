@@ -1,4 +1,4 @@
-import type { Case } from './types.ts';
+import { expressRunners, type Case } from './types.ts';
 
 const documents: readonly Case[] = [
   {
@@ -9,7 +9,7 @@ const documents: readonly Case[] = [
     request: { method: 'GET', url: '/ping/GNU%20Sir%20Terry' },
     expect: { status: 200, validated: { path: { value: 'GNU Sir Terry' } } },
     express: { objectSpec: true },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'documents.multi-response-v1',
@@ -31,7 +31,7 @@ const documents: readonly Case[] = [
         urlPrefix: '',
       },
     },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'documents.multi-response-v2',
@@ -47,7 +47,7 @@ const documents: readonly Case[] = [
         urlPrefix: '',
       },
     },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'documents.escaped-ref-register',
@@ -99,7 +99,7 @@ const documents: readonly Case[] = [
     request: { method: 'GET', url: '/dev/hello/echo' },
     expect: { status: 500 },
     express: { loadFailure: true },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'documents.multi-v1',
@@ -121,7 +121,7 @@ const documents: readonly Case[] = [
         urlPrefix: '',
       },
     },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'documents.multi-v2',
@@ -137,7 +137,7 @@ const documents: readonly Case[] = [
         urlPrefix: '',
       },
     },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'documents.no-components',
@@ -478,7 +478,7 @@ const documents: readonly Case[] = [
     request: { method: 'GET', url: '/v1/route_not_defined_within_express?name=test' },
     expect: { status: 404, validated: { query: { name: 'test' } } },
     express: { fallThrough: true },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'documents.undocumented-router',
@@ -579,7 +579,7 @@ const documents: readonly Case[] = [
     request: { method: 'GET', url: '/test' },
     expect: { status: 500 },
     express: { loadFailure: true },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
 ];
 
@@ -593,7 +593,7 @@ export const documentsCases: readonly Case[] = documents.flatMap((c): Case[] =>
           id: c.id.replace('documents.', 'documents.object.'),
           spec: 'eov/resources/openapi.json',
           express: { ...c.express, objectSpec: true },
-          runners: ['eov-express4', 'eov-express5'],
+          runners: expressRunners,
         },
       ]
     : [c],

@@ -1,4 +1,4 @@
-import type { Case } from './types.ts';
+import { expressRunners, type Case } from './types.ts';
 
 export const uploadsCases: readonly Case[] = [
   {
@@ -19,7 +19,7 @@ export const uploadsCases: readonly Case[] = [
       ],
     },
     express: { fileUploader: false },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.disabled-file',
@@ -40,7 +40,7 @@ export const uploadsCases: readonly Case[] = [
       ],
     },
     express: { fileUploader: false },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.disabled-urlencoded',
@@ -55,7 +55,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 200, validated: { body: { form_p1: 'stuff', form_p2: 'morestuff' } } },
     express: { fileUploader: false },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.disabled-fields',
@@ -79,7 +79,7 @@ export const uploadsCases: readonly Case[] = [
       ],
     },
     express: { fileUploader: false },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.disabled-method',
@@ -95,7 +95,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 405, issues: [{ in: 'method', path: '', code: 'method_not_allowed' }] },
     express: { fileUploader: false },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.disabled-media',
@@ -108,7 +108,7 @@ export const uploadsCases: readonly Case[] = [
       issues: [{ in: 'header', path: '/content-type', code: 'unsupported_media_type' }],
     },
     express: { fileUploader: false },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.disabled-query',
@@ -118,7 +118,7 @@ export const uploadsCases: readonly Case[] = [
     request: { headers: { accept: 'application/json' }, method: 'GET', url: '/v1/range?number=2' },
     expect: { status: 400, issues: [{ in: 'query', path: '/number', code: 'minimum' }] },
     express: { fileUploader: false },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.schema-ref',
@@ -132,7 +132,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 200, validated: { body: { image: '' } } },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.body-ref',
@@ -146,7 +146,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 200, validated: { body: { image: '' } } },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.nested-ref',
@@ -160,7 +160,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 200, validated: { body: { image: '' } } },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.missing-file',
@@ -173,7 +173,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 400, issues: [{ path: '', code: 'required', in: 'body' }] },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.missing-metadata',
@@ -187,7 +187,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 400, issues: [{ in: 'body', path: '/metadata', code: 'required' }] },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.wrong-method',
@@ -202,7 +202,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 405, issues: [{ in: 'method', path: '', code: 'method_not_allowed' }] },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.wrong-type',
@@ -214,7 +214,7 @@ export const uploadsCases: readonly Case[] = [
       issues: [{ in: 'header', path: '/content-type', code: 'unsupported_media_type' }],
     },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.octet-stream',
@@ -228,7 +228,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 200, route: '/v1/sample_3' },
     express: {},
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.file-metadata',
@@ -251,7 +251,7 @@ export const uploadsCases: readonly Case[] = [
       },
     },
     express: { uploadedFile: { fieldname: 'file', originalname: 'package.json' } },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
   },
   {
     id: 'uploads.no-parsers',
@@ -264,7 +264,7 @@ export const uploadsCases: readonly Case[] = [
     },
     expect: { status: 200, body: 'ok' },
     express: { noParsers: true },
-    runners: ['eov-express4', 'eov-express5'],
+    runners: expressRunners,
     respond: { body: 'ok' },
   },
 ];
