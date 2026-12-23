@@ -71,19 +71,10 @@ callback to block the reply.
 
 ## Migrating from express-openapi-validator
 
-Keep `middleware({ apiSpec })` and update your options.
+Keep `middleware({ apiSpec })`, rename the validation options and await
+`validate.ready` before listening. If your routes rely on EOV changing
+`req.body` or `req.query`, set `writeBack: true` while you move them to
+`res.locals.openapi`.
 
-| express-openapi-validator   | openapi-http-validator            |
-| --------------------------- | --------------------------------- |
-| `validateRequests`          | `requests`                        |
-| `validateResponses`         | `responses`                       |
-| `validateResponses.onError` | `responses.onError`               |
-| `validateSecurity`          | [`security`](./authentication.md) |
-| `ajvFormats.mode`           | `validateFormats`                 |
-
-Review the [available options](../reference/options.md). Unknown options,
-including `serDes`, fail at startup.
-
-Express also accepts a `$ref` on a whole component map and OpenAPI pointers
-such as `#components/parameters/Limit`. To share the document across adapters,
-reference each component separately and start JSON Pointers with `#/`.
+The [EOV migration guide](./migrate-from-eov.md) covers the option names,
+security handlers, file uploads, error handling and differences to test.
