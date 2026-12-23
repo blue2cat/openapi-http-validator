@@ -73,104 +73,196 @@ function compileFields(
   options: { location: 'query' | 'cookie'; allowUnknown: boolean; allErrors: boolean },
 ): (input: Fields, issues: ValidationIssue[]) => Record<string, unknown> {
   const { location } = options;
-  const decodeValue = location === 'cookie' ? decodeCookie : decode;
+  const { owners, additionalOwner } = resolveFieldOwners(checks, location);
+  const context: FieldContext = {
+    ...options,
+    checks,
+    apiKeys,
+    owners,
+    additionalOwner,
+    decodeValue: location === 'cookie' ? decodeCookie : decode,
+  };
+
+  return function validateFields(input, issues) {
+    const grouped = groupFields(context, input, issues);
+    if (!grouped) {
+      return {};
+    }
+
+    const declared = validateDeclaredFields(context, grouped.owned, issues);
+    if (!declared) {
+      return {};
+    }
+
+    const parameters = new Map([...grouped.passthrough, ...declared]);
+    return Object.fromEntries(parameters);
+  };
+}
+
+interface FieldContext {
+  readonly location: 'query' | 'cookie';
+  readonly allowUnknown: boolean;
+  readonly allErrors: boolean;
+  readonly checks: ReadonlyMap<string, FieldCheck>;
+  readonly apiKeys: ReadonlySet<string>;
+  /** The declared parameter that owns each field name. */
+  readonly owners: ReadonlyMap<string, string>;
+  /** The exploded object parameter that accepts undeclared fields. */
+  readonly additionalOwner: string | undefined;
+  readonly decodeValue: (raw: string) => string;
+}
+
+function resolveFieldOwners(
+  checks: ReadonlyMap<string, FieldCheck>,
+  location: FieldContext['location'],
+): Pick<FieldContext, 'owners' | 'additionalOwner'> {
   const owners = new Map<string, string>();
   let additionalOwner: string | undefined;
   for (const [name, check] of checks) {
     if (check.style === 'deepObject') {
       continue;
     }
+
     const exploded = check.kind === 'object' && check.explode;
     const fields = exploded ? check.properties : [name];
     for (const field of fields) {
       if (owners.has(field)) {
         throw new TypeError(`Ambiguous ${location} field ${field}`);
       }
+
       owners.set(field, name);
     }
+
     if (exploded && check.additional) {
       if (additionalOwner !== undefined) {
         throw new TypeError('Multiple parameter objects accept additional properties');
       }
+
       additionalOwner = name;
     }
   }
+  return { owners, additionalOwner };
+}
 
-  return function validateFields(input, issues) {
-    const parameters = new Map<string, unknown>();
-    const inputs = new Map<string, Fields>();
-    for (const [field, values] of input) {
-      const exact = owners.get(field);
-      const isCredential = apiKeys.has(field);
-      if (exact === undefined && checks.get(field)?.style === 'deepObject') {
-        issues.push({
-          in: location,
-          path: appendPointer('', field),
-          code: 'type',
-          message: 'Expected a bracketed query property',
-        });
-        if (!options.allErrors) {
-          return {};
-        }
-        continue;
-      }
-      const deep = exact === undefined && !isCredential ? matchDeepField(checks, field) : undefined;
-      const fallback = isCredential ? undefined : additionalOwner;
-      const name = exact ?? deep?.name ?? fallback;
-      if (name !== undefined) {
-        const fields = inputs.get(name) ?? new Map<string, string[]>();
-        fields.set(deep?.property ?? field, values);
-        inputs.set(name, fields);
-        continue;
-      }
-      // A passthrough field must never supply a declared object's validated value.
-      const allowPassthrough = options.allowUnknown || isCredential;
-      const shadowsObject = allowPassthrough && checks.has(field);
-      if (allowPassthrough && !shadowsObject) {
-        const value = location === 'cookie' ? values[0] : values.at(-1);
-        parameters.set(field, decodeValue(value ?? ''));
-        continue;
-      }
+interface GroupedFields {
+  /** Fields keyed by the declared parameter that owns them. */
+  readonly owned: ReadonlyMap<string, Fields>;
+  /** Decoded values of undeclared fields that are allowed through. */
+  readonly passthrough: ReadonlyMap<string, unknown>;
+}
+
+/** Returns undefined when an issue should stop validation. */
+function groupFields(
+  context: FieldContext,
+  input: Fields,
+  issues: ValidationIssue[],
+): GroupedFields | undefined {
+  const owned = new Map<string, Fields>();
+  const passthrough = new Map<string, unknown>();
+  for (const [field, values] of input) {
+    const isUnbracketedDeepObject =
+      !context.owners.has(field) && context.checks.get(field)?.style === 'deepObject';
+    if (isUnbracketedDeepObject) {
       issues.push({
-        in: location,
+        in: context.location,
         path: appendPointer('', field),
-        code: shadowsObject ? 'type' : 'unknown_parameter',
-        message: shadowsObject
-          ? 'Expected separate object properties'
-          : 'Undeclared query parameter',
+        code: 'type',
+        message: 'Expected a bracketed query property',
       });
-      if (!options.allErrors) {
-        return {};
+      if (!context.allErrors) {
+        return undefined;
       }
+      continue;
     }
 
-    for (const [name, check] of checks) {
-      const fields = inputs.get(name);
-      if (!fields && !check.required) {
-        continue;
-      }
-      const pointer = appendPointer('', name);
-      const parsed = fields && parseParameter(check, fields, decodeValue);
-      if (parsed && !parsed.ok) {
-        issues.push({
-          in: location,
-          path: pointer,
-          code: parsed.code,
-          message: 'Invalid parameter',
-        });
-      } else {
-        const parameter = validateValue(check, parsed?.value, { location, pointer }, issues);
-        if (parameter.ok) {
-          parameters.set(name, parameter.value);
-          continue;
-        }
-      }
-      if (!options.allErrors) {
-        return {};
-      }
+    const owner = matchFieldOwner(context, field);
+    if (owner) {
+      const fields = owned.get(owner.name) ?? new Map<string, string[]>();
+      fields.set(owner.property, values);
+      owned.set(owner.name, fields);
+      continue;
     }
-    return Object.fromEntries(parameters);
-  };
+
+    // A passthrough field must never supply a declared object's validated value.
+    const allowPassthrough = context.allowUnknown || context.apiKeys.has(field);
+    const shadowsObject = allowPassthrough && context.checks.has(field);
+    if (allowPassthrough && !shadowsObject) {
+      const value = context.location === 'cookie' ? values[0] : values.at(-1);
+      passthrough.set(field, context.decodeValue(value ?? ''));
+      continue;
+    }
+
+    issues.push({
+      in: context.location,
+      path: appendPointer('', field),
+      code: shadowsObject ? 'type' : 'unknown_parameter',
+      message: shadowsObject ? 'Expected separate object properties' : 'Undeclared query parameter',
+    });
+    if (!context.allErrors) {
+      return undefined;
+    }
+  }
+  return { owned, passthrough };
+}
+
+function matchFieldOwner(
+  context: FieldContext,
+  field: string,
+): { name: string; property: string } | undefined {
+  const exact = context.owners.get(field);
+  if (exact !== undefined) {
+    return { name: exact, property: field };
+  }
+
+  // API keys pass through instead of joining a deep or additional-properties object.
+  if (context.apiKeys.has(field)) {
+    return undefined;
+  }
+
+  const deep = matchDeepField(context.checks, field);
+  if (deep) {
+    return deep;
+  }
+
+  if (context.additionalOwner !== undefined) {
+    return { name: context.additionalOwner, property: field };
+  }
+
+  return undefined;
+}
+
+/** Returns undefined when an issue should stop validation. */
+function validateDeclaredFields(
+  context: FieldContext,
+  owned: ReadonlyMap<string, Fields>,
+  issues: ValidationIssue[],
+): Map<string, unknown> | undefined {
+  const { location } = context;
+  const parameters = new Map<string, unknown>();
+  for (const [name, check] of context.checks) {
+    const fields = owned.get(name);
+    if (!fields && !check.required) {
+      continue;
+    }
+
+    const pointer = appendPointer('', name);
+    const parsed = fields ? parseParameter(check, fields, context.decodeValue) : undefined;
+    if (parsed && !parsed.ok) {
+      issues.push({ in: location, path: pointer, code: parsed.code, message: 'Invalid parameter' });
+      if (!context.allErrors) {
+        return undefined;
+      }
+      continue;
+    }
+
+    const parameter = validateValue(check, parsed?.value, { location, pointer }, issues);
+    if (parameter.ok) {
+      parameters.set(name, parameter.value);
+    } else if (!context.allErrors) {
+      return undefined;
+    }
+  }
+  return parameters;
 }
 
 function matchDeepField(

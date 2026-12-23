@@ -9,6 +9,7 @@ import type {
   ValidatorOptions,
   Validator,
   ResponseOptions,
+  RequestValues,
 } from './core/types.ts';
 import { compileValidator } from './core/validator.ts';
 import { loadExpressDocuments } from './express-documents.ts';
@@ -82,61 +83,38 @@ export function middleware(options: ExpressOptions): Middleware {
       next(new TypeError('Set caseSensitivePaths to match case sensitive routing'));
       return;
     }
-    const { originalUrl, method, headers } = request;
-    const index = originalUrl.indexOf('?');
-    const path = index < 0 ? originalUrl : originalUrl.slice(0, index);
-    const query = index < 0 ? '' : originalUrl.slice(index + 1);
-    const present =
-      Number(headers['content-length']) > 0 || headers['transfer-encoding'] !== undefined;
-    // Express 4 parsers can leave {} even when they skipped the media type.
-    const body = present && request.readableEnded ? request.body : undefined;
-    const plain = request.cookies ?? parseCookies(headers.cookie);
-    const cookies = { ...plain, ...request.signedCookies };
-    const input = { method, path, query, headers, body, cookies };
-    const readBody = async (type: string, charset?: string) => {
-      const parse = resolveParser(type, charset, headers['content-encoding']);
-      if (request.readableEnded || request.readableDidRead || request.destroyed) {
-        throw bodyError(400, 'body_consumed');
-      }
-      const stream = request.iterator({ destroyOnReturn: false });
-      const bytes = await readBytes(stream, limit);
-      return parse(bytes);
-    };
-    const needsReader = present && body === undefined;
-    const result = await validator.validateRequest(
-      input,
-      needsReader ? { context: request, readBody } : { context: request },
-    );
+
+    const input = toHttpRequest(request);
+    const requestOptions = hasUnreadBody(request, input)
+      ? { context: request, readBody: createBodyReader(request, limit) }
+      : { context: request };
+    const result = await validator.validateRequest(input, requestOptions);
     if (result.kind === 'invalid') {
       next(result.error);
       return;
     }
+
     if (result.kind === 'skipped') {
       next();
       return;
     }
+
     if (result.kind === 'valid') {
-      const { values } = result;
-      response.locals.openapi = values;
+      response.locals.openapi = result.values;
       if (writeBack) {
-        request.body = values.body;
-        request.params = { ...request.params, ...values.path };
-        Object.defineProperty(request, 'query', {
-          value: values.query,
-          configurable: true,
-          writable: true,
-          enumerable: true,
-        });
+        writeValuesBack(request, result.values);
       }
     }
+
     if (settings.responses) {
       const { operation } = result;
       interceptResponse(response, {
         validate: (output) => validator.validateResponse(operation, output),
-        report: onError && ((error, output) => onError(error, output, request)),
+        report: onError ? (error, output) => onError(error, output, request) : undefined,
         next,
       });
     }
+
     next();
   }
 
@@ -150,6 +128,60 @@ export function middleware(options: ExpressOptions): Middleware {
     void handle(request, response, proceed).catch(proceed);
   }
   return Object.assign(validate, { ready });
+}
+
+function toHttpRequest(request: Request): HttpRequest {
+  const { originalUrl, method, headers } = request;
+  const { path, query } = splitUrl(originalUrl);
+  // Express 4 parsers can leave {} even when they skipped the media type.
+  const body = hasBody(headers) && request.readableEnded ? request.body : undefined;
+  const parsedCookies = request.cookies ?? parseCookies(headers.cookie);
+  const cookies = { ...parsedCookies, ...request.signedCookies };
+  return { method, path, query, headers, body, cookies };
+}
+
+function splitUrl(url: string): { path: string; query: string } {
+  const index = url.indexOf('?');
+  if (index < 0) {
+    return { path: url, query: '' };
+  }
+
+  return { path: url.slice(0, index), query: url.slice(index + 1) };
+}
+
+function hasBody(headers: HeaderValues): boolean {
+  const hasLength = Number(headers['content-length']) > 0;
+  const hasTransferEncoding = headers['transfer-encoding'] !== undefined;
+  return hasLength || hasTransferEncoding;
+}
+
+function hasUnreadBody(request: Request, input: HttpRequest): boolean {
+  return hasBody(request.headers) && input.body === undefined;
+}
+
+function createBodyReader(request: Request, limit: number) {
+  return async function readBody(type: string, charset?: string) {
+    const parse = resolveParser(type, charset, request.headers['content-encoding']);
+    if (request.readableEnded || request.readableDidRead || request.destroyed) {
+      throw bodyError(400, 'body_consumed');
+    }
+
+    const stream = request.iterator({ destroyOnReturn: false });
+    const bytes = await readBytes(stream, limit);
+    return parse(bytes);
+  };
+}
+
+function writeValuesBack(request: Request, values: RequestValues): void {
+  request.body = values.body;
+  request.params = { ...request.params, ...values.path };
+  // Express 5 defines `query` as a getter, so assigning to it would throw.
+  Object.defineProperty(request, 'query', {
+    value: values.query,
+    configurable: true,
+    writable: true,
+    enumerable: true,
+  });
 }
 
 async function start(

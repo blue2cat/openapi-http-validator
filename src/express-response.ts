@@ -39,6 +39,7 @@ export function interceptResponse(response: PendingResponse, check: Check): void
     response[pending].push(check);
     return;
   }
+
   response[pending] = [check];
   const json = response.json.bind(response);
   const send = response.send.bind(response);
@@ -48,44 +49,51 @@ export function interceptResponse(response: PendingResponse, check: Check): void
   // dispatch so these calls and any error handler can use the same methods.
   function dispatch(method: Method, args: unknown[]): ExpressResponse {
     // Let Express resolve legacy status arguments before its nested json, send or end call.
-    if (method === 'json' && args.length === 2) {
-      return json(...args);
+    if (isLegacyStatusCall(method, args)) {
+      return method === 'json' ? json(...args) : send(...args);
     }
-    if (method === 'send' && (args.length === 2 || typeof args[0] === 'number')) {
-      return send(...args);
-    }
+
     const checks = response[pending];
     cancelResponse(response);
-    if (checks && !response.headersSent) {
-      const last = checks.at(-1);
-      let output;
-      try {
-        output = validateOutput(response, checks, { method, value: args[0], encoding: args[1] });
-      } catch (error) {
-        clearBodyHeaders(response);
-        response.removeHeader('content-type');
-        response.removeHeader('content-encoding');
-        response.removeHeader('set-cookie');
-        last?.next(error);
-        return response;
-      }
-      if (output) {
-        clearBodyHeaders(response);
-        if (output.type !== undefined) {
-          response.setHeader('content-type', output.type);
-        }
-        if (output.json) {
-          return json(output.value);
-        }
-        args[0] = output.value;
-        if (method === 'end' && typeof args[1] === 'string') {
-          args[1] = 'utf8';
-        }
-      }
+    if (!checks || response.headersSent) {
+      return forward(method, args);
     }
+
+    let output;
+    try {
+      output = validateOutput(response, checks, { method, value: args[0], encoding: args[1] });
+    } catch (error) {
+      clearErrorResponseHeaders(response);
+      checks.at(-1)?.next(error);
+      return response;
+    }
+
+    if (!output) {
+      return forward(method, args);
+    }
+
+    clearBodyHeaders(response);
+    if (output.type !== undefined) {
+      response.setHeader('content-type', output.type);
+    }
+
+    if (output.json) {
+      return json(output.value);
+    }
+
+    args[0] = output.value;
+    // The checked body is already decoded, so the caller's encoding no longer applies.
+    if (method === 'end' && typeof args[1] === 'string') {
+      args[1] = 'utf8';
+    }
+    return forward(method, args);
+  }
+
+  function forward(method: Method, args: unknown[]): ExpressResponse {
     if (method === 'end') {
       return end(...args);
     }
+
     return method === 'json' ? json(args[0]) : send(args[0]);
   }
 
@@ -94,10 +102,29 @@ export function interceptResponse(response: PendingResponse, check: Check): void
   response.end = (...args) => dispatch('end', args);
 }
 
+function isLegacyStatusCall(method: Method, args: unknown[]): boolean {
+  if (method === 'json') {
+    return args.length === 2;
+  }
+
+  if (method === 'send') {
+    return args.length === 2 || typeof args[0] === 'number';
+  }
+
+  return false;
+}
+
 function clearBodyHeaders(response: ExpressResponse): void {
   for (const name of staleBodyHeaders) {
     response.removeHeader(name);
   }
+}
+
+function clearErrorResponseHeaders(response: ExpressResponse): void {
+  clearBodyHeaders(response);
+  response.removeHeader('content-type');
+  response.removeHeader('content-encoding');
+  response.removeHeader('set-cookie');
 }
 
 interface Input {
