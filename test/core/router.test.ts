@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
+import { loadSource } from '../../src/core/documents/source.ts';
 import { compileOperations } from '../../src/core/operations.ts';
-import { compileRouter } from '../../src/core/router.ts';
-import { loadSource } from '../../src/core/source.ts';
+import { compileRouter } from '../../src/core/routing/router.ts';
 import type { ValidatorOptions } from '../../src/core/types.ts';
 
 const get = { responses: {} };

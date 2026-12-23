@@ -1,4 +1,11 @@
 import {
+  appendPointer,
+  encodePointerFragment,
+  evaluatePointer,
+  parsePointer,
+} from '../json-pointer.ts';
+import type { ValidatorOptions } from '../types.ts';
+import {
   fields,
   type MapShape,
   type ObjectKind,
@@ -6,14 +13,7 @@ import {
   type Shape,
   subschemas,
   subschemaMaps,
-} from './document-shapes.ts';
-import {
-  appendPointer,
-  encodePointerFragment,
-  evaluatePointer,
-  parsePointer,
-} from './json-pointer.ts';
-import type { ValidatorOptions } from './types.ts';
+} from './shapes.ts';
 
 /** A value with its document URL and JSON Pointer. */
 export interface Located {

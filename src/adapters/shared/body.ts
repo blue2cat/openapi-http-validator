@@ -1,6 +1,6 @@
-import { ValidationError } from './core/errors.ts';
-import { collectFields } from './core/http/fields.ts';
-import { isJson } from './core/http/media.ts';
+import { ValidationError } from '../../core/errors.ts';
+import { collectFields } from '../../core/http/fields.ts';
+import { isJson } from '../../core/http/media.ts';
 
 // Serializing a checked body can change its bytes.
 export const staleBodyHeaders: readonly string[] = Object.freeze([

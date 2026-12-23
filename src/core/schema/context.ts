@@ -1,12 +1,12 @@
 import addFormats from 'ajv-formats';
 import { Ajv2020, type Options, type Schema, type ValidateFunction } from 'ajv/dist/2020.js';
 
-import { type Documents, type Located, formatLocation } from './documents.ts';
-import { encodePointerFragment } from './json-pointer.ts';
-import { compileAccess, registerAccess } from './schema-access.ts';
-import { compileAlternatives } from './schema-alternatives.ts';
-import type { SchemaIndex } from './source.ts';
-import type { ValidatorOptions } from './types.ts';
+import { type Documents, type Located, formatLocation } from '../documents/load.ts';
+import type { SchemaIndex } from '../documents/source.ts';
+import { encodePointerFragment } from '../json-pointer.ts';
+import type { ValidatorOptions } from '../types.ts';
+import { compileAccess, registerAccess } from './access.ts';
+import { compileAlternatives } from './alternatives.ts';
 
 type Policy = Pick<
   Options,

@@ -1,5 +1,5 @@
+import { compileWeb, type WebOptions, type BodyCache } from './adapters/web/exchange.ts';
 import type { OpenApiDocument, RequestValues } from './core/types.ts';
-import { compileWeb, type WebOptions, type BodyCache } from './web.ts';
 
 export type { WebOptions };
 export type Variables = { openapi: RequestValues | undefined };

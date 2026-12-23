@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { compileContext, compileValue } from '../../src/core/schema-context.ts';
-import { loadSource } from '../../src/core/source.ts';
+import { loadSource } from '../../src/core/documents/source.ts';
+import { compileContext, compileValue } from '../../src/core/schema/context.ts';
 import { deepFreeze } from '../parity/helpers.ts';
 
 const baseUrl = 'https://example.org/api.json';

@@ -134,8 +134,9 @@ command, not a script.
 ## Layout
 
 ```
-src/core/     framework-independent validation
 src/*.ts      entry points: index, express, fetch, hono
+src/core/     framework-independent validation
+src/adapters/ private code behind the Express, Fetch and Hono entry points
 test/         unit tests (vitest)
 test/smoke/   checks against the built package
 docs/         documentation site (VitePress)

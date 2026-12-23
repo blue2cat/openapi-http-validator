@@ -6,9 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { loadDocuments } from '../src/core/documents.ts';
-import { loadExpressDocuments } from '../src/express-documents.ts';
-import { loadFileSource } from '../src/file-documents.ts';
+import { loadExpressDocuments } from '../src/adapters/express/documents.ts';
+import { loadFileSource } from '../src/adapters/express/files.ts';
+import { loadDocuments } from '../src/core/documents/load.ts';
 import { cases } from './cases/index.ts';
 import { fixtureUrl } from './parity/helpers.ts';
 

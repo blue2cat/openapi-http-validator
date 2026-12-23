@@ -8,8 +8,8 @@ import {
   type Located,
   resolveReference,
   type SchemaEntry,
-} from './documents.ts';
-import type { SchemaIndex, Source } from './source.ts';
+} from './documents/load.ts';
+import type { SchemaIndex, Source } from './documents/source.ts';
 import type { Operation } from './types.ts';
 
 type Definition = Readonly<Record<string, unknown>>;

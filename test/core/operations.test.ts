@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
+import { loadSource } from '../../src/core/documents/source.ts';
 import { compileOperations } from '../../src/core/operations.ts';
-import { loadSource } from '../../src/core/source.ts';
 
 const info = { title: 'Pets', version: '1' };
 

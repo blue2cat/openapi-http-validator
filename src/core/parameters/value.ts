@@ -1,7 +1,7 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
-import type { ValidationIssue } from './errors.ts';
-import { collectSchemaIssues } from './schema/issues.ts';
+import type { ValidationIssue } from '../errors.ts';
+import { collectSchemaIssues } from '../schema/issues.ts';
 
 export interface ParameterCheck {
   readonly validate: ValidateFunction | undefined;

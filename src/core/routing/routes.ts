@@ -1,5 +1,5 @@
-import { DocumentError } from './documents.ts';
-import type { CompiledOperation } from './operations.ts';
+import { DocumentError } from '../documents/load.ts';
+import type { CompiledOperation } from '../operations.ts';
 import { matchPlaceholders, matchWildcardName } from './path-templates.ts';
 
 export interface Routes<T> {

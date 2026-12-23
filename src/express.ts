@@ -1,4 +1,11 @@
-import { bodyError, resolveParser, readBytes, resolveLimit } from './body.ts';
+import { loadExpressDocuments } from './adapters/express/documents.ts';
+import { loadFileSource } from './adapters/express/files.ts';
+import {
+  interceptResponse,
+  cancelResponse,
+  type ExpressResponse,
+} from './adapters/express/response.ts';
+import { bodyError, resolveParser, readBytes, resolveLimit } from './adapters/shared/body.ts';
 import type { ValidationError } from './core/errors.ts';
 /* oxlint-disable no-param-reassign -- Express exposes validated values and response hooks through mutable middleware arguments. */
 import { parseCookies } from './core/http/cookies.ts';
@@ -12,9 +19,6 @@ import type {
   RequestValues,
 } from './core/types.ts';
 import { compileValidator } from './core/validator.ts';
-import { loadExpressDocuments } from './express-documents.ts';
-import { interceptResponse, cancelResponse, type ExpressResponse } from './express-response.ts';
-import { loadFileSource } from './file-documents.ts';
 
 export interface ExpressOptions extends ValidatorOptions {
   readonly responses?:

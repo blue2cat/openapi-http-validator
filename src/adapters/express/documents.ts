@@ -1,4 +1,3 @@
-import { fields } from './core/document-shapes.ts';
 import {
   type Documents,
   type DocumentOptions,
@@ -7,7 +6,8 @@ import {
   loadDocuments,
   type Located,
   type SourceChecks,
-} from './core/documents.ts';
+} from '../../core/documents/load.ts';
+import { fields } from '../../core/documents/shapes.ts';
 
 export async function loadExpressDocuments(
   spec: unknown,

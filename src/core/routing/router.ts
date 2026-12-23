@@ -1,10 +1,10 @@
+import { formatLocation } from '../documents/load.ts';
+import { ValidationError } from '../errors.ts';
+import { appendPointer } from '../json-pointer.ts';
+import type { CompiledOperation, Operations } from '../operations.ts';
+import type { ValidatorOptions, SkipReason } from '../types.ts';
 import { compileBasePath, matchBasePaths, type BasePath } from './base-paths.ts';
-import { formatLocation } from './documents.ts';
-import { ValidationError } from './errors.ts';
-import { appendPointer } from './json-pointer.ts';
-import type { CompiledOperation, Operations } from './operations.ts';
 import { addRoute, createRoutes, matchRoute, type Routes, type Candidate } from './routes.ts';
-import type { ValidatorOptions, SkipReason } from './types.ts';
 
 type Match<T> =
   | {

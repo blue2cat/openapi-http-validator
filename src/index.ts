@@ -1,4 +1,4 @@
-export { DocumentError, type DocumentErrorCode } from './core/documents.ts';
+export { DocumentError, type DocumentErrorCode } from './core/documents/load.ts';
 export {
   ValidationError,
   isValidationError,

@@ -8,8 +8,8 @@ import {
   isRecord,
   type Located,
   type SchemaEntry,
-} from '../documents.ts';
-import { compileContext, compileValue } from '../schema-context.ts';
+} from '../documents/load.ts';
+import { compileContext, compileValue } from './context.ts';
 
 // Unsupported dynamic references can fall back to the wrapper validator.
 export function checkSchema(at: Located): void {

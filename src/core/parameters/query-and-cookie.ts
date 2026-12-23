@@ -1,9 +1,9 @@
-import type { ValidationIssue } from './errors.ts';
-import { decodeCookie, parseCookieFields } from './http/cookies.ts';
-import { appendPointer } from './json-pointer.ts';
-import { parseParameterObject } from './parameter-object.ts';
-import { type ParameterCheck, validateValue } from './parameter-value.ts';
-import type { HeaderValues, HttpRequest } from './types.ts';
+import type { ValidationIssue } from '../errors.ts';
+import { decodeCookie, parseCookieFields } from '../http/cookies.ts';
+import { appendPointer } from '../json-pointer.ts';
+import type { HeaderValues, HttpRequest } from '../types.ts';
+import { parseParameterObject } from './object.ts';
+import { type ParameterCheck, validateValue } from './value.ts';
 
 export interface FieldCheck extends ParameterCheck {
   readonly style: 'form' | 'deepObject' | 'spaceDelimited' | 'pipeDelimited';

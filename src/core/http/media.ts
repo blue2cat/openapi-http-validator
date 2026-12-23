@@ -1,6 +1,6 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
-import type { SchemaEntry } from '../documents.ts';
+import type { SchemaEntry } from '../documents/load.ts';
 import type { Content } from '../operations.ts';
 import type { HeaderValues } from '../types.ts';
 

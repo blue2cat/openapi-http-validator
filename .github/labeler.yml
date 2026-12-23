@@ -4,15 +4,15 @@ core:
 
 express:
   - changed-files:
-      - any-glob-to-any-file: ['src/express.ts']
+      - any-glob-to-any-file: ['src/express.ts', 'src/adapters/express/**']
 
 fetch:
   - changed-files:
-      - any-glob-to-any-file: ['src/fetch.ts']
+      - any-glob-to-any-file: ['src/fetch.ts', 'src/adapters/web/**']
 
 hono:
   - changed-files:
-      - any-glob-to-any-file: ['src/hono.ts']
+      - any-glob-to-any-file: ['src/hono.ts', 'src/adapters/web/**']
 
 public-api:
   - changed-files:

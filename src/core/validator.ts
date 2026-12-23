@@ -1,13 +1,13 @@
-import type { loadDocuments } from './documents.ts';
+import type { loadDocuments } from './documents/load.ts';
+import { loadSource, type Source } from './documents/source.ts';
 import { ValidationError } from './errors.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
 import { compileRequests } from './requests.ts';
 import { compileResponses, type PreparedResponse } from './responses.ts';
-import { compileRouter } from './router.ts';
+import { compileRouter } from './routing/router.ts';
 import { checkSchema } from './schema/compiler.ts';
 import { compileSecurity, type CompileFallback } from './security.ts';
-import { loadSource, type Source } from './source.ts';
 import type {
   HttpResponse,
   Operation,

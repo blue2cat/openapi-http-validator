@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { loadExpressDocuments } from '../../src/adapters/express/documents.ts';
 import {
   type Documents,
   loadDocuments,
   type Located,
   resolveReference,
   ROOT_URN,
-} from '../../src/core/documents.ts';
+} from '../../src/core/documents/load.ts';
 import { evaluatePointer } from '../../src/core/json-pointer.ts';
-import { loadExpressDocuments } from '../../src/express-documents.ts';
 import { deepFreeze, fixtureUrl, loadDocument } from '../parity/helpers.ts';
 
 const base = 'https://example.com/api/openapi.yaml';

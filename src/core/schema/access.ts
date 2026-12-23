@@ -8,8 +8,8 @@ import {
   isRecord,
   type Located,
   type SchemaEntry,
-} from './documents.ts';
-import type { SchemaIndex } from './source.ts';
+} from '../documents/load.ts';
+import type { SchemaIndex } from '../documents/source.ts';
 
 type Access = 'readOnly' | 'writeOnly';
 

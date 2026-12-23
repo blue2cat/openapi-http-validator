@@ -1,15 +1,15 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
-import { createParameterCompiler } from './compile-parameter.ts';
+import type { Source } from './documents/source.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { normalizeHeaders } from './http/headers.ts';
 import { compileMedia } from './http/media.ts';
 import type { OperationDeclarations, Parameter } from './operations.ts';
-import { type PathOrHeaderCheck, validateParameters } from './path-and-header.ts';
-import { compileCookies, compileQuery, type FieldCheck } from './query-and-cookie.ts';
+import { createParameterCompiler } from './parameters/compile.ts';
+import { type PathOrHeaderCheck, validateParameters } from './parameters/path-and-header.ts';
+import { compileCookies, compileQuery, type FieldCheck } from './parameters/query-and-cookie.ts';
 import { createCompiler } from './schema/compiler.ts';
 import { collectSchemaIssues } from './schema/issues.ts';
-import type { Source } from './source.ts';
 import type {
   HttpRequest,
   Operation,

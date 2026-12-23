@@ -7,10 +7,25 @@ wrapper). It is meant to replace
 [express-openapi-validator](https://github.com/cdimascio/express-openapi-validator)
 (EOV).
 
-Status: early. The public types are in `src/core/types.ts` and
-`src/core/errors.ts`; `createValidator` in `src/core/validator.ts` is a stub
-that always rejects. `src/express.ts`, `src/fetch.ts` and `src/hono.ts` are
-empty placeholders.
+Status: 0.1.0. The core validates requests and responses, and the Express,
+Fetch and Hono adapters are implemented. The public types are in
+`src/core/types.ts` and `src/core/errors.ts`.
+
+## Layout
+
+| Path                    | Contents                                                            |
+| ----------------------- | ------------------------------------------------------------------- |
+| `src/*.ts`              | Public entry points: `index`, `express`, `fetch` and `hono`         |
+| `src/core/`             | `createValidator`, public types, errors and request/response checks |
+| `src/core/documents/`   | Loading, reference resolution and source document checks            |
+| `src/core/schema/`      | Ajv compilation, OpenAPI keyword handling and issue conversion      |
+| `src/core/schemas/`     | Bundled OpenAPI source schemas and their license                    |
+| `src/core/parameters/`  | Parameter compilation, parsing and validation                       |
+| `src/core/routing/`     | Base paths, path templates and operation matching                   |
+| `src/core/http/`        | Header, cookie and media type helpers                               |
+| `src/adapters/express/` | Document compatibility, file loading and response hooks for Express |
+| `src/adapters/web/`     | Request and response handling shared by Fetch and Hono              |
+| `src/adapters/shared/`  | Body reading and parsing shared by every adapter                    |
 
 ## Commands
 
@@ -58,6 +73,8 @@ Most of these come from problems found in EOV. Ask before breaking one.
 - `src/core/` imports no framework and no `node:*` module. It has to run on
   Bun, Deno and Workers. oxlint enforces this: add any new framework to the
   `src/core/**` override in `oxlint.config.ts`.
+- Adapters import from the core, never the other way around. oxlint enforces
+  this too.
 - Never modify inputs. The core returns a validated copy of the request.
 - No module-level mutable state. Treat options as read-only and never write
   defaults into the caller's object.
@@ -72,8 +89,9 @@ Most of these come from problems found in EOV. Ask before breaking one.
   without limit.
 - The public API uses this project's option names and error shape. Don't
   expose Ajv options, types or error messages.
-- EOV compatibility lives in `src/express.ts` only: EOV option names, writing
-  validated values back to `req`, and the synchronous `middleware()`.
+- EOV compatibility lives in `src/express.ts` and `src/adapters/express/`
+  only: EOV option names, legacy references, writing validated values back to
+  `req`, and the synchronous `middleware()`.
 - Errors are `ValidationError` with `issues: { in, path, code, message }[]`.
   `path` is a JSON Pointer. The `message` wording can change in any release, so
   code and tests match on `code`.
