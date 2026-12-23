@@ -102,6 +102,10 @@ function compileBranches(check: KeywordCxt): void {
 
 // Ajv normally suppresses defaults in composite rules because trials share
 // data. Our trials own their copies, so defaults can run before required.
+//
+// Ajv has no public option for this, so we call its internal assignDefaults
+// with compositeRule turned off. That module isn't covered by semver.
+// test/ajv/defaults.test.ts covers what we rely on. Run it on every Ajv upgrade.
 function registerBranchDefaults(
   context: Ajv2020,
   schemas: readonly Located[],

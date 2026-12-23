@@ -1,5 +1,3 @@
-import type { ValidateFunction } from 'ajv/dist/2020.js';
-
 import type { Source } from './documents/source.ts';
 import { ValidationError, type ValidationIssue } from './errors.ts';
 import { normalizeHeaders } from './http/headers.ts';
@@ -8,8 +6,8 @@ import type { OperationDeclarations, Parameter } from './operations.ts';
 import { createParameterCompiler } from './parameters/compile.ts';
 import { type PathOrHeaderCheck, validateParameters } from './parameters/path-and-header.ts';
 import { compileCookies, compileQuery, type FieldCheck } from './parameters/query-and-cookie.ts';
-import { createCompiler } from './schema/compiler.ts';
-import { collectSchemaIssues } from './schema/issues.ts';
+import { createCompiler, type SchemaCheck } from './schema/compiler.ts';
+import { resolveSchemaPolicies } from './schema/policy.ts';
 import type {
   HttpRequest,
   Operation,
@@ -32,23 +30,11 @@ export function compileRequests(
   documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
-  const { formats, requests, validateFormats } = options;
-  const settings = typeof requests === 'object' ? requests : {};
-  const { allErrors = false, coerceBody = false, removeAdditional = false } = settings;
-  const policy = {
-    useDefaults: true,
-    allErrors,
-    access: { forbidden: 'readOnly' as const, schemas: documents.schemas },
-    formats,
-    validateFormats: validateFormats !== false,
-    mode: validateFormats === 'full' ? ('full' as const) : ('fast' as const),
-  };
-  const compileParameterValue = createParameterCompiler(documents, policy);
-  const compileBody = createCompiler(documents, {
-    ...policy,
-    coerceTypes: coerceBody,
-    removeAdditional,
-  });
+  const settings = typeof options.requests === 'object' ? options.requests : {};
+  const policies = resolveSchemaPolicies(documents, options, 'request');
+  const { allErrors } = policies;
+  const compileParameterValue = createParameterCompiler(documents, policies);
+  const compileBody = createCompiler(documents, policies.body);
 
   return function prepare({ operation, parameters, requestBody, security }) {
     const checks = compileParameterChecks(parameters, compileParameterValue);
@@ -315,18 +301,19 @@ function compileRequest({
 // Defaults, coercion and removeAdditional change the value, so validate a copy.
 function validateBody(
   input: unknown,
-  validate: ValidateFunction | undefined,
+  validate: SchemaCheck | undefined,
   required: boolean,
   issues: ValidationIssue[],
 ): unknown {
-  const body = { value: structuredClone(input) };
-  if (body.value === undefined && required) {
-    issues.push({ in: 'body', path: '', code: 'required', message: 'Missing request body' });
+  if (input === undefined) {
+    if (required) {
+      issues.push({ in: 'body', path: '', code: 'required', message: 'Missing request body' });
+    }
+
+    return undefined;
   }
 
-  if (body.value !== undefined && validate && !validate(body)) {
-    collectSchemaIssues(issues, validate, 'body', '');
-  }
-
-  return body.value;
+  const body: unknown = structuredClone(input);
+  const result = validate?.(body, { location: 'body', pointer: '' }, issues);
+  return result?.ok ? result.value : body;
 }

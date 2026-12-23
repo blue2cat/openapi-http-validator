@@ -8,7 +8,7 @@ import type { ValidatorOptions } from '../types.ts';
 import { compileAccess, registerAccess } from './access.ts';
 import { compileAlternatives } from './alternatives.ts';
 
-type Policy = Pick<
+export type SchemaPolicy = Pick<
   Options,
   'coerceTypes' | 'useDefaults' | 'removeAdditional' | 'allErrors' | 'validateFormats'
 > & {
@@ -17,7 +17,7 @@ type Policy = Pick<
   access?: { forbidden: 'readOnly' | 'writeOnly'; schemas: SchemaIndex };
 };
 
-export function compileContext(documents: Documents, policy: Policy = {}): Ajv2020 {
+export function compileContext(documents: Documents, policy: SchemaPolicy = {}): Ajv2020 {
   const { mode = 'fast', formats, access, ...settings } = policy;
   // Validators retain schema values such as const. Keep their copies independent
   // of the caller's document and of the other validation direction.

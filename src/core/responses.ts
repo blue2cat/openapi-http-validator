@@ -5,8 +5,8 @@ import { compileMedia } from './http/media.ts';
 import type { Content, OperationDeclarations, Parameter } from './operations.ts';
 import { createParameterCompiler } from './parameters/compile.ts';
 import { type PathOrHeaderCheck, validateParameters } from './parameters/path-and-header.ts';
-import { createCompiler } from './schema/compiler.ts';
-import { collectSchemaIssues } from './schema/issues.ts';
+import { createCompiler, type SchemaResult } from './schema/compiler.ts';
+import { resolveSchemaPolicies } from './schema/policy.ts';
 import type { HeaderValues, HttpResponse, ResponseResult, ValidatorOptions } from './types.ts';
 
 export type PreparedResponse =
@@ -34,22 +34,10 @@ export function compileResponses(
   documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => PrepareResponse {
-  const { formats, responses, validateFormats } = options;
-  const settings = typeof responses === 'object' ? responses : {};
-  const { allErrors = false, coerceBody = false, removeAdditional = false } = settings;
-  const policy = {
-    allErrors,
-    access: { forbidden: 'writeOnly' as const, schemas: documents.schemas },
-    formats,
-    validateFormats: validateFormats !== false,
-    mode: validateFormats === 'full' ? ('full' as const) : ('fast' as const),
-  };
-  const compileHeader = createParameterCompiler(documents, policy);
-  const compileBody = createCompiler(documents, {
-    ...policy,
-    coerceTypes: coerceBody,
-    removeAdditional,
-  });
+  const policies = resolveSchemaPolicies(documents, options, 'response');
+  const { allErrors } = policies;
+  const compileHeader = createParameterCompiler(documents, policies);
+  const compileBody = createCompiler(documents, policies.body);
 
   return function prepare({ operation, responses: declarations }) {
     const checks = new Map<string, ResponseCheck>();
@@ -165,16 +153,18 @@ function prepareBody(
     type,
     charset,
     validateBody(body) {
-      const copy = { value: structuredClone(body) };
-      if (validate && !validate(copy)) {
-        collectSchemaIssues(issues, validate, 'response', '');
-      }
+      const copy: unknown = structuredClone(body);
+      const target = { location: 'response', pointer: '' } as const;
+      const result: SchemaResult = validate
+        ? validate(copy, target, issues)
+        : { ok: true, value: copy };
 
-      if (issues.length) {
+      // Header issues can precede a valid body when allErrors is on.
+      if (!result.ok || issues.length) {
         return invalid(issues);
       }
 
-      return { kind: 'valid', headers: checked, body: copy.value };
+      return { kind: 'valid', headers: checked, body: result.value };
     },
   };
 }
