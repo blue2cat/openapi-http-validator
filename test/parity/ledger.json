@@ -645,8 +645,8 @@
   },
   "documents.comma-array": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -659,8 +659,8 @@
   },
   "documents.encoded-json": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -680,15 +680,15 @@
   },
   "documents.exploded-array": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.exploded-comma": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -708,15 +708,15 @@
   },
   "documents.invalid-enum": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.invalid-exploded-array": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -729,15 +729,15 @@
   },
   "documents.invalid-path-id": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.invalid-separated-array": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -771,36 +771,36 @@
   },
   "documents.missing-handler-invalid": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.missing-handler-method": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.missing-handler-valid": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.missing-name": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.missing-query": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -841,8 +841,8 @@
   },
   "documents.multiple-path-parameters": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -862,8 +862,8 @@
   },
   "documents.numeric-id": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1079,8 +1079,8 @@
   },
   "documents.outside-base-path": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1093,78 +1093,78 @@
   },
   "documents.query-range": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.reserved-array": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.separated-array": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.undocumented-handler": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.undocumented-router": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.unencoded-json": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.unknown-query": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.unknown-route": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.unsupported-type": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.valid-post": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "documents.valid-query": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1177,8 +1177,8 @@
   },
   "documents.wrong-method": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1191,50 +1191,50 @@
   },
   "header.content-type.changed": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "header.content-type.compact": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "header.content-type.explicit": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "header.content-type.implicit": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "header.content-type.unsupported": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "header.content-type.uppercase": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "header.content-type.version": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1247,8 +1247,8 @@
   },
   "header.missing-attribute": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
@@ -1324,29 +1324,29 @@
   },
   "query.path-level.both": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query.path-level.missing-both": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query.path-level.missing-operation": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },
   "query.path-level.missing-path": {
     "core": "n/a",
-    "express4": "fail",
-    "express5": "fail",
+    "express4": "pass",
+    "express5": "pass",
     "eov-express4": "pass",
     "eov-express5": "pass"
   },

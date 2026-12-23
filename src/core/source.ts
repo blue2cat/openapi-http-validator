@@ -28,9 +28,13 @@ interface SourceOptions extends DocumentOptions {
   readonly validateSpec?: boolean;
 }
 
-export async function loadSource(spec: unknown, options: SourceOptions = {}): Promise<Documents> {
+export async function loadSource(
+  spec: unknown,
+  options: SourceOptions = {},
+  load: typeof loadDocuments = loadDocuments,
+): Promise<Documents> {
   const checks = createChecks(options.validateSpec ?? true);
-  const documents = await loadDocuments(spec, options, checks);
+  const documents = await load(spec, options, checks);
   const schemaEntries = documents.schemaEntries.map(normalizeSchema);
   return { ...documents, schemaEntries };
 }

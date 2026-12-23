@@ -1,4 +1,4 @@
-import type { Documents } from './documents.ts';
+import type { Documents, loadDocuments } from './documents.ts';
 import { ValidationError } from './errors.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
@@ -24,12 +24,17 @@ export async function createValidator(
   return compileValidator(spec, options);
 }
 
+interface AdapterOptions {
+  readonly compileFallback?: CompileFallback;
+  readonly loadDocuments?: typeof loadDocuments;
+}
+
 export async function compileValidator(
   spec: OpenApiDocument,
   options: ValidatorOptions,
-  compileFallback?: CompileFallback,
+  adapter?: AdapterOptions,
 ): Promise<Validator> {
-  const exchange = await compileExchange(spec, options, compileFallback);
+  const exchange = await compileExchange(spec, options, adapter);
   return exchange.validator;
 }
 
@@ -45,11 +50,11 @@ export interface Exchange {
 export async function compileExchange(
   spec: OpenApiDocument,
   options: ValidatorOptions,
-  compileFallback?: CompileFallback,
+  adapter: AdapterOptions = {},
 ): Promise<Exchange> {
   const settings = validateOptions(options);
-  const documents = await loadSource(spec, settings);
-  const operations = prepareOperations(documents, settings, compileFallback);
+  const documents = await loadSource(spec, settings, adapter.loadDocuments);
+  const operations = prepareOperations(documents, settings, adapter.compileFallback);
   const route = compileRouter(operations, settings);
 
   function matchOperation(method: string, path: string) {

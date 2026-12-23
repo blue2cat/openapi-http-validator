@@ -11,6 +11,7 @@ import type {
   ResponseOptions,
 } from './core/types.ts';
 import { compileValidator } from './core/validator.ts';
+import { loadExpressDocuments } from './express-documents.ts';
 import { interceptResponse, cancelResponse, type ExpressResponse } from './express-response.ts';
 import { loadFileSource } from './file-documents.ts';
 
@@ -155,8 +156,9 @@ async function start(
   apiSpec: OpenApiDocument | string,
   settings: ValidatorOptions,
 ): Promise<Validator> {
+  const adapter = { compileFallback: compileBearerCookie, loadDocuments: loadExpressDocuments };
   if (typeof apiSpec !== 'string') {
-    return compileValidator(apiSpec, settings, compileBearerCookie);
+    return compileValidator(apiSpec, settings, adapter);
   }
   const { spec, baseUrl, readDocument } = await loadFileSource(apiSpec);
   if (
@@ -170,7 +172,7 @@ async function start(
   return compileValidator(
     { ...spec, openapi: spec.openapi },
     { baseUrl, readDocument, ...settings },
-    compileBearerCookie,
+    adapter,
   );
 }
 
