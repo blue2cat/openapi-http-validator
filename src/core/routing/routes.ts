@@ -1,4 +1,4 @@
-import { DocumentError } from '../documents/load.ts';
+import { DocumentError } from '../documents/errors.ts';
 import type { CompiledOperation } from '../operations.ts';
 import { matchPlaceholders, matchWildcardName } from './path-templates.ts';
 

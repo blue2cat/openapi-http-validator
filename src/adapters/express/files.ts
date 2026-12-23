@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { parseDocument } from 'yaml';
 
-import { DocumentError } from '../../core/documents/load.ts';
+import { DocumentError } from '../../core/documents/errors.ts';
 
 export interface FileSource {
   readonly spec: unknown;

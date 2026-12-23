@@ -1,14 +1,9 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
-import {
-  childSchemas,
-  DocumentError,
-  type Documents,
-  formatLocation,
-  isRecord,
-  type Located,
-  type SchemaEntry,
-} from '../documents/load.ts';
+import { DocumentError } from '../documents/errors.ts';
+import { formatLocation, isRecord, type Located } from '../documents/location.ts';
+import { childSchemas } from '../documents/traversal.ts';
+import type { Documents, SchemaEntry } from '../documents/types.ts';
 import type { ValidationIssue } from '../errors.ts';
 import { compileContext, compileValue, type SchemaPolicy } from './context.ts';
 import { collectSchemaIssues, type SchemaTarget } from './issues.ts';

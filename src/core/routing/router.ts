@@ -1,4 +1,4 @@
-import { formatLocation } from '../documents/load.ts';
+import { formatLocation } from '../documents/location.ts';
 import { ValidationError } from '../errors.ts';
 import { appendPointer } from '../json-pointer.ts';
 import type { CompiledOperation, Operations } from '../operations.ts';

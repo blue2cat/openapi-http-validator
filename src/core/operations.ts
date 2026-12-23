@@ -1,15 +1,8 @@
-import {
-  child,
-  DocumentError,
-  type Documents,
-  formatLocation,
-  isList,
-  isRecord,
-  type Located,
-  resolveReference,
-  type SchemaEntry,
-} from './documents/load.ts';
+import { DocumentError } from './documents/errors.ts';
+import { child, formatLocation, isList, isRecord, type Located } from './documents/location.ts';
+import { resolveReference } from './documents/references.ts';
 import type { SchemaIndex, Source } from './documents/source.ts';
+import type { Documents, SchemaEntry } from './documents/types.ts';
 import type { Operation } from './types.ts';
 
 type Definition = Readonly<Record<string, unknown>>;

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { loadExpressDocuments } from '../../src/adapters/express/documents.ts';
-import {
-  type Documents,
-  loadDocuments,
-  type Located,
-  resolveReference,
-  ROOT_URN,
-} from '../../src/core/documents/load.ts';
+import { loadDocuments } from '../../src/core/documents/load.ts';
+import type { Located } from '../../src/core/documents/location.ts';
+import { resolveReference } from '../../src/core/documents/references.ts';
+import type { Documents } from '../../src/core/documents/types.ts';
+import { ROOT_URN } from '../../src/core/documents/uris.ts';
 import { evaluatePointer } from '../../src/core/json-pointer.ts';
 import { deepFreeze, fixtureUrl, loadDocument } from '../parity/helpers.ts';
 

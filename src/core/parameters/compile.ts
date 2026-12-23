@@ -1,4 +1,4 @@
-import { formatLocation, isList, isRecord, type Located } from '../documents/load.ts';
+import { formatLocation, isList, isRecord, type Located } from '../documents/location.ts';
 import type { SchemaIndex, Source } from '../documents/source.ts';
 import { isJson, parseParameterMediaType } from '../http/media.ts';
 import { appendPointer } from '../json-pointer.ts';

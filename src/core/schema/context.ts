@@ -1,8 +1,9 @@
 import addFormats from 'ajv-formats';
 import { Ajv2020, type Options, type Schema, type ValidateFunction } from 'ajv/dist/2020.js';
 
-import { type Documents, type Located, formatLocation } from '../documents/load.ts';
+import { type Located, formatLocation } from '../documents/location.ts';
 import type { SchemaIndex } from '../documents/source.ts';
+import type { Documents } from '../documents/types.ts';
 import { encodePointerFragment } from '../json-pointer.ts';
 import type { ValidatorOptions } from '../types.ts';
 import { compileAccess, registerAccess } from './access.ts';

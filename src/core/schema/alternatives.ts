@@ -1,7 +1,8 @@
 import { _, type Ajv2020, type KeywordCxt } from 'ajv/dist/2020.js';
 import { assignDefaults } from 'ajv/dist/compile/validate/defaults.js';
 
-import { childSchemas, isRecord, type Located } from '../documents/load.ts';
+import { isRecord, type Located } from '../documents/location.ts';
+import { childSchemas } from '../documents/traversal.ts';
 
 export function compileAlternatives(context: Ajv2020, schemas: readonly Located[]): void {
   let branchDepth = 0;
