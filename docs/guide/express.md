@@ -71,10 +71,4 @@ callback to block the reply.
 
 ## Migrating from express-openapi-validator
 
-Keep `middleware({ apiSpec })`, rename the validation options and await
-`validate.ready` before listening. If your routes rely on EOV changing
-`req.body` or `req.query`, set `writeBack: true` while you move them to
-`res.locals.openapi`.
-
-The [EOV migration guide](./migrate-from-eov.md) covers the option names,
-security handlers, file uploads, error handling and differences to test.
+See the [Express Openapi Validator](./migrate-from-eov.md) migration guide for option names, handler examples and changes to test.
