@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { parse } from 'yaml';
 
-import type { DocumentError, RequestValues } from '../../src/index.ts';
+import type { DocumentError, OpenApiDocument, RequestValues } from '../../src/index.ts';
 import type { Case, CaseRequest, ExpectedIssue } from '../cases/types.ts';
 
 /** What a runner saw: the response, and what the handler received. */
@@ -56,6 +56,10 @@ export function fixtureUrl(name: string): URL {
 
 export async function loadDocument(url: string | URL): Promise<unknown> {
   return parse(await readFile(new URL(url), 'utf8')) as unknown;
+}
+
+export function isDocument(value: unknown): value is OpenApiDocument {
+  return typeof prop(value, 'openapi') === 'string';
 }
 
 export function prop(value: unknown, key: string): unknown {

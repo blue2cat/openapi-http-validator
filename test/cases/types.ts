@@ -29,6 +29,10 @@ export interface Case {
   readonly spec: string;
   /** Expected compilation rejection on project runners. EOV still checks HTTP. */
   readonly startupError?: DocumentErrorCode;
+  /** Reference extensions needed to load this document. */
+  readonly requires?: 'componentMapInheritance' | 'slashlessPointers';
+  /** Also check this portable exchange with Fetch and Hono. */
+  readonly web?: boolean;
   readonly unsupported?: 'throwing-security-handler' | 'missing-security-handler';
   /** In this project's names; the EOV runners translate them. */
   readonly options?: ValidatorOptions & { readonly serDes?: readonly SerDes[] };

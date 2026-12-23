@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import { middleware, type Middleware } from '../../../src/express.ts';
 import { isValidationError, type OpenApiDocument, type RequestValues } from '../../../src/index.ts';
-import { fixtureUrl, prop } from '../helpers.ts';
+import { fixtureUrl, isDocument, prop } from '../helpers.ts';
 import type { Adapter, AdapterInput } from './express-app.ts';
 
 export function createExpressAdapter({
@@ -46,10 +46,6 @@ function asDocument(document: unknown): OpenApiDocument {
     throw new TypeError('Expected an OpenAPI document');
   }
   return document;
-}
-
-function isDocument(document: unknown): document is OpenApiDocument {
-  return typeof prop(document, 'openapi') === 'string';
 }
 
 // The adapter exposes validated values in locals. The compiled validator exposes the route.

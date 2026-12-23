@@ -36,6 +36,7 @@ export const parameterCases: readonly Case[] = [
     id: 'header.missing-attribute',
     from: 'headers.spec.ts › express-openapi-validator › should throw 400 if required header is missing',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: { method: 'GET', url: '/v1/pets/10/attributes' },
     expect: { status: 400, issues: [{ in: 'header', path: '/x-attribute-id', code: 'required' }] },
   },
@@ -43,6 +44,7 @@ export const parameterCases: readonly Case[] = [
     id: 'header.content-type.implicit',
     from: 'headers.spec.ts › express-openapi-validator › POST .../pets › should find appropriate request body in spec by contentType with charset (compatibility)',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: {
       method: 'POST',
       url: '/v1/pets_charset',
@@ -55,6 +57,7 @@ export const parameterCases: readonly Case[] = [
     id: 'header.content-type.explicit',
     from: 'headers.spec.ts › express-openapi-validator › POST .../pets › should find appropriate request body in spec by contentType with charset (2)',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: {
       method: 'POST',
       url: '/v1/pets_charset',
@@ -70,6 +73,7 @@ export const parameterCases: readonly Case[] = [
     id: 'header.content-type.uppercase',
     from: 'headers.spec.ts › express-openapi-validator › POST .../pets › should match mediatype when charset case does not match the case defined in the spec',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: {
       method: 'POST',
       url: '/v1/pets_charset',
@@ -85,6 +89,7 @@ export const parameterCases: readonly Case[] = [
     id: 'header.content-type.version',
     from: 'headers.spec.ts › express-openapi-validator › POST .../pets › should succeed in sending a content-type: "application/json; version=1" in multiple ways',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: {
       method: 'POST',
       url: '/v1/pets_content_types',
@@ -100,6 +105,7 @@ export const parameterCases: readonly Case[] = [
     id: 'header.content-type.compact',
     from: 'headers.spec.ts › express-openapi-validator › POST .../pets › should succeed in sending a content-type: "application/json; version=1" in multiple ways',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: {
       method: 'POST',
       url: '/v1/pets_content_types',
@@ -115,6 +121,7 @@ export const parameterCases: readonly Case[] = [
     id: 'header.content-type.unsupported',
     from: 'headers.spec.ts › express-openapi-validator › POST .../pets › should throw a 415 error for unsupported "application/json; version=2" content type',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: {
       method: 'POST',
       url: '/v1/pets_content_types',
@@ -131,6 +138,7 @@ export const parameterCases: readonly Case[] = [
     priorContentType: 'application/json;version=1',
     from: 'headers.spec.ts › express-openapi-validator › POST .../pets › should throw a 415 error for a path/method which has previously succeeded using different request body content types',
     spec: 'eov/resources/openapi.yaml',
+    requires: 'componentMapInheritance',
     request: {
       method: 'POST',
       url: '/v1/pets_content_types',
@@ -146,6 +154,7 @@ export const parameterCases: readonly Case[] = [
     id: 'query.path-level.missing-path',
     from: 'path.level.parameters.spec.ts › express-openapi-validator › should return 400 if pathLevel query parameter is not provided',
     spec: 'eov/resources/path.level.parameters.yaml',
+    requires: 'slashlessPointers',
     options: { requests: { allErrors: true } },
     request: { method: 'GET', url: '/v1/path_level_parameters?operationLevel=123' },
     expect: { status: 400, issues: [{ in: 'query', path: '/pathLevel', code: 'required' }] },
@@ -154,6 +163,7 @@ export const parameterCases: readonly Case[] = [
     id: 'query.path-level.missing-operation',
     from: 'path.level.parameters.spec.ts › express-openapi-validator › should return 400 if operationLevel query parameter is not provided',
     spec: 'eov/resources/path.level.parameters.yaml',
+    requires: 'slashlessPointers',
     options: { requests: { allErrors: true } },
     request: { method: 'GET', url: '/v1/path_level_parameters?pathLevel=123' },
     expect: { status: 400, issues: [{ in: 'query', path: '/operationLevel', code: 'required' }] },
@@ -162,6 +172,7 @@ export const parameterCases: readonly Case[] = [
     id: 'query.path-level.missing-both',
     from: 'path.level.parameters.spec.ts › express-openapi-validator › should return 400 if neither operationLevel, nor pathLevel query parameters are provided',
     spec: 'eov/resources/path.level.parameters.yaml',
+    requires: 'slashlessPointers',
     options: { requests: { allErrors: true } },
     request: { method: 'GET', url: '/v1/path_level_parameters' },
     expect: {
@@ -176,6 +187,7 @@ export const parameterCases: readonly Case[] = [
     id: 'query.path-level.both',
     from: 'path.level.parameters.spec.ts › express-openapi-validator › should return 200 if both pathLevel and operationLevel query parameter are provided',
     spec: 'eov/resources/path.level.parameters.yaml',
+    requires: 'slashlessPointers',
     options: { requests: { allErrors: true } },
     request: { method: 'GET', url: '/v1/path_level_parameters?operationLevel=123&pathLevel=123' },
     expect: { status: 200, validated: { query: { operationLevel: '123', pathLevel: '123' } } },

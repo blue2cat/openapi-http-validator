@@ -75,7 +75,7 @@ function expected(want: Expectation): Record<string, unknown> {
   };
 }
 
-function pickValidated(
+export function pickValidated(
   actual: RequestValues | undefined,
   want: Partial<RequestValues>,
 ): object | undefined {

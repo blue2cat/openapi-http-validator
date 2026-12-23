@@ -1,10 +1,5 @@
 import { parseCookies } from '../../../src/cookies.ts';
-import {
-  createValidator,
-  type HttpRequest,
-  type OpenApiDocument,
-  type ValidationIssue,
-} from '../../../src/index.ts';
+import { createValidator, type HttpRequest, type ValidationIssue } from '../../../src/index.ts';
 import type { Case, ExpectedIssue } from '../../cases/types.ts';
 import {
   deepFreeze,
@@ -12,7 +7,7 @@ import {
   loadDocument,
   lowerCaseKeys,
   type Outcome,
-  prop,
+  isDocument,
   type StartupRejection,
   toWire,
   type WireRequest,
@@ -91,10 +86,6 @@ export async function runCore(c: Case): Promise<Outcome | StartupRejection> {
     return { status, headers: checkedHeaders, issues: [], validated, route, body: checked.body };
   }
   return { status, headers: lowerCaseKeys(headers), body, issues: [], validated, route };
-}
-
-function isDocument(value: unknown): value is OpenApiDocument {
-  return typeof prop(value, 'openapi') === 'string';
 }
 
 function toExpected({ in: location, path, code }: ValidationIssue): ExpectedIssue {

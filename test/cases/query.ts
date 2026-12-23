@@ -42,6 +42,7 @@ export const queryCases: readonly Case[] = [
   },
   {
     id: 'query/unknown',
+    web: true,
     from: 'query.params.spec.ts › express-openapi-validator › should fail if unknown query param is specified',
     spec,
     request: { method: 'GET', url: unknown },

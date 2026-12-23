@@ -55,6 +55,7 @@ export const bodyCases: readonly Case[] = [
   },
   {
     id: 'body.campaign',
+    web: true,
     from: '356.campaign.spec.ts › express-openapi-validator › create campaign should return 201',
     spec: 'eov/356.campaign.yaml',
     request: post('/campaign', campaign),
@@ -135,6 +136,7 @@ export const bodyCases: readonly Case[] = [
   },
   {
     id: 'body.string-age',
+    web: true,
     from: 'coercion.spec.ts › express-openapi-validator › should return 400 when age is passed as string, but number is expected',
     spec: 'eov/resources/coercion.yaml',
     request: post('/v1/coercion/pets', { name: 'test', is_cat: true, age: '13.5' }),
