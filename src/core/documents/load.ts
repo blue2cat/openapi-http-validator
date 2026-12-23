@@ -84,27 +84,54 @@ function checkDocument(
 ): void {
   const root = { url, pointer: '', value };
   // A dereferenced JavaScript cycle would recurse before schema validation completes.
-  checkCycles(root, new Set());
+  checkCycles(root);
   checks?.document(root, isRoot);
 }
 
-function checkCycles(at: Located, ancestors: Set<object>): void {
-  const { value } = at;
-  if (typeof value !== 'object' || value === null) {
-    return;
+function checkCycles(root: Located): void {
+  const ancestors = new Set<object>();
+  const checked = new Set<object>();
+  const stack: { at: Located; value: object; keys: ArrayIterator<string> }[] = [];
+
+  function enter(at: Located): void {
+    const { value } = at;
+    if (typeof value !== 'object' || value === null) {
+      return;
+    }
+
+    if (checked.has(value)) {
+      return;
+    }
+
+    if (ancestors.has(value)) {
+      throw new DocumentError(
+        'invalid_document',
+        formatLocation(at),
+        'Use $ref for recursive schemas',
+      );
+    }
+
+    ancestors.add(value);
+    const keys = Object.keys(value);
+    stack.push({ at, value, keys: keys.values() });
   }
 
-  if (ancestors.has(value)) {
-    throw new DocumentError(
-      'invalid_document',
-      formatLocation(at),
-      'Use $ref for recursive schemas',
-    );
-  }
+  enter(root);
+  while (true) {
+    const frame = stack.at(-1);
+    if (!frame) {
+      break;
+    }
 
-  ancestors.add(value);
-  for (const key of Object.keys(value)) {
-    checkCycles(child(at, key), ancestors);
+    const key = frame.keys.next();
+    if (key.done) {
+      ancestors.delete(frame.value);
+      checked.add(frame.value);
+      stack.pop();
+      continue;
+    }
+
+    const nested = child(frame.at, key.value);
+    enter(nested);
   }
-  ancestors.delete(value);
 }

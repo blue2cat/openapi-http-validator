@@ -82,6 +82,9 @@ The middleware runs enabled security and validation checks before dispatch.
 With `writeBack: true`, the handler sees converted path values before Express
 can replace `req.params`. Skipped requests continue to `next()`. Handler
 exceptions and rejected promises go to `next(error)` on Express 4 and 5.
+The middleware wraps falsy rejection reasons and the strings `'route'` and
+`'router'` in an Error so Express cannot mistake failures for routing instructions.
+Calling `next()` to continue routing keeps response validation active.
 
 ## Responses
 

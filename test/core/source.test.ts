@@ -241,3 +241,16 @@ it.each([true, false])(
     });
   },
 );
+
+it('reports a deep cycle without exhausting the call stack', async () => {
+  const cycle: unknown[] = [];
+  let nested = cycle;
+  for (let depth = 0; depth < 10000; depth++) {
+    nested = [nested];
+  }
+  cycle.push(nested);
+
+  await expect(loadSource({ ...root, 'x-data': nested })).rejects.toMatchObject({
+    code: 'invalid_document',
+  });
+});

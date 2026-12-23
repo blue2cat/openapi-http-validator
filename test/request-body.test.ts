@@ -269,3 +269,25 @@ it('reports schema constraints in issue params', async () => {
     },
   });
 });
+
+it('shares repeated enum details only within one validation result', async () => {
+  const schema = { type: 'array', items: { enum: ['red', 'blue'] } };
+  const source = document({ 'application/json': { schema } });
+  const check = await createValidator(source, { requests: { allErrors: true } });
+  const headers = { 'content-type': 'application/json' };
+  const requestInput = { ...input, headers, body: ['green', 'yellow'] };
+
+  const first = await check.validateRequest(requestInput);
+  const second = await check.validateRequest(requestInput);
+
+  expect.assert(first.kind === 'invalid' && second.kind === 'invalid');
+  const issues = first.error.issues;
+  expect(issues).toMatchObject([
+    { in: 'body', path: '/0', code: 'enum' },
+    { in: 'body', path: '/1', code: 'enum' },
+  ]);
+  const values = issues[0]?.params?.allowedValues;
+  expect(values).toEqual(['red', 'blue']);
+  expect(values).toBe(issues[1]?.params?.allowedValues);
+  expect(values).not.toBe(second.error.issues[0]?.params?.allowedValues);
+});

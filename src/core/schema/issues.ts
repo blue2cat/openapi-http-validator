@@ -22,8 +22,11 @@ export function collectSchemaIssues(
   validate: ValidateFunction,
   { location, pointer }: SchemaTarget,
 ): void {
+  // With allErrors, every invalid array item can report the same large enum or const.
+  // Share its details only within this result, never with another request or the schema.
+  const constraints = new Map<object, ConstraintDetails>();
   for (const error of validate.errors ?? []) {
-    const { instancePath, keyword, params, propertyName } = error;
+    const { instancePath, params, propertyName } = error;
     // compileValue wraps each value in `{ value }`, so drop that first token.
     let path = pointer + instancePath.slice('/value'.length);
     const property: unknown = errorProperty(error) ?? params.propertyName ?? propertyName;
@@ -31,14 +34,34 @@ export function collectSchemaIssues(
       path = appendPointer(path, property);
     }
 
-    issues.push({
-      in: location,
-      path,
-      code: keyword,
-      message: formatSchemaIssue(keyword, params),
-      params: structuredClone(params),
-    });
+    const details = constraintDetails(error, constraints);
+    issues.push({ in: location, path, ...details });
   }
+}
+
+type ConstraintDetails = Pick<ValidationIssue, 'code' | 'message' | 'params'>;
+
+function constraintDetails(
+  { keyword, params }: ErrorObject,
+  constraints: Map<object, ConstraintDetails>,
+): ConstraintDetails {
+  const value: unknown = keyword === 'enum' ? params.allowedValues : params.allowedValue;
+  const key = typeof value === 'object' && value !== null ? value : undefined;
+  const cached = key === undefined ? undefined : constraints.get(key);
+  if (cached?.code === keyword) {
+    return cached;
+  }
+
+  const details = {
+    code: keyword,
+    message: formatSchemaIssue(keyword, params),
+    params: structuredClone(params),
+  };
+  if (key !== undefined) {
+    constraints.set(key, details);
+  }
+
+  return details;
 }
 
 function formatSchemaIssue(keyword: string, params: Readonly<Record<string, unknown>>): string {

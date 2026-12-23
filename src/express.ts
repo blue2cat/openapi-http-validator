@@ -155,14 +155,25 @@ export function middleware(options: ExpressOptions): Middleware {
 
   function validate(request: Request, response: ExpressResponse, next: Next) {
     function proceed(error?: unknown) {
-      if (error !== undefined) {
+      if (isExpressError(error)) {
         cancelResponse(response);
       }
       next(error);
     }
-    void handle(request, response, proceed).catch(proceed);
+    void handle(request, response, proceed).catch((cause: unknown) => {
+      const error = isExpressError(cause)
+        ? cause
+        : new Error('Express middleware failed', { cause });
+      proceed(error);
+    });
   }
   return Object.assign(validate, { ready });
+}
+
+// Express treats falsy values and routing signals as control flow in next().
+// A thrown value or rejected promise must always take the error path.
+function isExpressError(value: unknown): boolean {
+  return Boolean(value) && value !== 'route' && value !== 'router';
 }
 
 async function resolveOperationHandler(

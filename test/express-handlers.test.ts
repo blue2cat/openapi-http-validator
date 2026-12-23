@@ -71,6 +71,34 @@ describe.each([4, 5])('Express %i resolved handlers', (version) => {
     expect(resolveHandler).toHaveBeenCalledTimes(2);
   });
 
+  it.each([undefined, false, 'route', 'router'])(
+    'treats a handler rejection with %s as an error',
+    async (reason) => {
+      const check = middleware({
+        apiSpec,
+        responses: true,
+        /* oxlint-disable-next-line typescript/prefer-promise-reject-errors -- Exercise non-Error rejections from application handlers. */
+        resolveHandler: () => () => Promise.reject(reason),
+      });
+
+      const client = createClient(version, check);
+      const result = await client.get('/pets/42').expect(502);
+      expect(result.text).toBe('Error');
+    },
+  );
+
+  it('keeps response checks active when the handler calls next(null)', async () => {
+    const check = middleware({
+      apiSpec,
+      responses: true,
+      resolveHandler: () => (_req, _res, next) => next(null),
+    });
+
+    const client = createClient(version, check);
+    const result = await client.get('/pets/42').expect(500);
+    expect(result.text).toBe('ValidationError');
+  });
+
   it('forwards handler rejections without validating the error response', async () => {
     const check = middleware({
       apiSpec,
