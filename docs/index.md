@@ -4,15 +4,15 @@ sidebar: false
 
 hero:
   name: openapi-http-validator
-  text: Validate HTTP traffic against your <span class="accent">OpenAPI document</span>
-  tagline: Requests and responses, on Express, Hono, Bun, Deno and Cloudflare Workers.
+  text: Validate requests and responses with <span class="accent">OpenAPI</span>
+  tagline: Use your OpenAPI 3.0 or 3.1 document in Express, Hono or any Fetch handler.
   actions:
     - theme: brand
-      text: Read the guide
+      text: Get started
       link: /guide/
     - theme: alt
-      text: Error reference
-      link: /reference/errors
+      text: Options
+      link: /reference/options
     - theme: alt
       text: View on GitHub
       link: https://github.com/blue2cat/openapi-http-validator
@@ -27,24 +27,23 @@ sample:
 
 features:
   - icon: <svg viewBox="0 0 24 24"><path d="M8 4Q5.5 4 5.5 6.5v3Q5.5 12 3.5 12q2 0 2 2.5v3Q5.5 20 8 20M16 4q2.5 0 2.5 2.5v3q0 2.5 2 2.5-2 0-2 2.5v3Q18.5 20 16 20M9.5 9h5M9.5 12h5M9.5 15h3"/></svg>
-    title: Stable issue codes
-    details: Each issue in a <code>ValidationError</code> has a stable <code>code</code>, a location and a JSON Pointer. Match on codes, not messages.
-    link: /reference/errors
+    title: Request validation
+    details: Read path, query, header and cookie values in the types your API declares.
+    link: /reference/validation
   - icon: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg>
-    title: Runtime-neutral core
-    details: The core imports no framework and no Node.js module. It runs on Node.js 22.12+, Bun, Deno and Cloudflare Workers.
-    link: /guide/#compatibility
+    title: Framework support
+    details: Add middleware to your app or call the validator directly with plain JavaScript objects.
+    link: /guide/#choose-an-integration
   - icon: <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/></svg>
-    title: ESM and CommonJS
-    details: Both builds ship, and <code>isValidationError</code> accepts errors from either one.
-    link: /reference/errors#checking-for-a-validationerror
+    title: Response validation
+    details: Check the status, headers and body before sending a response.
+    link: /reference/validation#responses
   - icon: <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 9h8M12 9v8"/></svg>
-    title: TypeScript 5.0 and later
-    details: 'The published types compile with TypeScript 5.0, even under <code>moduleResolution: "node"</code>.'
-    link: /guide/#compatibility
+    title: Structured errors
+    details: Identify the field that failed and use its issue code to explain what went wrong.
+    link: /reference/errors
 ---
 
-::: warning Early development
-The core and adapters validate JSON, text and URL-encoded requests and JSON responses.
-See the [current limits](/guide/#current-limits) before using it.
-:::
+```sh
+npm install openapi-http-validator
+```

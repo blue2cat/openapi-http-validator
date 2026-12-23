@@ -1,48 +1,39 @@
 # Errors
 
-A request or response that doesn't match the document is reported as a
-`ValidationError`. The validator returns it in a result with
-`kind: 'invalid'`.
+A `ValidationError` includes an HTTP status and an array of issues.
+For example, when `id` must be an integer, a request to `/pets/abc`
+returns 400 with these issue fields.
 
-When routing fails, the result has no operation. A failure after routing
-includes the matched operation. For a 405, `error.headers.Allow` lists the
-documented methods.
-
-## `ValidationError`
-
-```ts
-import { ValidationError, isValidationError } from 'openapi-http-validator';
+```json
+{ "issues": [{ "in": "path", "path": "/id", "code": "type" }] }
 ```
 
-| Property  | Type                                            | Description                                                        |
-| --------- | ----------------------------------------------- | ------------------------------------------------------------------ |
-| `status`  | `number`                                        | HTTP status to respond with: 4xx for a request, 500 for a response |
-| `issues`  | `readonly ValidationIssue[]`                    | What failed. See [Issues](#issues)                                 |
-| `headers` | `Readonly<Record<string, string>> \| undefined` | Headers the response should carry, such as `Allow` on a 405        |
-| `message` | `string`                                        | Summary of the first issue. The wording may change in any release  |
-| `name`    | `string`                                        | `'ValidationError'`                                                |
+- **Fetch and Hono** return JSON in this shape.
+- **Express** forwards the error to [your error handler](../guide/express.md).
+- **Core** returns `{ kind: 'invalid', error, ... }`. Request results include
+  the operation if routing succeeded.
 
-### Checking for a `ValidationError`
+Use `code`, `in` and `path` in your application. Message wording can change.
 
-`isValidationError(value)` is a type guard. It and `instanceof ValidationError`
-both accept errors from the ESM and CommonJS builds of the same version, so an
-app that loads both copies still recognizes them.
+## ValidationError
 
-```ts
-try {
-  // ...
-} catch (error) {
-  if (isValidationError(error)) {
-    console.log(error.status, error.issues);
-  }
-}
-```
+Use `isValidationError(value)` or `value instanceof ValidationError` to
+recognize errors from either the ESM or CommonJS build. Both are exported
+from `openapi-http-validator`.
+
+| Property  | Type                                            | Description                                                       |
+| --------- | ----------------------------------------------- | ----------------------------------------------------------------- |
+| `status`  | `number`                                        | HTTP status, typically 4xx for a request and 500 for a response   |
+| `issues`  | `readonly ValidationIssue[]`                    | What failed. See [Issues](#issues)                                |
+| `headers` | `Readonly<Record<string, string>> \| undefined` | Headers the response should carry, such as `Allow` on a 405       |
+| `message` | `string`                                        | Summary of the first issue. The wording may change in any release |
+| `name`    | `string`                                        | `'ValidationError'`                                               |
 
 ## Issues
 
 | Field     | Type            | Description                                                                                  |
 | --------- | --------------- | -------------------------------------------------------------------------------------------- |
-| `in`      | `IssueLocation` | Where the problem is: `method`, `path`, `query`, `header`, `cookie`, `body` or `response`    |
+| `in`      | `IssueLocation` | One of `method`, `path`, `query`, `header`, `cookie`, `body` or `response`                   |
 | `path`    | `string`        | JSON Pointer within that part, such as `/items/0/name` or `/limit`. Empty for the whole part |
 | `code`    | `string`        | Stable reason to match on. See [Issue codes](#issue-codes)                                   |
 | `message` | `string`        | Human-readable explanation. The wording may change in any release                            |
@@ -51,14 +42,10 @@ try {
 in the response body, status or media type. Response header issues use `header`
 and a lower-case header name in the pointer.
 
-::: tip
-Match on `code`, `in` and `path`, never on `message`.
-:::
-
 ## Issue codes
 
 When a value fails its schema, `code` is the JSON Schema keyword that failed,
-such as `type` or `required`. Other failures use these codes:
+such as `type` or `required`. Use the following codes for other failures.
 
 | Code                           | Meaning                                                                                  |
 | ------------------------------ | ---------------------------------------------------------------------------------------- |
@@ -80,11 +67,12 @@ such as `type` or `required`. Other failures use these codes:
 | `unexpected_body`              | The method, status or response declaration forbids a body                                |
 | `no_response_schema`           | No declaration matches the response status or the media type cannot be selected          |
 
-## `DocumentError`
+## DocumentError
 
-The package exports `DocumentError` and its `DocumentErrorCode` type for
-startup diagnostics. A document error identifies the source with `url` and
-`pointer`. The combined `location` includes the pointer as a URL fragment.
-For conflicts, `previousLocation` can identify a second declaration.
-Use `code` to distinguish failures such as `invalid_document` and
-`unresolved_reference`.
+A document error stops startup. Check `code` for the reason, such as
+`invalid_document` or `unresolved_reference`. Use `location` to find the
+source URL and JSON Pointer. For conflicting declarations, check
+`previousLocation` for the other definition.
+
+The package exports `DocumentError` and the `DocumentErrorCode` type.
+Invalid validator options raise a `TypeError`.
