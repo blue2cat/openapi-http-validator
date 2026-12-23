@@ -8,23 +8,23 @@ import { DocumentError } from '../../core/documents/errors.ts';
 
 export interface FileSource {
   readonly spec: unknown;
-  readonly baseUrl: string;
+  readonly documentUrl: string;
   readonly readDocument: (url: string) => Promise<unknown>;
 }
 
 /** Resolve relative references from the spec file or, for objects, the working directory. */
 export async function loadFileSource(apiSpec: unknown): Promise<FileSource> {
   if (typeof apiSpec !== 'string') {
-    const baseUrl = pathToFileURL(`.${sep}`).href;
-    return { spec: apiSpec, baseUrl, readDocument: readFileDocument };
+    const documentUrl = pathToFileURL(`.${sep}`).href;
+    return { spec: apiSpec, documentUrl, readDocument: readFileDocument };
   }
 
-  const baseUrl = pathToFileURL(apiSpec).href;
+  const documentUrl = pathToFileURL(apiSpec).href;
   try {
-    const spec = await readFileDocument(baseUrl);
-    return { spec, baseUrl, readDocument: readFileDocument };
+    const spec = await readFileDocument(documentUrl);
+    return { spec, documentUrl, readDocument: readFileDocument };
   } catch (cause) {
-    throw new DocumentError('read_failed', baseUrl, `Couldn't read ${baseUrl}`, { cause });
+    throw new DocumentError('read_failed', documentUrl, `Couldn't read ${documentUrl}`, { cause });
   }
 }
 

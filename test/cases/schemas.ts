@@ -1,6 +1,6 @@
 import type { Case } from './types.ts';
 
-const formats = {
+const customFormats = {
   'three-digits': { type: 'number', validate: (value: number) => /^[0-9]{3}$/.test(String(value)) },
   'three-letters': /^[A-Za-z]{3}$/,
 } as const;
@@ -20,7 +20,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.auth-response-ref',
     from: '478.spec.ts › issue #478 › should return 200',
     spec: 'eov/inline/478.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/auth',
@@ -45,7 +45,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.polymorphic-inheritance',
     from: '511.spec.ts › 511 schema.preprocessor inheritance › should return 201',
     spec: 'eov/inline/511.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/example',
@@ -79,7 +79,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.all-of',
     from: 'all.of.spec.ts › express-openapi-validator › should validate allOf',
     spec: 'eov/resources/all.of.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/all_of', json: { id: 1, name: 'jim' } },
     expect: { status: 200 },
   },
@@ -87,7 +87,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.all-of-missing-id',
     from: 'all.of.spec.ts › express-openapi-validator › should fail validation due to missing required id field',
     spec: 'eov/resources/all.of.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/all_of', json: { name: 1 } },
     expect: {
       status: 400,
@@ -101,7 +101,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.all-of-missing-name',
     from: 'all.of.spec.ts › express-openapi-validator › should fail validation due to missing required name field',
     spec: 'eov/resources/all.of.yaml',
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: { method: 'POST', url: '/v1/all_of', json: { id: 1 } },
     expect: { status: 400, issues: [{ in: 'body', path: '/name', code: 'required' }] },
   },
@@ -385,7 +385,7 @@ export const schemaCases: readonly Case[] = [
     from: 'discriminator.spec.ts › Operation discriminator › /operations › should return 204 for valid ${name} operation',
     spec: 'eov/resources/discriminator.yaml',
     eovDiscriminator: true,
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       method: 'POST',
       url: '/v1/operations',
@@ -411,7 +411,7 @@ export const schemaCases: readonly Case[] = [
     from: 'discriminator.spec.ts › Operation discriminator › /operations › should return 204 for valid ${name} operation',
     spec: 'eov/resources/discriminator.yaml',
     eovDiscriminator: true,
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       method: 'POST',
       url: '/v1/operations',
@@ -440,7 +440,7 @@ export const schemaCases: readonly Case[] = [
     from: 'discriminator.spec.ts › Operation discriminator › /operations › should return 204 for valid ${name} operation',
     spec: 'eov/resources/discriminator.yaml',
     eovDiscriminator: true,
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       method: 'POST',
       url: '/v1/operations',
@@ -466,7 +466,7 @@ export const schemaCases: readonly Case[] = [
     from: 'discriminator.spec.ts › Operation discriminator › /operations › should return 204 for valid ${name} operation',
     spec: 'eov/resources/discriminator.yaml',
     eovDiscriminator: true,
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       method: 'POST',
       url: '/v1/operations',
@@ -495,7 +495,7 @@ export const schemaCases: readonly Case[] = [
     from: 'discriminator.spec.ts › Operation discriminator › /operations › should return 400 for invalid discriminator type',
     spec: 'eov/resources/discriminator.yaml',
     eovDiscriminator: true,
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       method: 'POST',
       url: '/v1/operations',
@@ -538,7 +538,7 @@ export const schemaCases: readonly Case[] = [
     },
     differs: {
       reason:
-        'With allErrors, every failing branch contributes issues. EOV uses the discriminator to skip branches.',
+        'With collectAllIssues, every failing branch contributes issues. EOV uses the discriminator to skip branches.',
       eov: { status: 400, issues: [{ in: 'body', path: '/operations/0', code: 'discriminator' }] },
     },
   },
@@ -547,7 +547,7 @@ export const schemaCases: readonly Case[] = [
     from: 'discriminator.spec.ts › Operation discriminator › /operations › should return 400 for create_screen operation with missing required fields',
     spec: 'eov/resources/discriminator.yaml',
     eovDiscriminator: true,
-    options: { requests: { allErrors: true } },
+    options: { validateRequests: { collectAllIssues: true } },
     request: {
       method: 'POST',
       url: '/v1/operations',
@@ -572,7 +572,7 @@ export const schemaCases: readonly Case[] = [
     },
     differs: {
       reason:
-        'With allErrors, every failing branch contributes issues. EOV uses the discriminator to skip branches.',
+        'With collectAllIssues, every failing branch contributes issues. EOV uses the discriminator to skip branches.',
       eov: {
         status: 400,
         issues: [
@@ -587,7 +587,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.float-negative',
     from: 'formats.spec.ts › path params › should handle float type with negative',
     spec: 'eov/resources/formats.yaml',
-    options: { formats },
+    options: { customFormats },
     request: { method: 'GET', url: '/v1/fees?id=10&amount=-10' },
     expect: { status: 200, validated: { query: { id: 10, amount: -10 } } },
   },
@@ -595,7 +595,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.float-zero',
     from: 'formats.spec.ts › path params › should handle float type with 0 value',
     spec: 'eov/resources/formats.yaml',
-    options: { formats },
+    options: { customFormats },
     request: { method: 'GET', url: '/v1/fees?id=10&amount=0' },
     expect: { status: 200, validated: { query: { id: 10, amount: 0 } } },
   },
@@ -603,7 +603,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.float-positive',
     from: 'formats.spec.ts › path params › should handle float type with positive value',
     spec: 'eov/resources/formats.yaml',
-    options: { formats },
+    options: { customFormats },
     request: { method: 'GET', url: '/v1/fees?id=10&amount=10' },
     expect: { status: 200, validated: { query: { id: 10, amount: 10 } } },
   },
@@ -611,7 +611,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.three-digits',
     from: 'formats.spec.ts › path params › should require the query parameter number_id has 3 digits',
     spec: 'eov/resources/formats.yaml',
-    options: { formats },
+    options: { customFormats },
     request: { method: 'GET', url: '/v1/formats/1?number_id=3342' },
     expect: { status: 400, issues: [{ in: 'query', path: '/number_id', code: 'format' }] },
   },
@@ -619,7 +619,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.three-letters-query',
     from: 'formats.spec.ts › path params › should require the query parameter string_id has 3 letters',
     spec: 'eov/resources/formats.yaml',
-    options: { formats },
+    options: { customFormats },
     request: { method: 'GET', url: '/v1/formats/1?string_id=123' },
     expect: { status: 400, issues: [{ in: 'query', path: '/string_id', code: 'format' }] },
   },
@@ -627,7 +627,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.three-letters-body',
     from: 'formats.spec.ts › path params › should require the query parameter string_id has 3 letters (2)',
     spec: 'eov/resources/formats.yaml',
-    options: { formats },
+    options: { customFormats },
     request: { method: 'POST', url: '/v1/formats/1', json: { string_id: '12' } },
     expect: { status: 400, issues: [{ in: 'body', path: '/string_id', code: 'format' }] },
   },
@@ -635,7 +635,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.three-letters-valid',
     from: 'formats.spec.ts › path params › should return success if the query parameter string_id has 3 letters',
     spec: 'eov/resources/formats.yaml',
-    options: { formats },
+    options: { customFormats },
     request: { method: 'POST', url: '/v1/formats/1', json: { string_id: 'abc' } },
     expect: { status: 200 },
   },
@@ -643,7 +643,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.fast-invalid-month',
     from: 'datetime.validation.spec.ts › datetime.validation › should return 200 if testDateTimeProperty is provided with invalid, but correctly formatted date time and default validation is enabled (past compatibility)',
     spec: 'eov/resources/datetime.validation.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/date-time-validation',
@@ -660,7 +660,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.fast-malformed',
     from: 'datetime.validation.spec.ts › datetime.validation › should return 400 if testDateTimeProperty is provided with incorrectly formatted date time and default validation enabled (past compatibility)',
     spec: 'eov/resources/datetime.validation.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/date-time-validation',
@@ -675,7 +675,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.disabled-malformed',
     from: 'datetime.validation.spec.ts › datetime.validation › should return 200 if testDateTimeProperty is provided with incorrectly formatted date time and format validation disabled',
     spec: 'eov/resources/datetime.validation.yaml',
-    options: { responses: true, validateFormats: false },
+    options: { validateResponses: true, validateFormats: false },
     request: {
       method: 'POST',
       url: '/v1/date-time-validation',
@@ -692,7 +692,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.full-valid',
     from: 'datetime.validation.spec.ts › datetime.validation › should return 200 if testDateTimeProperty is provided with valid date time and full validation enabled',
     spec: 'eov/resources/datetime.validation.yaml',
-    options: { responses: true, validateFormats: 'full' },
+    options: { validateResponses: true, validateFormats: 'full' },
     request: {
       method: 'POST',
       url: '/v1/date-time-validation',
@@ -709,7 +709,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.full-invalid-month',
     from: 'datetime.validation.spec.ts › datetime.validation › should return 400 if testDateTimeProperty is provided with invalid date time and full validation enabled',
     spec: 'eov/resources/datetime.validation.yaml',
-    options: { responses: true, validateFormats: 'full' },
+    options: { validateResponses: true, validateFormats: 'full' },
     request: {
       method: 'POST',
       url: '/v1/date-time-validation',
@@ -724,7 +724,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.unknown-format',
     from: 'unknown.formats.spec.ts › express-openapi-validator › should return 200 for valid request with unknown format',
     spec: 'eov/resources/unknown.formats.yaml',
-    options: { formats: { hypertext: () => true } },
+    options: { customFormats: { hypertext: () => true } },
     request: {
       method: 'POST',
       url: '/v1/persons',
@@ -743,7 +743,7 @@ export const schemaCases: readonly Case[] = [
     id: 'schema.null-response',
     from: 'openapi_3.1/type_null.spec.ts › type null support - OpenAPI 3.1 › should support an API with types set to null',
     spec: 'eov/openapi_3.1/resources/type_null.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'GET', url: '/v1/entity' },
     respond: { body: { property: null } },
     expect: { status: 200, body: { property: null } },

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { loadDocuments } from '../../src/core/documents/load.ts';
 import { compileContext, compileValue } from '../../src/core/schema/context.ts';
 
-const baseUrl = 'https://example.org/api';
-const component = baseUrl + '#/components/schemas/';
+const documentUrl = 'https://example.org/api';
+const component = documentUrl + '#/components/schemas/';
 
 function largeSpec(count: number) {
   const schemas: Record<string, unknown> = {};
@@ -21,7 +21,7 @@ function largeSpec(count: number) {
 async function chain(length: number) {
   const root = { openapi: '3.1.0', components: { schemas: { 0: { $ref: '0' } } } };
   return loadDocuments(root, {
-    baseUrl,
+    documentUrl,
     readDocument: async (url) => {
       const target = new URL(url);
       const index = Number(target.pathname.slice(1));
@@ -40,7 +40,8 @@ async function measure(kind: 'large' | 'chain', size: number) {
   const source = largeSpec(kind === 'large' ? size : 0);
   const before = retainedHeap();
   const start = performance.now();
-  const documents = kind === 'large' ? await loadDocuments(source, { baseUrl }) : await chain(size);
+  const documents =
+    kind === 'large' ? await loadDocuments(source, { documentUrl }) : await chain(size);
   const loaded = performance.now();
   const context = compileContext(documents);
   const count = kind === 'large' ? size : 1;

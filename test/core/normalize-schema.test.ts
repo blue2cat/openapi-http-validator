@@ -4,8 +4,8 @@ import { loadSource } from '../../src/core/documents/source.ts';
 import { compileContext, compileValue } from '../../src/core/schema/context.ts';
 import { deepFreeze } from '../parity/helpers.ts';
 
-const baseUrl = 'https://example.org/api.json';
-const component = baseUrl + '#/components/schemas/';
+const documentUrl = 'https://example.org/api.json';
+const component = documentUrl + '#/components/schemas/';
 
 function spec(schemas: Record<string, unknown>, openapi = '3.0.4') {
   return deepFreeze({
@@ -28,7 +28,7 @@ describe('schema normalization', () => {
       Alias: { $ref: '#/components/schemas/Name', nullable: false, minLength: 3 },
     });
 
-    const documents = await loadSource(source, { baseUrl });
+    const documents = await loadSource(source, { documentUrl });
     const context = compileContext(documents);
 
     for (const name of ['Name', 'Any', 'OptionalChoice', 'Union', 'Alias']) {
@@ -52,7 +52,7 @@ describe('schema normalization', () => {
     });
     const source = spec({ Name: name });
 
-    const documents = await loadSource(source, { baseUrl, validateSpec: false });
+    const documents = await loadSource(source, { documentUrl, validateSpec: false });
 
     expect(documents.schemaEntries[0]?.value).toEqual({ type: ['string', 'null'] });
   });
@@ -63,7 +63,7 @@ describe('schema normalization', () => {
       Names: { type: 'array', items: { type: 'string', nullable: true } },
     });
 
-    const documents = await loadSource(source, { baseUrl, readDocument: async () => legacy });
+    const documents = await loadSource(source, { documentUrl, readDocument: async () => legacy });
     const context = compileContext(documents);
     const validate = compileValue(context, component + 'Names');
 
@@ -80,7 +80,7 @@ describe('schema normalization', () => {
       },
     });
 
-    const documents = await loadSource(source, { baseUrl, readDocument: async () => ranges });
+    const documents = await loadSource(source, { documentUrl, readDocument: async () => ranges });
     const context = compileContext(documents);
     const validate = compileValue(context, component + 'Range');
 
@@ -106,9 +106,9 @@ describe('schema normalization', () => {
       },
     });
 
-    const documents = await loadSource(source, { baseUrl, validateSpec: false });
+    const documents = await loadSource(source, { documentUrl, validateSpec: false });
 
-    expect(documents.byUrl.get(baseUrl)).toBe(source);
+    expect(documents.byUrl.get(documentUrl)).toBe(source);
     expect(documents.schemaEntries[0]?.value).toEqual({
       properties: { nullable: { type: ['number', 'null'], exclusiveMaximum: 0 } },
       default: literal,
@@ -128,7 +128,7 @@ describe('schema normalization', () => {
       '3.1.0',
     );
 
-    const documents = await loadSource(source, { baseUrl });
+    const documents = await loadSource(source, { documentUrl });
     const context = compileContext(documents);
     const range = compileValue(context, component + 'Range');
     const name = compileValue(context, component + 'Name');

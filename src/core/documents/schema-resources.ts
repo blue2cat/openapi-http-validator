@@ -25,7 +25,7 @@ export function walkSchemaEntry(
 interface SchemaScope {
   readonly version: Version;
   readonly base: string;
-  /** A relative `$id` that `base` can't resolve, such as one without `baseUrl`. */
+  /** A relative `$id` that `base` can't resolve, such as one without `documentUrl`. */
   readonly unresolvedId?: string | undefined;
 }
 
@@ -111,7 +111,11 @@ function parseSchemaReference(
   const here = formatLocation(from);
   const problem = `${here}: the $ref '${ref}' is relative to the $id '${unresolvedId}'`;
   if (base === ROOT_URN) {
-    throw new DocumentError('missing_base_url', here, `${problem}, which needs the baseUrl option`);
+    throw new DocumentError(
+      'missing_base_url',
+      here,
+      `${problem}, which needs the documentUrl option`,
+    );
   }
 
   throw new DocumentError(

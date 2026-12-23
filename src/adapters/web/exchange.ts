@@ -12,9 +12,9 @@ import { errorResponse, validateResponse } from './response.ts';
 
 export interface WebOptions extends ValidatorOptions {
   /** Maximum request body size in bytes. Defaults to 1 MiB. */
-  readonly maxBodyBytes?: number;
+  readonly maxRequestBodyBytes?: number;
   /** Maximum bytes buffered per checked response. Defaults to 1 MiB. */
-  readonly maxResponseBytes?: number;
+  readonly maxResponseBodyBytes?: number;
 }
 
 export interface BodyCache {
@@ -32,9 +32,9 @@ interface Call {
 type Run = (request: Request, handler: Handler, call: Call) => Promise<Response>;
 
 export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Promise<Run> {
-  const { maxBodyBytes, maxResponseBytes, ...settings } = options;
-  const limit = resolveLimit(maxBodyBytes);
-  const responseLimit = resolveLimit(maxResponseBytes, 'maxResponseBytes');
+  const { maxRequestBodyBytes, maxResponseBodyBytes, ...settings } = options;
+  const limit = resolveLimit(maxRequestBodyBytes);
+  const responseLimit = resolveLimit(maxResponseBodyBytes, 'maxResponseBodyBytes');
   const exchange = await compileExchange(spec, settings);
 
   return async function run(request, handler, { context, path, cache }) {
@@ -49,7 +49,7 @@ export async function compileWeb(spec: OpenApiDocument, options: WebOptions): Pr
 
     const values = result.kind === 'valid' ? result.values : undefined;
     const response = await handler(values);
-    if (!settings.responses || result.kind === 'skipped') {
+    if (!settings.validateResponses || result.kind === 'skipped') {
       return response;
     }
 

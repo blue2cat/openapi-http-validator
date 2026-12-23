@@ -137,14 +137,14 @@ function prepareOperations(
   options: ValidatorOptions,
   compileFallback?: CompileFallback,
 ) {
-  const { requests, responses } = options;
-  if (requests !== false || responses) {
+  const { validateRequests, validateResponses } = options;
+  if (validateRequests !== false || validateResponses) {
     for (const entry of documents.schemaEntries) {
       checkSchema(entry);
     }
   }
-  const request = requests === false ? undefined : compileRequests(documents, options);
-  const response = responses ? compileResponses(documents, options) : undefined;
+  const request = validateRequests === false ? undefined : compileRequests(documents, options);
+  const response = validateResponses ? compileResponses(documents, options) : undefined;
   return compileOperations(documents, (declarations) => ({
     authenticate: compileSecurity(declarations, options, compileFallback),
     request: request?.(declarations),

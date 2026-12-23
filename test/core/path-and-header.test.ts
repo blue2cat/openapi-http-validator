@@ -26,7 +26,7 @@ const spec = {
   info: { title: 'Simple', version: '1' },
   paths: { '/{tags}/{filter}': { get: { parameters, responses } } },
 };
-const validator = await createValidator(spec, { requests: { allErrors: true } });
+const validator = await createValidator(spec, { validateRequests: { collectAllIssues: true } });
 const request = { method: 'GET', path: '/a%2Cb,c/size=2,a%3Db=x%2Cy' };
 
 it('splits raw path captures and leaves match results as strings', async () => {

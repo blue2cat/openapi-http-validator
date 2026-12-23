@@ -9,7 +9,10 @@ it('checks responses for matched operations when request validation is disabled'
     throw new Error('Missing documented text response case');
   }
 
-  const result = await runCore({ ...example, options: { requests: false, responses: true } });
+  const result = await runCore({
+    ...example,
+    options: { validateRequests: false, validateResponses: true },
+  });
 
   expect(result).toMatchObject({
     status: 500,

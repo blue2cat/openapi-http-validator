@@ -29,7 +29,7 @@ const spec = {
   components: { schemas: { Strings: strings } },
   paths: { '/': { get: { parameters, responses } } },
 };
-const validator = await createValidator(spec, { requests: { allErrors: true } });
+const validator = await createValidator(spec, { validateRequests: { collectAllIssues: true } });
 const request = { method: 'GET', path: '/' };
 
 const tags = { type: 'array', items: { type: 'integer' } };
@@ -61,7 +61,7 @@ it.each([
     ['file:///api/schemas/tags.json', schemas.Tags],
   ]);
   const compiled = await createValidator(source, {
-    baseUrl: 'file:///api/openapi.yaml',
+    documentUrl: 'file:///api/openapi.yaml',
     readDocument: async (url) => external.get(url),
   });
 
@@ -278,8 +278,8 @@ it('rejects a delimited scalar at startup', async () => {
 });
 
 it('keeps unknown fields from supplying an unchecked exploded object', async () => {
-  const requests = { allowUnknownQueryParameters: true };
-  const permissive = await createValidator(spec, { requests });
+  const validateRequests = { allowUnknownQueryParameters: true };
+  const permissive = await createValidator(spec, { validateRequests });
   const result = await permissive.validateRequest({ ...request, query: 'search=raw' });
 
   expect(result).toMatchObject({

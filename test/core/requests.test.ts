@@ -12,7 +12,7 @@ const input = {
   body: 'x',
 };
 
-async function compile(requests: RequestOptions, extensions: object = {}) {
+async function compile(validateRequests: RequestOptions, extensions: object = {}) {
   return createValidator(
     {
       openapi: '3.1.0',
@@ -34,12 +34,12 @@ async function compile(requests: RequestOptions, extensions: object = {}) {
         },
       },
     },
-    { requests },
+    { validateRequests },
   );
 }
 
 it('checks path, query, headers, cookies and body in that order', async () => {
-  const validator = await compile({ allErrors: true });
+  const validator = await compile({ collectAllIssues: true });
   const result = await validator.validateRequest(input);
 
   expect(result).toMatchObject({
@@ -57,7 +57,7 @@ it('checks path, query, headers, cookies and body in that order', async () => {
   });
 });
 
-it('stops at the first invalid location without allErrors', async () => {
+it('stops at the first invalid location without collectAllIssues', async () => {
   const validator = await compile({});
   const valid = {
     path: '/items/1',

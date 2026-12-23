@@ -12,7 +12,7 @@ export const staleBodyHeaders: readonly string[] = Object.freeze([
   'repr-digest',
 ]);
 
-export function resolveLimit(limit = 1048576, name = 'maxBodyBytes'): number {
+export function resolveLimit(limit = 1048576, name = 'maxRequestBodyBytes'): number {
   if (!Number.isSafeInteger(limit) || limit < 0) {
     throw new TypeError(`Invalid ${name}`);
   }

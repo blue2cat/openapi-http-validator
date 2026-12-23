@@ -5,7 +5,7 @@ import type { Documents, DocumentOptions, SourceChecks } from '../../core/docume
 
 export async function loadExpressDocuments(
   spec: unknown,
-  options: Pick<DocumentOptions, 'baseUrl' | 'readDocument'> = {},
+  options: Pick<DocumentOptions, 'documentUrl' | 'readDocument'> = {},
   checks?: SourceChecks,
 ): Promise<Documents> {
   const settings = { ...options, inheritMaps: true, slashlessPointers: true };

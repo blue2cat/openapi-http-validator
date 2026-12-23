@@ -1,13 +1,13 @@
 import { DocumentError } from './errors.ts';
 import { formatLocation, type Located } from './location.ts';
 
-/** Without `baseUrl`, this URN lets references like `#/components/schemas/Pet` resolve locally. */
+/** Without `documentUrl`, this URN lets references like `#/components/schemas/Pet` resolve locally. */
 export const ROOT_URN = 'urn:openapi-http-validator:root';
 
-export function normalizeBaseUrl(baseUrl: string): string {
-  const url = resolveUrl(baseUrl);
+export function normalizeBaseUrl(documentUrl: string): string {
+  const url = resolveUrl(documentUrl);
   if (url === undefined) {
-    throw new DocumentError('invalid_base_url', baseUrl, `baseUrl must be an absolute URL`);
+    throw new DocumentError('invalid_base_url', documentUrl, `documentUrl must be an absolute URL`);
   }
 
   return url;
@@ -22,7 +22,7 @@ export function parseReference(
     throw new DocumentError(
       'missing_base_url',
       formatLocation(from),
-      `${formatLocation(from)}: the relative $ref '${ref}' needs the baseUrl option`,
+      `${formatLocation(from)}: the relative $ref '${ref}' needs the documentUrl option`,
     );
   }
 

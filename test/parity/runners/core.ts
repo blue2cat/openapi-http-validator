@@ -21,7 +21,7 @@ export async function runCore(c: Case): Promise<Outcome | StartupRejection> {
   if (!isDocument(spec)) throw new Error(`${c.spec} is not an OpenAPI document`);
   const options = deepFreeze({
     ...c.options,
-    baseUrl: url.href,
+    documentUrl: url.href,
     readDocument: async (u: string) => deepFreeze(await loadDocument(u)),
   });
   let validator;
@@ -65,7 +65,7 @@ export async function runCore(c: Case): Promise<Outcome | StartupRejection> {
   const validated = result.kind === 'valid' ? result.values : undefined;
   const matched = result.kind !== 'skipped';
   const route = matched ? result.basePath + result.operation.path : undefined;
-  if (matched && c.options?.responses) {
+  if (matched && c.options?.validateResponses) {
     const response = { status, headers, body };
     const checked = validator.validateResponse(result.operation, deepFreeze(response), request);
     if (checked.kind === 'invalid') {

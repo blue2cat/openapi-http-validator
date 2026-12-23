@@ -44,7 +44,7 @@ async function runWebCase(
   if (!isDocument(spec)) {
     throw new Error(`Invalid document: ${testCase.spec}`);
   }
-  const options = { ...testCase.options, baseUrl: url.href, readDocument: loadDocument };
+  const options = { ...testCase.options, documentUrl: url.href, readDocument: loadDocument };
   const wire = toWire(testCase.request);
   const requestUrl = new URL(wire.url, 'https://example.test');
   const request = new Request(requestUrl, {

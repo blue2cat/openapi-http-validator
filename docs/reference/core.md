@@ -19,7 +19,7 @@ import { createValidator } from 'openapi-http-validator';
 
 import spec from './openapi.mjs';
 
-const validator = await createValidator(spec, { responses: true });
+const validator = await createValidator(spec, { validateResponses: true });
 ```
 
 ## validateRequest(request, options?)
@@ -46,7 +46,7 @@ for [security handlers](../guide/authentication.md).
 | ------------- | -------------------------------------------------------------------------- |
 | `valid`       | The matched `operation`, `basePath` and validated `values`                 |
 | `invalid`     | A [validation error](./errors.md) and the `operation` if routing succeeded |
-| `unchecked`   | The matched `operation` and `basePath` when `requests: false`              |
+| `unchecked`   | The matched `operation` and `basePath` when `validateRequests: false`      |
 | `skipped`     | A `reason` of `unmanaged`, `ignored` or `undocumented`                     |
 
 `values` contains `path`, `query`, `headers`, `cookies` and `body`. The
@@ -55,7 +55,7 @@ stays unchanged.
 
 ## validateResponse(operation, response)
 
-Enable `responses` at startup. Use an operation returned by the same
+Enable `validateResponses` at startup. Use an operation returned by the same
 validator and pass the response before serialization.
 
 ```js

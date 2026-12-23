@@ -33,7 +33,7 @@ If your document declares an integer path parameter, `GET /pets/42` gives
 the handler the number `42`. For `GET /pets/abc`, the middleware forwards a
 400 validation error to your Express error handler.
 
-Request validation is on by default. Set `responses: true` to check replies.
+Request validation is on by default. Set `validateResponses: true` to check replies.
 **Security checks only verify that credentials are present by default.**
 Supply [authentication handlers](https://openapi-http-validator.github.io/guide/authentication) to verify them.
 

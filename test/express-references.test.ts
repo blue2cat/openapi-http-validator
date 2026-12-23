@@ -6,7 +6,7 @@ import { middleware } from '../src/express.ts';
 import { createValidator } from '../src/index.ts';
 import { deepFreeze, fixtureUrl } from './parity/helpers.ts';
 
-const baseUrl = 'https://example.org/api.yaml';
+const documentUrl = 'https://example.org/api.yaml';
 
 it('validates a request against the inherited NewPet schema in the EOV file', async () => {
   const url = fixtureUrl('eov/resources/openapi.yaml');
@@ -63,7 +63,7 @@ it.each(['3.0.3', '3.1.0'])(
     const readDocument = vi.fn<(url: string) => Promise<unknown>>(async () => ({
       Limit: { name: 'limit', in: 'query', schema: { type: 'integer' } },
     }));
-    const validator = await middleware({ apiSpec, baseUrl, readDocument }).ready;
+    const validator = await middleware({ apiSpec, documentUrl, readDocument }).ready;
     expect(readDocument.mock.calls).toEqual([['https://example.org/parameters.yaml']]);
 
     const result = await validator.validateRequest({
@@ -87,7 +87,7 @@ it('rejects invalid local entries before reading an inherited map', async () => 
   const apiSpec = { ...spec, components: { parameters } };
   const readDocument = vi.fn<(url: string) => Promise<unknown>>();
 
-  const { ready } = middleware({ apiSpec, baseUrl, readDocument });
+  const { ready } = middleware({ apiSpec, documentUrl, readDocument });
 
   await expect(ready).rejects.toMatchObject({
     code: 'invalid_document',
@@ -101,7 +101,7 @@ it('checks inherited parameter definitions at their original location', async ()
   const invalid = { name: 42, in: 'query', schema: { type: 'integer' } };
   const readDocument = async () => ({ Limit: invalid });
 
-  const { ready } = middleware({ apiSpec, baseUrl, readDocument });
+  const { ready } = middleware({ apiSpec, documentUrl, readDocument });
 
   await expect(ready).rejects.toMatchObject({
     code: 'invalid_document',
@@ -115,7 +115,7 @@ it('checks component names after expanding a map', async () => {
   const limit = { name: 'limit', in: 'query', schema: { type: 'integer' } };
   const readDocument = async () => ({ Limit: limit, 'invalid name': limit });
 
-  const { ready } = middleware({ apiSpec, baseUrl, readDocument });
+  const { ready } = middleware({ apiSpec, documentUrl, readDocument });
 
   await expect(ready).rejects.toMatchObject({
     code: 'invalid_document',
@@ -147,7 +147,7 @@ it('keeps local overrides and resolves inherited references relative to their so
     'https://example.org/shared/limit.yaml': limit,
   };
   const readDocument = async (url: string) => files[url];
-  const validator = await middleware({ apiSpec, baseUrl, readDocument }).ready;
+  const validator = await middleware({ apiSpec, documentUrl, readDocument }).ready;
 
   const result = await validator.validateRequest({
     method: 'GET',

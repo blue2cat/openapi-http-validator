@@ -13,7 +13,7 @@ import { createMiddleware } from 'openapi-http-validator/fetch';
 
 import spec from './openapi.mjs';
 
-const validate = await createMiddleware(spec, { responses: true });
+const validate = await createMiddleware(spec, { validateResponses: true });
 
 export function handle(request) {
   return validate(request, (values) => {
@@ -42,7 +42,7 @@ An already consumed or locked body produces a 400 `body_consumed` error.
 ## Responses and errors
 
 Invalid requests return a JSON response with an [`issues` array](../reference/errors.md).
-With `responses: true`, invalid replies become 500 responses without the
+With `validateResponses: true`, invalid replies become 500 responses without the
 rejected headers or body.
 
 Response validation buffers JSON and text before sending them. The default

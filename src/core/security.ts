@@ -31,11 +31,12 @@ export function compileSecurity(
   options: ValidatorOptions,
   compileFallback?: CompileFallback,
 ): Authenticate | undefined {
-  if (options.security === false || !security.length) {
+  if (options.validateSecurity === false || !security.length) {
     return undefined;
   }
 
-  const handlers = typeof options.security === 'object' ? options.security.handlers : undefined;
+  const handlers =
+    typeof options.validateSecurity === 'object' ? options.validateSecurity.handlers : undefined;
   // An empty Security Requirement Object makes security optional.
   const optional = security.some((group) => !group.length);
   const alternatives: Check[][] = [];

@@ -22,7 +22,7 @@ import type {
 import { compileExchange, type Exchange } from './core/validator.ts';
 
 export interface ExpressOptions extends ValidatorOptions {
-  readonly responses?:
+  readonly validateResponses?:
     | boolean
     | (ResponseOptions & {
         /** Observe a validation failure and allow the original response through. */
@@ -34,7 +34,7 @@ export interface ExpressOptions extends ValidatorOptions {
     operation: Operation,
   ) => Handler | undefined | Promise<Handler | undefined>;
   readonly writeBack?: boolean;
-  readonly maxBodyBytes?: number;
+  readonly maxRequestBodyBytes?: number;
 }
 
 type OnError = (error: ValidationError, body: unknown, request: Request) => void;
@@ -67,7 +67,7 @@ export interface Middleware {
 
 /** Starts compilation immediately. Await ready before listening to surface startup errors. */
 export function middleware(options: ExpressOptions): Middleware {
-  const { apiSpec, writeBack = false, maxBodyBytes, resolveHandler, ...rest } = options;
+  const { apiSpec, writeBack = false, maxRequestBodyBytes, resolveHandler, ...rest } = options;
   if (typeof writeBack !== 'boolean') {
     throw new TypeError('Invalid writeBack');
   }
@@ -80,13 +80,17 @@ export function middleware(options: ExpressOptions): Middleware {
   // would let a request skip validation and still reach a documented handler.
   const followsExpressCase = options.caseSensitivePaths === undefined;
   const settings = followsExpressCase ? { ...rest, caseSensitivePaths: false } : rest;
-  const limit = resolveLimit(maxBodyBytes);
-  const { responses } = settings;
-  const onError = resolveOnError(responses);
+  const limit = resolveLimit(maxRequestBodyBytes);
+  const { validateResponses } = settings;
+  const onError = resolveOnError(validateResponses);
   // The core rejects options it doesn't know, and onError is Express-only.
-  if (responses && typeof responses === 'object' && 'onError' in responses) {
-    const { onError: _onError, ...core } = responses;
-    settings.responses = core;
+  if (
+    validateResponses &&
+    typeof validateResponses === 'object' &&
+    'onError' in validateResponses
+  ) {
+    const { onError: _onError, ...core } = validateResponses;
+    settings.validateResponses = core;
   }
 
   const handlers = new Map<Operation, Handler>();
@@ -134,7 +138,7 @@ export function middleware(options: ExpressOptions): Middleware {
       }
     }
 
-    if (settings.responses) {
+    if (settings.validateResponses) {
       const { operation } = result;
       interceptResponse(response, {
         head: operation.method === 'HEAD',
@@ -242,9 +246,13 @@ function writeValuesBack(request: Request, values: RequestValues): void {
   });
 }
 
-function resolveOnError(responses: ExpressOptions['responses']): OnError | undefined {
+function resolveOnError(
+  validateResponses: ExpressOptions['validateResponses'],
+): OnError | undefined {
   const onError =
-    typeof responses === 'object' && responses !== null ? responses.onError : undefined;
+    typeof validateResponses === 'object' && validateResponses !== null
+      ? validateResponses.onError
+      : undefined;
   if (onError === undefined) {
     return undefined;
   }
@@ -254,7 +262,7 @@ function resolveOnError(responses: ExpressOptions['responses']): OnError | undef
     typeof onError === 'function' &&
     Object.prototype.toString.call(onError) === '[object Function]';
   if (!isSynchronous) {
-    throw new TypeError('Expected a synchronous responses.onError callback');
+    throw new TypeError('Expected a synchronous validateResponses.onError callback');
   }
 
   return onError;
@@ -269,7 +277,7 @@ async function start(
     return compileExchange(apiSpec, settings, adapter);
   }
 
-  const { spec, baseUrl, readDocument } = await loadFileSource(apiSpec);
+  const { spec, documentUrl, readDocument } = await loadFileSource(apiSpec);
   if (
     !spec ||
     typeof spec !== 'object' ||
@@ -281,7 +289,7 @@ async function start(
 
   return compileExchange(
     { ...spec, openapi: spec.openapi },
-    { baseUrl, readDocument, ...settings },
+    { documentUrl, readDocument, ...settings },
     adapter,
   );
 }

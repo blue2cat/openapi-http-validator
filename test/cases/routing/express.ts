@@ -5,7 +5,7 @@ const urlFrom = (useRequestUrl: boolean, title: string): string =>
 const child = 'eov/inline/user-request-url.router.child.yaml';
 const gateway: ExpressSetup['gateway'] = {
   spec: 'eov/inline/user-request-url.router.gateway.yaml',
-  options: { responses: true },
+  options: { validateResponses: true },
   urlPrefix: '/internal',
 };
 const pet = {
@@ -19,7 +19,7 @@ export const expressRoutingCases: readonly Case[] = [
     id: 'routing/express-nested-routers-validate-responses',
     from: 'nested.routes.spec.ts › express-openapi-validator › should fail, because response does not satisfy schema',
     spec: 'eov/resources/nested.routes.yaml',
-    options: { requests: true, responses: true },
+    options: { validateRequests: true, validateResponses: true },
     request: { method: 'GET', url: '/v1/api-path/pets?qparam=test' },
     respond: { body: [{ name: 'test', tag: 'tag' }] },
     expect: { status: 500, issues: [{ in: 'response', path: '/0/id', code: 'required' }] },
@@ -39,7 +39,7 @@ export const expressRoutingCases: readonly Case[] = [
     id: 'routing/express-gateway-validates-original-url',
     from: urlFrom(true, 'should apply parent app schema to requests'),
     spec: child,
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'GET', url: '/api/pets/1' },
     expect: { status: 400, issues: [{ in: 'path', path: '/petId', code: 'minLength' }] },
     runners: expressRunners,
@@ -49,7 +49,7 @@ export const expressRoutingCases: readonly Case[] = [
     id: 'routing/express-use-request-url-validates-rewritten-url',
     from: urlFrom(true, 'should apply child router schema to requests'),
     spec: child,
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'GET', url: '/api/pets/not-uuid' },
     expect: { status: 400, issues: [{ in: 'path', path: '/petId', code: 'format' }] },
     runners: expressRunners,
@@ -59,7 +59,7 @@ export const expressRoutingCases: readonly Case[] = [
     id: 'routing/express-use-request-url-passes-valid-request',
     from: urlFrom(true, 'should return a reponse if request is valid'),
     spec: child,
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'GET', url: `/api/pets/${pet.id}` },
     respond: { body: pet },
     expect: { status: 200, route: '/internal/api/pets/{petId}', body: pet },
@@ -70,7 +70,7 @@ export const expressRoutingCases: readonly Case[] = [
     id: 'routing/express-original-url-misses-rewritten-path',
     from: urlFrom(false, 'should throw not found'),
     spec: child,
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'GET', url: '/api/pets/valid-pet-id' },
     expect: { status: 404, issues: [{ in: 'path', path: '', code: 'not_found' }] },
     runners: expressRunners,

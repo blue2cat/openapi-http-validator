@@ -76,7 +76,7 @@ describe.each([4, 5])('Express %i resolved handlers', (version) => {
     async (reason) => {
       const check = middleware({
         apiSpec,
-        responses: true,
+        validateResponses: true,
         /* oxlint-disable-next-line typescript/prefer-promise-reject-errors -- Exercise non-Error rejections from application handlers. */
         resolveHandler: () => () => Promise.reject(reason),
       });
@@ -90,7 +90,7 @@ describe.each([4, 5])('Express %i resolved handlers', (version) => {
   it('keeps response checks active when the handler calls next(null)', async () => {
     const check = middleware({
       apiSpec,
-      responses: true,
+      validateResponses: true,
       resolveHandler: () => (_req, _res, next) => next(null),
     });
 
@@ -102,7 +102,7 @@ describe.each([4, 5])('Express %i resolved handlers', (version) => {
   it('forwards handler rejections without validating the error response', async () => {
     const check = middleware({
       apiSpec,
-      responses: true,
+      validateResponses: true,
       resolveHandler: () => Promise.resolve(() => Promise.reject(new Error('failed'))),
     });
 

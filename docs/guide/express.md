@@ -16,7 +16,7 @@ import { middleware } from 'openapi-http-validator/express';
 import spec from './openapi.mjs';
 
 const app = express();
-const validate = middleware({ apiSpec: spec, responses: true });
+const validate = middleware({ apiSpec: spec, validateResponses: true });
 await validate.ready;
 
 app.use(validate);
@@ -88,7 +88,7 @@ Calling `next()` to continue routing keeps response validation active.
 
 ## Responses
 
-With `responses: true`, set the status and declared headers before calling
+With `validateResponses: true`, set the status and declared headers before calling
 `res.json()`, `res.send()` or `res.end()`. Use `res.json(value)` for JSON,
 `res.type('text').send(value)` for plain text and `res.end()` for an empty
 response. Streaming writes and flushed headers bypass response validation.
@@ -98,7 +98,7 @@ suppress the body. You can share a handler that calls `res.json(value)` with GET
 
 An invalid reply goes to the error handler with status 500. To log failures
 while still sending the **original, invalid response**, provide a synchronous
-`responses.onError(error, body, request)` callback. Throw the error from the
+`validateResponses.onError(error, body, request)` callback. Throw the error from the
 callback to block the reply.
 
 ## Migrating from express-openapi-validator

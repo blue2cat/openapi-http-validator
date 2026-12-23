@@ -37,7 +37,7 @@ export function compileRequests(
   documents: Source,
   options: ValidatorOptions,
 ): (declarations: OperationDeclarations) => ValidateRequest {
-  const settings = typeof options.requests === 'object' ? options.requests : {};
+  const settings = typeof options.validateRequests === 'object' ? options.validateRequests : {};
   const policies = resolveSchemaPolicies(documents, options, 'request');
   const { allErrors } = policies;
   const compileParameterValue = createParameterCompiler(documents, policies);

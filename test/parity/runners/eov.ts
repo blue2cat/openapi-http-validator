@@ -88,11 +88,11 @@ function toEovOptions(
 ): Omit<EovOptions, 'apiSpec'> {
   const {
     validateSpec,
-    formats,
+    customFormats: formats,
     validateFormats,
-    requests,
-    responses,
-    security,
+    validateRequests: requests,
+    validateResponses: responses,
+    validateSecurity: security,
     serDes,
     ignorePaths,
     ignoreUndocumented,
@@ -154,10 +154,14 @@ function toEovRequestOptions(
   options: RequestOptions,
   discriminator?: boolean,
 ): NonNullable<EovOptions['validateRequests']> {
-  const { coerceBody, ...rest } = options;
+  const { coerceBody, collectAllIssues, removeAdditionalProperties, ...rest } = options;
   return {
     ...rest,
     ...(discriminator !== undefined && { discriminator }),
+    ...(collectAllIssues !== undefined && { allErrors: collectAllIssues }),
+    ...(removeAdditionalProperties !== undefined && {
+      removeAdditional: removeAdditionalProperties,
+    }),
     ...(coerceBody !== undefined && { coerceTypes: coerceBody }),
   };
 }
@@ -165,9 +169,13 @@ function toEovRequestOptions(
 function toEovResponseOptions(
   options: ResponseOptions,
 ): NonNullable<EovOptions['validateResponses']> {
-  const { coerceBody, ...rest } = options;
+  const { coerceBody, collectAllIssues, removeAdditionalProperties, ...rest } = options;
   return {
     ...rest,
+    ...(collectAllIssues !== undefined && { allErrors: collectAllIssues }),
+    ...(removeAdditionalProperties !== undefined && {
+      removeAdditional: removeAdditionalProperties,
+    }),
     ...(coerceBody !== undefined && { coerceTypes: coerceBody }),
   };
 }

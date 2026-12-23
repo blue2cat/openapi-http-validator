@@ -12,7 +12,7 @@ async function compile(responses: object, options: ResponseOptions = {}, method 
       info: { title: 'Responses', version: '1' },
       paths: { '/': { [method]: { responses } } },
     },
-    { responses: options, requests: false },
+    { validateResponses: options, validateRequests: false },
   );
   const match = validator.match(method, '/');
   if (match.kind !== 'matched') {
@@ -142,7 +142,7 @@ it('validates serialized headers independently of body coercion and returns thei
   };
   const validate = await compile(
     { 200: { description: 'OK', headers, content: json } },
-    { allErrors: true },
+    { collectAllIssues: true },
   );
   const values = Object.freeze({ 'X-IDS': Object.freeze(['1,2', '3']), 'X-Info': '4' });
 

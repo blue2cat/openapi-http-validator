@@ -77,7 +77,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-read-only',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should remove read only properties in requests thanks to removeAdditional',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products',
@@ -96,7 +96,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-allow-response',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should allow read only properties in responses',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: { method: 'GET', url: '/v1/products' },
     expect: {
       status: 200,
@@ -110,7 +110,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-inline',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should remove read only inlined properties in requests thanks to removeAdditional',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/inlined',
@@ -129,7 +129,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-nested',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should remove read only properties in requests (nested and deep nested schema $refs) thanks to removeAdditional',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/nested',
@@ -166,7 +166,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-required-ref',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should pass validation if required read only properties to be missing from request ($ref)',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: { method: 'POST', url: '/v1/user?include_id=true', json: { username: 'test' } },
     expect: {
       status: 200,
@@ -179,7 +179,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-required-inline',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should pass validation if required read only properties to be missing from request (inlined)',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/user_inlined?include_id=true',
@@ -196,7 +196,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-charset',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should pass validation if required read only properties to be missing from request (with charset)',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: {
       headers: { 'content-type': 'application/json; charset=utf-8' },
       method: 'POST',
@@ -214,7 +214,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-required-response',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should fail validation if required read only properties is missing from the response',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: { method: 'POST', url: '/v1/user', json: { username: 'test' } },
     expect: {
       status: 500,
@@ -227,7 +227,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-all-of',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should require readonly required property in response',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/readonly_required_allof?include_id=true',
@@ -244,7 +244,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-missing-all-of',
     from: 'read.only.removeadditional.spec.ts › express-openapi-validator › should return 500 if readonly required property is missing from response',
     spec: 'eov/resources/read.only.yaml',
-    options: { requests: { removeAdditional: true }, responses: true },
+    options: { validateRequests: { removeAdditionalProperties: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/readonly_required_allof?include_id=false',
@@ -261,7 +261,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-read-only',
     from: 'read.only.spec.ts › express-openapi-validator › should not allow read only properties in requests',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products',
@@ -276,7 +276,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.allow-response',
     from: 'read.only.spec.ts › express-openapi-validator › should allow read only properties in responses',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'GET', url: '/v1/products' },
     expect: {
       status: 200,
@@ -290,7 +290,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-inline',
     from: 'read.only.spec.ts › express-openapi-validator › should not allow read only inlined properties in requests',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/inlined',
@@ -305,7 +305,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-nested',
     from: 'read.only.spec.ts › express-openapi-validator › should not allow read only properties in requests (nested schema $refs)',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/nested',
@@ -332,7 +332,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-deep',
     from: 'read.only.spec.ts › express-openapi-validator › should not allow read only properties in requests (deep nested schema $refs)',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/nested',
@@ -353,7 +353,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.required-ref',
     from: 'read.only.spec.ts › express-openapi-validator › should pass validation if required read only properties to be missing from request ($ref)',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'POST', url: '/v1/user?include_id=true', json: { username: 'test' } },
     expect: {
       status: 200,
@@ -366,7 +366,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.required-inline',
     from: 'read.only.spec.ts › express-openapi-validator › should pass validation if required read only properties to be missing from request (inlined)',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/user_inlined?include_id=true',
@@ -383,7 +383,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.charset',
     from: 'read.only.spec.ts › express-openapi-validator › should pass validation if required read only properties to be missing from request (with charset)',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       headers: { 'content-type': 'application/json; charset=utf-8' },
       method: 'POST',
@@ -401,7 +401,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.required-response',
     from: 'read.only.spec.ts › express-openapi-validator › should fail validation if required read only properties is missing from the response',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: { method: 'POST', url: '/v1/user', json: { username: 'test' } },
     expect: {
       status: 500,
@@ -414,7 +414,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.all-of',
     from: 'read.only.spec.ts › express-openapi-validator › should require readonly required property in response',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/readonly_required_allof?include_id=true',
@@ -431,7 +431,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.missing-all-of',
     from: 'read.only.spec.ts › express-openapi-validator › should return 500 if readonly required property is missing from response',
     spec: 'eov/resources/read.only.yaml',
-    options: { responses: true },
+    options: { validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/readonly_required_allof?include_id=false',
@@ -448,7 +448,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-write-only',
     from: 'write.only.removeadditional.spec.ts › express-openapi-validator › should remove write only inlined properties in responses thanks to removeAdditional',
     spec: 'eov/resources/write.only.yaml',
-    options: { responses: { removeAdditional: true } },
+    options: { validateResponses: { removeAdditionalProperties: true } },
     request: {
       method: 'POST',
       url: '/v1/products/inlined',
@@ -465,7 +465,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-clean-response',
     from: 'write.only.removeadditional.spec.ts › express-openapi-validator › should return 200 if no write-only properties are in the responses',
     spec: 'eov/resources/write.only.yaml',
-    options: { responses: { removeAdditional: true } },
+    options: { validateResponses: { removeAdditionalProperties: true } },
     request: {
       method: 'POST',
       url: '/v1/products/inlined?exclude_write_only=true',
@@ -485,7 +485,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.strip-nested-write-only',
     from: 'write.only.removeadditional.spec.ts › express-openapi-validator › should remove write only properties in responses (nested schema $refs) thanks to removeAdditional',
     spec: 'eov/resources/write.only.yaml',
-    options: { responses: { removeAdditional: true } },
+    options: { validateResponses: { removeAdditionalProperties: true } },
     request: {
       method: 'POST',
       url: '/v1/products/nested',
@@ -529,7 +529,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-inline-request',
     from: 'write.only.spec.ts › express-openapi-validator › should not allow ready only inlined properties in requests',
     spec: 'eov/resources/write.only.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/inlined',
@@ -550,7 +550,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-write-only',
     from: 'write.only.spec.ts › express-openapi-validator › should not allow write only inlined properties in responses',
     spec: 'eov/resources/write.only.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/inlined',
@@ -567,7 +567,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.clean-response',
     from: 'write.only.spec.ts › express-openapi-validator › should return 200 if no write-only properties are in the responses',
     spec: 'eov/resources/write.only.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/inlined?exclude_write_only=true',
@@ -587,7 +587,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.clean-nested-response',
     from: 'write.only.spec.ts › express-openapi-validator › should return 200 if no write-only properties are in the responses (2)',
     spec: 'eov/resources/write.only.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/nested?exclude_write_only=true',
@@ -631,7 +631,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-nested-write-only',
     from: 'write.only.spec.ts › express-openapi-validator › should not allow write only properties in responses (nested schema $refs)',
     spec: 'eov/resources/write.only.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/nested',
@@ -666,7 +666,7 @@ export const accessCases: readonly Case[] = [
     id: 'access.reject-deep-request',
     from: 'write.only.spec.ts › express-openapi-validator › should not allow read only properties in requests (deep nested schema $refs)',
     spec: 'eov/resources/write.only.yaml',
-    options: { requests: { allErrors: true }, responses: true },
+    options: { validateRequests: { collectAllIssues: true }, validateResponses: true },
     request: {
       method: 'POST',
       url: '/v1/products/nested?exclude_write_only=true',

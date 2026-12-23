@@ -47,11 +47,15 @@ const spec: OpenApiDocument = {
 const apiKey: SecurityHandler = ({ request, scopes }) =>
   request.headers?.['x-api-key'] === 'secret' && scopes.length === 0;
 const options: ValidatorOptions = {
-  requests: { coerceBody: 'array', removeAdditional: 'failing', allErrors: false },
-  responses: true,
-  security: { handlers: { apiKey } },
+  validateRequests: {
+    coerceBody: 'array',
+    removeAdditionalProperties: 'failing',
+    collectAllIssues: false,
+  },
+  validateResponses: true,
+  validateSecurity: { handlers: { apiKey } },
   ignorePaths: /^\/health$/,
-  formats: { even: { type: 'number', validate: (n) => n % 2 === 0 } },
+  customFormats: { even: { type: 'number', validate: (n) => n % 2 === 0 } },
   validateFormats: 'full',
 };
 

@@ -35,10 +35,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 › should control GOOD id format and get a response in expected format',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: { method: 'GET', url: '/v1/users/5fdefd13a6640bb5fb5fa925' },
     expect: {
@@ -69,10 +69,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 › should POST also works with deserialize on request then serialize en response',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -123,10 +123,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 › should POST throw error on invalid schema Date',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -149,10 +149,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 › should POST throw error on invalid schema Date (2)',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -175,10 +175,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 serialize response components only › should control GOOD id format and get a response in expected format',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: { method: 'GET', url: '/v1/users/5fdefd13a6640bb5fb5fa925' },
     expect: {
@@ -209,10 +209,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 serialize response components only › should POST also works with deserialize on request then serialize en response',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -259,10 +259,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 serialize response components only › should POST throw error on invalid schema Date',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -294,10 +294,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 serialize response components only › should POST throw error on invalid schema Date (2)',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -329,10 +329,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 serialize response components only › should throw error 500 on invalid object type instead of Date expected',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'GET',
@@ -362,10 +362,10 @@ export const serializationCases: readonly Case[] = [
     from: '699.spec.ts › 699 serialize response components only › should throw error 500 on invalid object type instead of Date expected (2)',
     spec: 'eov/resources/699.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'GET',
@@ -394,7 +394,7 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.additional-properties',
     from: '821.spec.ts › issue #821 - serialization inside addiotionalProperties › serializa both outer and inner date in addiotionalProperties',
     spec: 'eov/resources/699.yaml',
-    options: { requests: true, responses: true },
+    options: { validateRequests: true, validateResponses: true },
     request: { method: 'GET', url: '/test' },
     expect: {
       status: 200,
@@ -413,10 +413,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes › should control BAD id format and throw an error',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: { method: 'GET', url: '/v1/users/1234' },
     expect: { status: 400, issues: [{ in: 'path', path: '/id', code: 'pattern' }] },
@@ -434,10 +434,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes › should control GOOD id format and get a response in expected format',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'GET',
@@ -473,10 +473,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes › should POST also works with deserialize on request then serialize en response',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -523,10 +523,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes › should POST throw error on invalid schema ObjectId',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -545,10 +545,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes › should POST throw error on invalid schema Date',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -566,10 +566,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes › should enforce anyOf validations',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: codecs,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -595,10 +595,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes serialize response components only › should control BAD id format and throw an error',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: { method: 'GET', url: '/v1/users/1234' },
     expect: { status: 400, issues: [{ in: 'path', path: '/id', code: 'pattern' }] },
@@ -616,10 +616,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes serialize response components only › should control GOOD id format and get a response in expected format',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: { method: 'GET', url: '/v1/users/5fdefd13a6640bb5fb5fa925' },
     expect: {
@@ -646,10 +646,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes serialize response components only › should POST also works with deserialize on request then serialize en response',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -684,10 +684,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes serialize response components only › should POST throw error on invalid schema ObjectId',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -708,10 +708,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes serialize response components only › should POST throw error on invalid schema Date',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -736,10 +736,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes serialize response components only › should throw error 500 on invalid object type instead of Date expected',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'GET',
@@ -767,10 +767,10 @@ export const serializationCases: readonly Case[] = [
     from: 'serdes.spec.ts › serdes serialize response components only › should enforce anyOf validations',
     spec: 'eov/resources/serdes.yaml',
     options: {
-      requests: { coerceBody: true },
-      responses: { coerceBody: true },
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
       serDes: serializers,
-      formats: { 'string-list': () => true },
+      customFormats: { 'string-list': () => true },
     },
     request: {
       method: 'POST',
@@ -803,7 +803,11 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.list-invalid-path-id',
     from: 'serdes.spec.ts › serdes with array type string-list › should control BAD id format and throw an error',
     spec: 'eov/resources/serdes.yaml',
-    options: { requests: { coerceBody: true }, responses: { coerceBody: true }, serDes: lists },
+    options: {
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
+      serDes: lists,
+    },
     request: { method: 'GET', url: '/v1/users/1234' },
     expect: { status: 400, issues: [{ in: 'path', path: '/id', code: 'pattern' }] },
     respond: {
@@ -819,7 +823,11 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.list-get',
     from: 'serdes.spec.ts › serdes with array type string-list › should control GOOD id format and get a response in expected format',
     spec: 'eov/resources/serdes.yaml',
-    options: { requests: { coerceBody: true }, responses: { coerceBody: true }, serDes: lists },
+    options: {
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
+      serDes: lists,
+    },
     request: { method: 'GET', url: '/v1/users/5fdefd13a6640bb5fb5fa925' },
     expect: {
       status: 200,
@@ -846,7 +854,11 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.list-post',
     from: 'serdes.spec.ts › serdes with array type string-list › should POST also works with deserialize on request then serialize en response',
     spec: 'eov/resources/serdes.yaml',
-    options: { requests: { coerceBody: true }, responses: { coerceBody: true }, serDes: lists },
+    options: {
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
+      serDes: lists,
+    },
     request: {
       method: 'POST',
       url: '/v1/users',
@@ -891,7 +903,11 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.list-invalid-id',
     from: 'serdes.spec.ts › serdes with array type string-list › should POST throw error on invalid schema ObjectId',
     spec: 'eov/resources/serdes.yaml',
-    options: { requests: { coerceBody: true }, responses: { coerceBody: true }, serDes: lists },
+    options: {
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
+      serDes: lists,
+    },
     request: {
       method: 'POST',
       url: '/v1/users',
@@ -908,7 +924,11 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.list-invalid-date',
     from: 'serdes.spec.ts › serdes with array type string-list › should POST throw error on invalid schema Date',
     spec: 'eov/resources/serdes.yaml',
-    options: { requests: { coerceBody: true }, responses: { coerceBody: true }, serDes: lists },
+    options: {
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
+      serDes: lists,
+    },
     request: {
       method: 'POST',
       url: '/v1/users',
@@ -925,7 +945,11 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.list-non-string',
     from: 'serdes.spec.ts › serdes with array type string-list › should POST throw error for deserialize on request of non-string format',
     spec: 'eov/resources/serdes.yaml',
-    options: { requests: { coerceBody: true }, responses: { coerceBody: true }, serDes: lists },
+    options: {
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
+      serDes: lists,
+    },
     request: {
       method: 'POST',
       url: '/v1/users',
@@ -942,7 +966,11 @@ export const serializationCases: readonly Case[] = [
     id: 'serialization.list-any-of',
     from: 'serdes.spec.ts › serdes with array type string-list › should enforce anyOf validations',
     spec: 'eov/resources/serdes.yaml',
-    options: { requests: { coerceBody: true }, responses: { coerceBody: true }, serDes: lists },
+    options: {
+      validateRequests: { coerceBody: true },
+      validateResponses: { coerceBody: true },
+      serDes: lists,
+    },
     request: {
       method: 'POST',
       url: '/v1/users',

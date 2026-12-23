@@ -14,7 +14,7 @@ export type SchemaPolicy = Pick<
   'coerceTypes' | 'useDefaults' | 'removeAdditional' | 'allErrors' | 'validateFormats'
 > & {
   mode?: 'fast' | 'full';
-  formats?: ValidatorOptions['formats'];
+  formats?: ValidatorOptions['customFormats'];
   access?: { forbidden: 'readOnly' | 'writeOnly'; schemas: SchemaIndex };
 };
 
@@ -127,7 +127,7 @@ function createRedirectResolver(
 function registerFormats(
   context: Ajv2020,
   mode: 'fast' | 'full',
-  formats: ValidatorOptions['formats'],
+  formats: ValidatorOptions['customFormats'],
 ): void {
   addFormats(context, { mode });
   for (const [name, check] of Object.entries(formats ?? {})) {

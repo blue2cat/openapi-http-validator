@@ -119,7 +119,7 @@ function send(req: express.Request | express4.Request, res: express.Response | e
   res.json(req.body);
 }
 
-const validate = middleware({ apiSpec, maxBodyBytes: formData.length, writeBack: true });
+const validate = middleware({ apiSpec, maxRequestBodyBytes: formData.length, writeBack: true });
 const app4 = express4();
 app4.use(validate);
 app4.post('/', send);
@@ -163,7 +163,7 @@ it('rejects a drained Express stream without a parsed value', async () => {
   expect(result.body).toMatchObject([{ in: 'body', path: '', code: 'body_consumed' }]);
 });
 
-const fetchBody = await createFetch(apiSpec, { maxBodyBytes: 3 });
+const fetchBody = await createFetch(apiSpec, { maxRequestBodyBytes: 3 });
 it.each([
   ['application/octet-stream', 'abcd', 415, 'header', '/content-type', 'unsupported_media_type'],
   ['text/plain;charset=latin1', 'abcd', 415, 'header', '/content-type', 'unsupported_media_type'],
@@ -228,7 +228,7 @@ it('counts cached Hono bytes before decoding them', async () => {
     await context.req.arrayBuffer();
     await next();
   });
-  app.use(await createHono(apiSpec, { maxBodyBytes: 1 }));
+  app.use(await createHono(apiSpec, { maxRequestBodyBytes: 1 }));
   app.post('/', (context) => context.text('ok'));
 
   const headers = { 'content-type': 'text/plain' };
@@ -252,7 +252,7 @@ it('reports schema constraints in issue params', async () => {
     },
   };
   const source = document({ 'application/json': { schema } });
-  const check = await createValidator(source, { requests: { allErrors: true } });
+  const check = await createValidator(source, { validateRequests: { collectAllIssues: true } });
   const headers = { 'content-type': 'application/json' };
   const body = { client: 'other', count: 0, email: 'invalid' };
 
@@ -273,7 +273,7 @@ it('reports schema constraints in issue params', async () => {
 it('shares repeated enum details only within one validation result', async () => {
   const schema = { type: 'array', items: { enum: ['red', 'blue'] } };
   const source = document({ 'application/json': { schema } });
-  const check = await createValidator(source, { requests: { allErrors: true } });
+  const check = await createValidator(source, { validateRequests: { collectAllIssues: true } });
   const headers = { 'content-type': 'application/json' };
   const requestInput = { ...input, headers, body: ['green', 'yellow'] };
 
