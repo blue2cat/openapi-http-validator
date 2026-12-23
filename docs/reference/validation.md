@@ -11,6 +11,10 @@ The validator converts parameters to their declared types. For example,
 `?limit=2` gives you the number `2` when `limit` is an integer.
 Undeclared query parameters fail with `unknown_parameter` by default.
 
+An omitted query parameter takes its schema's `default`, even when the
+parameter is required. The default must pass the schema too. Path, header
+and cookie parameters don't take defaults.
+
 | Location | Supported styles                                        | Example                                 |
 | -------- | ------------------------------------------------------- | --------------------------------------- |
 | Path     | `simple`, `label`, `matrix`                             | `/pets/42`, `/pets/.42`, `/pets/;id=42` |
