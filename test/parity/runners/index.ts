@@ -4,13 +4,19 @@ import express4 from 'express4';
 import type { Case, RunnerName } from '../../cases/types.ts';
 import type { Runner } from '../helpers.ts';
 import { runCore } from './core.ts';
-import { eovRunner } from './eov.ts';
+import { createEovAdapter } from './eov.ts';
+import { expressRunner } from './express-app.ts';
+import { createExpressAdapter } from './express.ts';
+
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Express 4's types differ only in route matchers the runners don't use
+const legacyExpress = express4 as unknown as typeof express5;
 
 export const runners: Readonly<Record<RunnerName, Runner>> = {
   core: runCore,
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Express 4's types differ from 5's only in route matchers, which the runner doesn't use
-  'eov-express4': eovRunner(express4 as unknown as typeof express5),
-  'eov-express5': eovRunner(express5),
+  express4: expressRunner(legacyExpress, createExpressAdapter),
+  express5: expressRunner(express5, createExpressAdapter),
+  'eov-express4': expressRunner(legacyExpress, createEovAdapter),
+  'eov-express5': expressRunner(express5, createEovAdapter),
 };
 
 export function isEovRunner(name: RunnerName): boolean {

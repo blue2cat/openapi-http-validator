@@ -10,7 +10,8 @@ export interface SerDes {
   readonly deserialize?: (value: string) => unknown;
 }
 
-export const runnerNames = ['core', 'eov-express4', 'eov-express5'] as const;
+export const expressRunners = ['express4', 'express5', 'eov-express4', 'eov-express5'] as const;
+export const runnerNames = ['core', ...expressRunners] as const;
 export type RunnerName = (typeof runnerNames)[number];
 
 /** One behavior, run on EOV, the core and every adapter. */

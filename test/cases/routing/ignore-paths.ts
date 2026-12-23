@@ -1,9 +1,8 @@
 import type { ValidatorOptions } from '../../../src/index.ts';
-import type { Case } from '../types.ts';
+import { expressRunners, type Case } from '../types.ts';
 
 const spec = 'eov/resources/ignore.paths.yaml';
 const accept = { accept: 'application/json' };
-const expressRunners = ['eov-express4', 'eov-express5'] as const;
 
 const variants: readonly { name: string; describe: string; options: ValidatorOptions }[] = [
   { name: 'regexp', describe: 'ignorePaths as RegExp', options: { ignorePaths: /.*\/hippies$/ } },
