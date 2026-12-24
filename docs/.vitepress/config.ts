@@ -20,6 +20,13 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }],
     ['meta', { name: 'theme-color', content: '#0f766e' }],
+    [
+      'meta',
+      {
+        name: 'google-site-verification',
+        content: 'FoEZK7Ps8-VPR6sK2s3xXWHWyZwI3sYW8DvRm6ns8hc',
+      },
+    ],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'openapi-http-validator' }],
     ['meta', { property: 'og:locale', content: 'en_US' }],
