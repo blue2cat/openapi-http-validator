@@ -95,7 +95,7 @@ it('uses the actual media type even when Accept disagrees and rejects ambiguous 
     headers: { 'content-type': 'Text/Plain; charset=UTF-8' },
   });
   expect(validate(response, 'text/plain')).toMatchObject(failure('no_response_schema'));
-  for (const type of ['text/html', 'text/plain;', '', ['text/plain', 'text/plain']]) {
+  for (const type of ['text/html', 'text/plain; charset', '', ['text/plain', 'text/plain']]) {
     expect(validate({ ...response, headers: { 'content-type': type } })).toMatchObject(
       failure('no_response_schema'),
     );

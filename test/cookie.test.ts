@@ -62,6 +62,17 @@ it('preserves repeated cookie fields and encoded commas through Fetch', async ()
   expect(await response.json()).toEqual({ id: 1, tags: ['a+b', 'b c'], list: ['x,y', 'z'] });
 });
 
+// RFC 6265 section 4.1.1 puts the quotes inside cookie-value. The `cookie` package
+// and Hono's `getCookie()` strip them.
+it('keeps the double quotes around a cookie value', async () => {
+  const run = await createMiddleware(spec);
+  const cookie = 'id=1; tags="red"; other="blue"';
+  const input = new Request('https://example.org/', { headers: { cookie } });
+  const response = await run(input, (values) => Response.json(values?.cookies));
+
+  expect(await response.json()).toEqual({ id: 1, tags: ['"red"'], other: '"blue"' });
+});
+
 it.each([
   [{ ID: '1' }, '/id', 'required'],
   [{ id: 'bad' }, '/id', 'type'],
