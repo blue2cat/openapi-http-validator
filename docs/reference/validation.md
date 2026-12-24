@@ -41,7 +41,7 @@ JSON values keep their JSON types. Invalid JSON produces `malformed_json`.
 
 Send one Content-Type header matching the document whenever a body is
 present. Missing or unmatched media types produce 415. A missing required
-body produces 400. An empty stream counts as absent. JSON `null` is a value.
+body produces 400. An empty stream counts as absent and needs no Content-Type. JSON `null` is a value.
 
 If a GET, HEAD or DELETE operation declares no `requestBody`, the validator
 ignores any body and leaves the validated `body` undefined. Other methods

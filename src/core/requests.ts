@@ -6,7 +6,7 @@ import { compileParameterChecks } from './parameters/compile-checks.ts';
 import { createParameterCompiler } from './parameters/compile.ts';
 import { type PathOrHeaderCheck, validateParameters } from './parameters/path-and-header.ts';
 import { compileCookies, compileQuery } from './parameters/query-and-cookie.ts';
-import { compileRequestBody, type RequestBody } from './request-body.ts';
+import { type BodyReader, compileRequestBody, type RequestBody } from './request-body.ts';
 import { createCompiler } from './schema/compiler.ts';
 import { resolveSchemaPolicies } from './schema/policy.ts';
 import { collectApiKeyNames } from './security.ts';
@@ -17,7 +17,6 @@ import type {
   RequestOptions,
   RequestResult,
   RequestValues,
-  ValidateRequestOptions,
   ValidatorOptions,
 } from './types.ts';
 
@@ -25,7 +24,7 @@ type ValidateRequest = (
   request: HttpRequest,
   captures: PathCaptures,
   basePath: string,
-  readBody: ValidateRequestOptions['readBody'],
+  reader: BodyReader,
 ) => Promise<RequestResult>;
 
 interface PathCaptures {
@@ -86,9 +85,9 @@ function compileRequest(checks: RequestChecks): ValidateRequest {
     return { kind: 'invalid', operation, error };
   }
 
-  return async function validateRequest(request, captures, basePath, readBody) {
+  return async function validateRequest(request, captures, basePath, reader) {
     const headers = normalizeHeaders(request);
-    const input = await body.read(request.body, headers['content-type'], readBody);
+    const input = await body.read(request.body, headers['content-type'], reader);
     if (!input.ok) {
       return invalid(input.error);
     }

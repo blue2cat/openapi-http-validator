@@ -45,6 +45,9 @@ Invalid requests return a JSON response with an [`issues` array](../reference/er
 With `validateResponses: true`, invalid replies become 500 responses without the
 rejected headers or body.
 
+For HEAD requests, the adapter checks the status and headers. It leaves any
+body unchecked for the server to drop.
+
 Response validation buffers JSON and text before sending them. The default
 [limit](../reference/options.md#adapter-options) is 1 MiB per request and
 1 MiB per checked response. Use a separate handler for streaming and apply

@@ -4,6 +4,11 @@ import type { OperationDeclarations } from './operations.ts';
 import type { CompileSchema, SchemaCheck } from './schema/compiler.ts';
 import type { HeaderValues, ValidateRequestOptions } from './types.ts';
 
+export interface BodyReader extends Pick<ValidateRequestOptions, 'readBody'> {
+  /** Resolves false when the stream behind `readBody` is empty. Assumed true when omitted. */
+  readonly hasBody?: () => Promise<boolean>;
+}
+
 type BodyInput =
   | {
       readonly ok: true;
@@ -14,11 +19,7 @@ type BodyInput =
 
 export interface RequestBody {
   /** Checks the media type before reading, so an unsupported body is never read. */
-  read(
-    parsed: unknown,
-    contentType: HeaderValues[string],
-    readBody: ValidateRequestOptions['readBody'],
-  ): Promise<BodyInput>;
+  read(parsed: unknown, contentType: HeaderValues[string], reader: BodyReader): Promise<BodyInput>;
 }
 
 // RFC 9110 gives content in these requests no defined meaning, and some clients
@@ -44,8 +45,9 @@ export function compileRequestBody(
   const required = declaration?.required === true;
 
   return {
-    async read(parsed, contentType, readBody) {
+    async read(parsed, contentType, reader) {
       const media = matchMedia(contentType);
+      const readBody = media ? reader.readBody : await resolveUnmatchedReader(reader);
       const hasBody = readBody !== undefined || parsed !== undefined;
       const needsMedia = hasBody || (isDeclared && contentType !== undefined);
       if (needsMedia && !media) {
@@ -65,6 +67,20 @@ export function compileRequestBody(
       return { ok: true, validate: (issues) => validateBody(input, check, issues) };
     },
   };
+}
+
+// Node servers supply a stream even when the client sent no body. An empty
+// stream counts as absent, so it needs no media type.
+async function resolveUnmatchedReader({
+  readBody,
+  hasBody,
+}: BodyReader): Promise<BodyReader['readBody']> {
+  if (!readBody || !hasBody) {
+    return readBody;
+  }
+
+  const isPresent = await hasBody();
+  return isPresent ? readBody : undefined;
 }
 
 function unsupportedMediaError(): ValidationError {

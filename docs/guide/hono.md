@@ -38,8 +38,20 @@ Read the validated copy from `c.get('openapi')`. It is `undefined` when
 validation is skipped or request checks are disabled. For JSON requests,
 `c.req.json()` reads the original data from Hono's cache.
 
+A validator that skips a request leaves `openapi` unchanged, so you can register
+one middleware per document when their server base paths differ.
+
 The adapter matches `c.req.path` so validation follows Hono's routing.
 It shares the [Fetch response behavior and body limits](./fetch.md#responses-and-errors).
+
+## Response headers
+
+Headers set by middleware registered before the validator, such as CORS headers
+or a request ID, stay on validation errors. Headers set by the rejected handler
+are dropped.
+
+Hono answers HEAD requests with the GET handler. Declare `head` in your document
+to allow them.
 
 ## TypeScript
 
