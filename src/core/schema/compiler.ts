@@ -1,7 +1,13 @@
 import type { ValidateFunction } from 'ajv/dist/2020.js';
 
 import { DocumentError } from '../documents/errors.ts';
-import { formatLocation, isRecord, type Located } from '../documents/location.ts';
+import {
+  formatLocation,
+  isList,
+  isRecord,
+  isReference,
+  type Located,
+} from '../documents/location.ts';
 import { childSchemas } from '../documents/traversal.ts';
 import type { Documents, SchemaEntry } from '../documents/types.ts';
 import type { ValidationIssue } from '../errors.ts';
@@ -48,16 +54,17 @@ export function createCompiler(documents: Documents, policy: SchemaPolicy): Comp
 
   return function compileSchema(schema) {
     const reference = formatLocation(schema);
-    const existing = checks.get(reference);
-    if (existing) {
-      return existing;
-    }
-
     try {
+      const key = schemaKey(schema, documents, reference);
+      const existing = checks.get(key);
+      if (existing) {
+        return existing;
+      }
+
       context ??= compileContext(documents, policy);
       const validate = compileValue(context, reference);
       const check = createCheck(validate);
-      checks.set(reference, check);
+      checks.set(key, check);
       return check;
     } catch (cause) {
       throw new DocumentError('schema_compilation_failed', reference, 'Cannot compile schema', {
@@ -65,6 +72,66 @@ export function createCompiler(documents: Documents, policy: SchemaPolicy): Comp
       });
     }
   };
+}
+
+function schemaKey(schema: SchemaEntry, documents: Documents, reference: string): string {
+  const { value } = schema;
+  if (!isRecord(value)) {
+    return reference;
+  }
+
+  // JSON Schema resolves relative references against the enclosing resource.
+  // OpenAPI 3.1 siblings can add constraints of their own.
+  if (isReference(value) && Object.keys(value).length === 1) {
+    const target = documents.schemaTargets.get(reference);
+    if (target) {
+      return JSON.stringify([schema.url, value.$ref, formatLocation(target)]);
+    }
+
+    return reference;
+  }
+
+  // Nested schemas can introduce their own reference scope. Keep their
+  // location keys and preserve declaration order for flat schemas.
+  for (const [keyword, constraint] of Object.entries(value)) {
+    if (keyword.startsWith('$')) {
+      return reference;
+    }
+
+    if (keyword === 'enum' && isScalarEnum(constraint)) {
+      continue;
+    }
+
+    if (!isScalar(constraint)) {
+      return reference;
+    }
+  }
+
+  return JSON.stringify(value);
+}
+
+// JSON.stringify converts holes to null and can invoke a caller's toJSON.
+function isScalarEnum(value: unknown): boolean {
+  if (!isList(value) || 'toJSON' in value) {
+    return false;
+  }
+
+  for (let index = 0; index < value.length; index++) {
+    const item = Object.getOwnPropertyDescriptor(value, index);
+    if (!isScalar(item?.value)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function isScalar(value: unknown): boolean {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && !Object.is(value, -0);
+  }
+
+  return value === null || typeof value === 'boolean' || typeof value === 'string';
 }
 
 function createCheck(validate: ValidateFunction): SchemaCheck {

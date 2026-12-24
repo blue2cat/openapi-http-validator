@@ -29,6 +29,8 @@ export function compileContext(documents: Documents, policy: SchemaPolicy = {}):
 
   const { resources, redirects } = collectResources(copies);
   const context = new Ajv2020({
+    // Ajv's code optimization pass adds substantial startup time per validator.
+    code: { optimize: false },
     strict: false,
     // loadSource has checked each schema. Ajv's own check would need every
     // `$schema` URI registered, including the OpenAPI dialect.
