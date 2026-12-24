@@ -4,19 +4,29 @@ import type { PreparedResponse } from '../../core/responses.ts';
 import type { HeaderValues, ResponseResult } from '../../core/types.ts';
 import { isIdentityEncoding, isUtf8, readBytes, staleBodyHeaders } from '../shared/body.ts';
 
-export function errorResponse(error: ValidationError): Response {
+/** `baseHeaders` come from middleware outside the validator, so a rejection keeps them. */
+export function errorResponse(error: ValidationError, baseHeaders?: Headers): Response {
+  const headers = new Headers(baseHeaders);
+  for (const name of [...staleBodyHeaders, 'content-encoding', 'content-type']) {
+    headers.delete(name);
+  }
+
+  for (const [name, value] of Object.entries(error.headers ?? {})) {
+    headers.set(name, value);
+  }
+
   const issues = error.issues.map(({ in: location, path, code }) => ({ in: location, path, code }));
-  return Response.json({ issues }, { status: error.status, headers: { ...error.headers } });
+  return Response.json({ issues }, { status: error.status, headers });
 }
 
 export async function validateResponse(
   prepared: PreparedResponse,
   response: Response,
   limit: number,
-): Promise<Response> {
+): Promise<Response | ValidationError> {
   if (prepared.kind === 'invalid') {
     cancelBody(response);
-    return errorResponse(prepared.error);
+    return prepared.error;
   }
 
   if (prepared.kind === 'valid') {
@@ -27,30 +37,30 @@ export async function validateResponse(
   const failure = checkEncoding(response, prepared, json);
   if (failure) {
     cancelBody(response);
-    return errorResponse(failure);
+    return failure;
   }
 
   const bytes = await readResponse(response, limit);
   if (bytes instanceof ValidationError) {
-    return errorResponse(bytes);
+    return bytes;
   }
 
   const body = parseBody(bytes, json);
   if (body instanceof ValidationError) {
-    return errorResponse(body);
+    return body;
   }
 
   try {
     const result = prepared.validateBody(body);
     if (result.kind === 'invalid') {
-      return errorResponse(result.error);
+      return result.error;
     }
 
     return rebuildResponse(response, result, { bytes, body, json });
   } catch (error) {
     // Deep JSON can exhaust the stack during cloning, validation or serialization.
     if (json && error instanceof RangeError) {
-      return errorResponse(responseError('body_read_failed'));
+      return responseError('body_read_failed');
     }
 
     throw error;

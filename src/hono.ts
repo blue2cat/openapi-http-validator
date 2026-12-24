@@ -6,9 +6,14 @@ export type Variables = { openapi: RequestValues | undefined };
 interface Context {
   req: { raw: Request; path: string; bodyCache: BodyCache };
   res: Response;
+  finalized: boolean;
+  body(data: null): Response;
   set(key: 'openapi', values: RequestValues | undefined): void;
 }
-export type HonoMiddleware = (context: Context, next: () => Promise<void>) => Promise<Response>;
+export type HonoMiddleware = (
+  context: Context,
+  next: () => Promise<void>,
+) => Promise<Response | undefined>;
 
 /** Expose validated values through c.get('openapi') and preserve cached body reads. */
 export async function createMiddleware(
@@ -20,41 +25,36 @@ export async function createMiddleware(
     let downstream: Response | undefined;
     const { raw, path: routedPath, bodyCache } = context.req;
     const path = encodePath(routedPath);
+    // Reading context.res here would create a response and change how Hono
+    // merges the handler's headers. A new response carries the same headers.
+    const { headers } = context.body(null);
+    // The Response from @hono/node-server shares its headers with the context.
+    const baseHeaders = new Headers(headers);
     const response = await run(
       raw,
       async (values) => {
-        context.set('openapi', values);
+        // A validator that skips this request must keep another validator's values.
+        if (values) {
+          context.set('openapi', values);
+        }
+
         await next();
-        downstream = context.res;
+        // Hono reports a handler that returned nothing. Reading context.res
+        // would create an empty 200 response and hide that error.
+        downstream = context.finalized ? context.res : undefined;
         return downstream;
       },
-      { context, path, cache: bodyCache },
+      { context, path, cache: bodyCache, baseHeaders },
     );
     if (response === downstream) {
       return response;
     }
 
+    // Hono merges the previous response's headers unless it is cleared first.
+    Object.assign(context, { res: undefined });
     Object.assign(context, { res: response });
-    // Hono merges downstream headers, which may have changed during the read.
-    if (downstream && context.res !== response) {
-      restoreHeaders(context.res.headers, downstream, response);
-    }
-
-    return context.res;
+    return response;
   };
-}
-
-// Put back the validated response's values for headers Hono copied from downstream.
-function restoreHeaders(merged: Headers, downstream: Response, response: Response): void {
-  for (const name of downstream.headers.keys()) {
-    merged.delete(name);
-  }
-
-  for (const [name, value] of response.headers) {
-    if (downstream.headers.has(name)) {
-      merged.append(name, value);
-    }
-  }
 }
 
 // Hono routes on a decoded path that keeps %25 and escaped delimiters, so

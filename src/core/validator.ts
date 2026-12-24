@@ -2,6 +2,7 @@ import type { loadDocuments } from './documents/load.ts';
 import { loadSource, type Source } from './documents/source.ts';
 import { compileOperations } from './operations.ts';
 import { validateOptions } from './options.ts';
+import type { BodyReader } from './request-body.ts';
 import { compileRequests } from './requests.ts';
 import { compileResponses, type PreparedResponse } from './responses.ts';
 import { createRoutingError } from './routing/errors.ts';
@@ -9,9 +10,12 @@ import { compileRouter } from './routing/router.ts';
 import { checkSchema } from './schema/compiler.ts';
 import { compileSecurity, type CompileFallback } from './security.ts';
 import type {
+  HttpRequest,
   HttpResponse,
   Operation,
   OpenApiDocument,
+  RequestResult,
+  ValidateRequestOptions,
   Validator,
   ValidatorOptions,
 } from './types.ts';
@@ -38,9 +42,12 @@ export async function compileValidator(
   return validator;
 }
 
+type ExchangeRequestOptions = ValidateRequestOptions & BodyReader;
+
 export interface Exchange {
   readonly operations: readonly Operation[];
   validator: Validator;
+  validateRequest(request: HttpRequest, call?: ExchangeRequestOptions): Promise<RequestResult>;
   prepareResponse(
     operation: Operation,
     response: Pick<HttpResponse, 'status' | 'headers'>,
@@ -82,6 +89,31 @@ export async function compileExchange(
     return prepared.response(response, hasBody);
   };
 
+  const validateRequest: Exchange['validateRequest'] = async (request, call) => {
+    const { method, path } = request;
+    const result = matchOperation(method, path);
+    if (result.kind === 'skipped') {
+      return result;
+    }
+
+    if (result.kind !== 'matched') {
+      return { kind: 'invalid', operation: undefined, error: createRoutingError(result) };
+    }
+
+    const { compiled, basePath } = result;
+    const { operation, prepared } = compiled;
+    const error = await prepared.authenticate?.(request, call?.context);
+    if (error) {
+      return { kind: 'invalid', operation, error };
+    }
+
+    if (!prepared.request) {
+      return { kind: 'unchecked', operation, basePath };
+    }
+
+    return prepared.request(request, result, basePath, call ?? {});
+  };
+
   const validator: Validator = {
     match(method, path) {
       const result = matchOperation(method, path);
@@ -97,30 +129,7 @@ export async function compileExchange(
       return { kind: 'matched', operation: compiled.operation, basePath, pathParams };
     },
 
-    async validateRequest(request, call) {
-      const { method, path } = request;
-      const result = matchOperation(method, path);
-      if (result.kind === 'skipped') {
-        return result;
-      }
-
-      if (result.kind !== 'matched') {
-        return { kind: 'invalid', operation: undefined, error: createRoutingError(result) };
-      }
-
-      const { compiled, basePath } = result;
-      const { operation, prepared } = compiled;
-      const error = await prepared.authenticate?.(request, call?.context);
-      if (error) {
-        return { kind: 'invalid', operation, error };
-      }
-
-      if (!prepared.request) {
-        return { kind: 'unchecked', operation, basePath };
-      }
-
-      return prepared.request(request, result, basePath, call?.readBody);
-    },
+    validateRequest,
 
     validateResponse(operation, response) {
       const { body } = response;
@@ -129,7 +138,7 @@ export async function compileExchange(
     },
   };
   const handles = operations.entries.map(({ operation }) => operation);
-  return { validator, prepareResponse, operations: handles };
+  return { validator, validateRequest, prepareResponse, operations: handles };
 }
 
 function prepareOperations(
