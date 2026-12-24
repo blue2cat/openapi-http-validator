@@ -97,6 +97,10 @@ dead links.
 Give each page a `title` and `description` in its frontmatter. Search
 engines and link previews show them. The sidebar and heading are separate.
 
+The build also publishes each sidebar page as Markdown, such as
+`/guide/express.md`, and lists them in `/llms.txt` for AI agents. The list
+uses the sidebar's order and each page's `title` and `description`.
+
 Set `DOCS_URL` to the public site URL when building for deployment, such as
 `DOCS_URL=https://docs.example.com pnpm docs:build`. It adds canonical links,
 the share image, `sitemap.xml` and `robots.txt`, and sets the base path when

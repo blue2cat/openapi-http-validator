@@ -4,17 +4,51 @@ import { join } from 'node:path';
 import { defineConfig, type HeadConfig } from 'vitepress';
 
 import pkg from '../../package.json' with { type: 'json' };
+import { writeMarkdownSite } from './markdown-pages.ts';
 
 const repository = 'https://github.com/blue2cat/openapi-http-validator';
 const siteUrl = parseSiteUrl(process.env['DOCS_URL']);
 const base = siteUrl?.pathname ?? '/';
+const title = 'openapi-http-validator';
+const description =
+  'Validate HTTP requests and responses against OpenAPI 3.0 and 3.1 in Express, Hono and Fetch applications.';
+
+const sidebar = [
+  {
+    text: 'Getting started',
+    collapsed: false,
+    items: [
+      { text: 'Quick start', link: '/guide/' },
+      { text: 'Express', link: '/guide/express' },
+      { text: 'Fetch', link: '/guide/fetch' },
+      { text: 'Hono', link: '/guide/hono' },
+    ],
+  },
+  {
+    text: 'Guides',
+    collapsed: true,
+    items: [
+      { text: 'Authentication', link: '/guide/authentication' },
+      { text: 'Migrate from EOV', link: '/guide/migrate-from-eov' },
+    ],
+  },
+  {
+    text: 'API reference',
+    collapsed: true,
+    items: [
+      { text: 'Options', link: '/reference/options' },
+      { text: 'Core API', link: '/reference/core' },
+      { text: 'Requests and responses', link: '/reference/validation' },
+      { text: 'Errors', link: '/reference/errors' },
+    ],
+  },
+];
 
 export default defineConfig({
   lang: 'en-US',
   base,
-  title: 'openapi-http-validator',
-  description:
-    'Validate HTTP requests and responses against OpenAPI 3.0 and 3.1 in Express, Hono and Fetch applications.',
+  title,
+  description,
   cleanUrls: true,
   lastUpdated: true,
   head: [
@@ -32,14 +66,15 @@ export default defineConfig({
     ['meta', { property: 'og:locale', content: 'en_US' }],
   ],
   ...(siteUrl === undefined ? {} : { sitemap: { hostname: siteUrl.href } }),
-  transformHead({ title, description, pageData }) {
+  transformHead({ title: pageTitle, description: pageDescription, pageData }) {
     if (pageData.isNotFound) {
       return [['meta', { name: 'robots', content: 'noindex' }]];
     }
 
     const tags: HeadConfig[] = [
-      ['meta', { property: 'og:title', content: title }],
-      ['meta', { property: 'og:description', content: description }],
+      ...markdownLinkTags(pageData.relativePath),
+      ['meta', { property: 'og:title', content: pageTitle }],
+      ['meta', { property: 'og:description', content: pageDescription }],
     ];
     if (siteUrl === undefined) {
       return tags;
@@ -47,7 +82,16 @@ export default defineConfig({
 
     return [...tags, ...absoluteUrlTags(siteUrl, pageData.relativePath)];
   },
-  async buildEnd({ outDir }) {
+  async buildEnd({ srcDir, outDir }) {
+    await writeMarkdownSite({
+      title,
+      description,
+      sections: sidebar,
+      siteRoot: siteUrl?.href ?? base,
+      srcDir,
+      outDir,
+    });
+
     if (siteUrl === undefined) {
       return;
     }
@@ -71,36 +115,7 @@ export default defineConfig({
         ],
       },
     ],
-    sidebar: [
-      {
-        text: 'Getting started',
-        collapsed: false,
-        items: [
-          { text: 'Quick start', link: '/guide/' },
-          { text: 'Express', link: '/guide/express' },
-          { text: 'Fetch', link: '/guide/fetch' },
-          { text: 'Hono', link: '/guide/hono' },
-        ],
-      },
-      {
-        text: 'Guides',
-        collapsed: true,
-        items: [
-          { text: 'Authentication', link: '/guide/authentication' },
-          { text: 'Migrate from EOV', link: '/guide/migrate-from-eov' },
-        ],
-      },
-      {
-        text: 'API reference',
-        collapsed: true,
-        items: [
-          { text: 'Options', link: '/reference/options' },
-          { text: 'Core API', link: '/reference/core' },
-          { text: 'Requests and responses', link: '/reference/validation' },
-          { text: 'Errors', link: '/reference/errors' },
-        ],
-      },
-    ],
+    sidebar,
     outline: { level: [2, 3], label: 'On this page' },
     editLink: {
       pattern: `${repository}/edit/main/docs/:path`,
@@ -131,6 +146,16 @@ function parseSiteUrl(value: string | undefined): URL | undefined {
   }
 
   return new URL(value.endsWith('/') ? value : `${value}/`);
+}
+
+/** Points agents at the page's Markdown copy. The landing page has none. */
+function markdownLinkTags(relativePath: string): HeadConfig[] {
+  if (relativePath === 'index.md') {
+    return [];
+  }
+
+  const href = `${base}${relativePath}`;
+  return [['link', { rel: 'alternate', type: 'text/markdown', href }]];
 }
 
 /** Builds the tags that crawlers only accept with absolute URLs. */
