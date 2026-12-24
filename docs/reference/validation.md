@@ -89,6 +89,8 @@ parameters take priority, then document order. For a response without
 Content-Type, the core can infer the type only when the document declares
 a single concrete media type.
 
+Empty parameters, such as the trailing `;` in `application/json;`, are ignored.
+
 ## Schema rules
 
 - Requests fill missing object properties with declared defaults. A default

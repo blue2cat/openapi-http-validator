@@ -202,6 +202,49 @@ describe('createValidator', () => {
     expect(charsetResult.kind).toBe('valid');
   });
 
+  // RFC 9110 section 5.6.6 allows empty parameters: *( OWS ";" OWS [ parameter ] ).
+  it.for([
+    'application/json;',
+    'application/json ; ',
+    'application/json; version=1;',
+    'application/json;; ;version=1',
+  ])('ignores empty parameters in Content-Type %j', async (type) => {
+    const validator = await createValidator(withContent({ 'application/json': {} }));
+    const headers = { 'Content-Type': type };
+
+    const result = await validator.validateRequest({ ...request, headers });
+
+    expect(result.kind).toBe('valid');
+  });
+
+  it('matches a declared parameter after an empty one', async () => {
+    const content = { 'application/json': {}, 'application/json; version=2': { schema: false } };
+    const validator = await createValidator(withContent(content));
+    const headers = { 'Content-Type': 'application/json;; version=2;' };
+
+    const result = await validator.validateRequest({ ...request, headers });
+
+    expect(result).toMatchObject({ kind: 'invalid', error: { status: 400 } });
+  });
+
+  it.for([
+    'application/json; version',
+    'application/json; version=',
+    'application/json;; version=1 version=2',
+    'application/json;; version=1;; version=1',
+    'application/json;, text/plain',
+  ])('rejects malformed parameters in Content-Type %j', async (type) => {
+    const validator = await createValidator(withContent({ 'application/json': {} }));
+    const headers = { 'Content-Type': type };
+
+    const result = await validator.validateRequest({ ...request, headers });
+
+    expect(result).toMatchObject({
+      kind: 'invalid',
+      error: { status: 415, issues: [{ code: 'unsupported_media_type' }] },
+    });
+  });
+
   it.for<Record<string, unknown>>([
     { 'application/json; version': {} },
     { 'application/json; version=1; VERSION=2': {} },

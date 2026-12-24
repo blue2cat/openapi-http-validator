@@ -141,10 +141,9 @@ const quotedPair = /\\[^\r\n]/.source;
 const quotedString = `"(?:${quotedText}|${quotedPair})*"`;
 
 const mediaTypePattern = new RegExp(`^${token}/${token}`, 'i');
-const parameterPattern = new RegExp(
-  `^${separator}(?<name>${token})=${optionalWhitespace}(?<value>${token}|${quotedString})`,
-  'i',
-);
+const parameter = `(?<name>${token})=${optionalWhitespace}(?<value>${token}|${quotedString})`;
+// RFC 9110 section 5.6.6 allows a separator without a parameter, such as a trailing `;`.
+const parameterPattern = new RegExp(`^${separator}(?:${parameter})?`, 'i');
 
 function parseMediaType(value: string | undefined): MediaType | undefined {
   if (typeof value !== 'string') {
@@ -162,8 +161,13 @@ function parseMediaType(value: string | undefined): MediaType | undefined {
   let remaining = input.slice(type.length);
   while (remaining.length > 0) {
     const match = parameterPattern.exec(remaining);
-    if (match?.groups?.name === undefined || match.groups.value === undefined) {
+    if (!match) {
       return undefined;
+    }
+
+    remaining = remaining.slice(match[0].length);
+    if (match.groups?.name === undefined || match.groups.value === undefined) {
+      continue;
     }
 
     const name = match.groups.name.toLowerCase();
@@ -173,7 +177,6 @@ function parseMediaType(value: string | undefined): MediaType | undefined {
 
     const decoded = decodeParameterValue(match.groups.value);
     parameters.set(name, decoded);
-    remaining = remaining.slice(match[0].length);
   }
   return { type, parameters };
 }
